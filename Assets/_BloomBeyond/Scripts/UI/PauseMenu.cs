@@ -1,0 +1,77 @@
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using BloomBeyond.Core;
+
+namespace BloomBeyond.UI
+{
+    /// <summary>
+    /// Esc pauses the game anywhere except the title and ending screens, with options that
+    /// depend on where you are (retry a fight, go back to the planet, the galaxy map, the title...).
+    /// Lives on the persistent GameFlow object.
+    /// </summary>
+    public class PauseMenu : MonoBehaviour
+    {
+        private readonly List<System.Action> actions = new List<System.Action>();
+
+        private void Update()
+        {
+            GameFlow flow = GameFlow.Instance;
+            if (flow == null || flow.Paused || Hud.MenuOpen || Dialogue.Active || SceneLoader.Busy) return;
+            if (!InputHelper.EscapePressed) return;
+
+            string scene = SceneManager.GetActiveScene().name;
+            if (scene == Levels.TitleScene || scene == Levels.EndingScene) return;
+            Open(scene);
+        }
+
+        private void Open(string scene)
+        {
+            GameFlow flow = GameFlow.Instance;
+            flow.Paused = true;
+            Sfx.Play(SfxType.Select, 0.4f);
+
+            var items = new List<string>();
+            actions.Clear();
+            void Item(string label, System.Action action) { items.Add(label); actions.Add(action); }
+
+            Item("Resume", null);
+            LevelInfo level = Levels.ByScene(scene);
+            if (Levels.IsArenaScene(scene))
+            {
+                Item("Retry the fight", SceneLoader.Reload);
+                if (level != null) Item($"Back to {level.Title}", () => SceneLoader.Load(level.PlanetScene));
+                Item("Galaxy map", () => SceneLoader.Load(Levels.GalaxyScene));
+            }
+            else if (Levels.IsPlanetScene(scene))
+            {
+                Item("Return to the ship (galaxy map)", () => SceneLoader.Load(Levels.GalaxyScene));
+            }
+            Item("Quit to title", () => SceneLoader.Load(Levels.TitleScene));
+            Item("Quit game", Quit);
+
+            string sub = level != null ? $"{level.Label}  ·  {level.Title}" : "Galaxy map";
+            Hud.ShowMenu("PAUSED", sub + "\nW/S choose   ·   E / Enter pick   ·   Esc resume", items.ToArray(), Pick, Resume);
+        }
+
+        private void Pick(int index)
+        {
+            Resume();
+            actions[index]?.Invoke();
+        }
+
+        private static void Resume()
+        {
+            if (GameFlow.Instance != null) GameFlow.Instance.Paused = false;
+        }
+
+        public static void Quit()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+    }
+}

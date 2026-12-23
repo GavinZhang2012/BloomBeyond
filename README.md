@@ -1,84 +1,129 @@
-# Bloom Beyond (dev build: all features, placeholder UI)
+# Bloom Beyond (dev build)
 
-A cozy space-botany game made in Unity 6.7 with **HDRP**. Every system from the GDD is in. The UI is a
-temporary on-screen debug HUD (IMGUI) until the real UI is designed.
+A level-based space adventure made in Unity 6.7 with **URP**. You fly your ship around a galaxy map, land on
+planets, explore them in third person, and fight each planet's boss in a 2D side-view arena (Shovel Knight /
+Hollow Knight style). The UI is a placeholder on-screen HUD (IMGUI) until the real UI is designed. The models
+are placeholder primitives until the Blender art pass.
 
-## Opening the project
+The old cozy farming prototype is archived in git: `git checkout farming-prototype`.
 
-1. In Unity Hub, add this `BloomBeyond` folder and open it with **Unity 6000.7.1f1**.
-2. The first time, the editor builds `Scenes/BloomBeyond_Main.unity` automatically. Watch the Console for
-   `[Bloom Beyond] BloomBeyond_Main scene is ready (HDRP). Press Play!`
-3. Open that scene (**Bloom Beyond → Open Game Scene**) and press **Play**.
+## Status
 
-Top menu **Bloom Beyond**:
-- **Build Game Scene**: regenerates the scene, models and materials, and keeps your data assets.
-- **Reset Game Data and Rebuild**: also recreates every Plant, Planet and Upgrade asset from the builder code.
-- **Delete Save File** / **Show Save Folder**.
+The whole game can be played from start to finish: Title → Galaxy Map → 3 worlds + finale → Ending.
 
-You can also build from the command line:
-`Unity.exe -batchmode -quit -projectPath <path> -executeMethod BloomBeyond.EditorTools.GameSceneBuilder.BuildBatch`
-
-## Controls
-
-| Key | Action |
+| Part | State |
 |---|---|
-| WASD / Mouse / Shift | Move / look / sprint |
-| Space | Jump (planets have different gravity) |
-| **E** | Interact |
-| Scroll / Q / 1-9 | Choose a seed. *While looking at a terminal or stall, scroll / Q browses its options.* |
-| R | Choose a harvest item (what you sell, deliver or put in the Cross-Breeder) |
-| Tab | Journal: Seed-Dex, friendships, today's requests, ship and controls |
-| F5 / F9 | Save / load (it also autosaves every 60 s, after each trip, and when you quit) |
-| Esc | Free the mouse |
+| Title screen (Continue / New Game / Quit), pause menu, save/load | ✅ |
+| Galaxy map: fly the ship, land on planets, unlocks, Bloom Station upgrades, PIP story dialogue | ✅ |
+| **1-1 Glimmermarsh**: find 3 stolen lanterns → **Marsh-Toad Bandit** | ✅ |
+| **1-2 Cinder-4**: smash 3 boulders → **Magma Beetle** (earns the **Dash**) | ✅ |
+| **1-3 Whisper-Ring**: ring 3 wind chimes → **Storm-Crow Rival** | ✅ |
+| **Finale: The Hollow Core**: place the 3 Power Cores → **Hollow Warden** | ✅ |
+| Ending + credits | ✅ |
+| Real art, music, UI | later |
 
-**Dev keys** (editor and development builds only): F2 +500 credits, F3 +1 level, F4 grow all pots,
-F6 +1 Leaf with every planet, F7 skip to the next day, F8 +3 of every seed, F10 delete the save and restart.
+Verified with an automated play-through of a development build (see "Testing without playing").
 
-## What's in the game
+## Opening and playing
 
-- **Ship greenhouse**: 3 pots (Dim, Normal and Bright lamps; press E on the lamp switch to change one),
-  plus 2 Biodome Wings of 3 pots each that you can buy. Also on board: the Seed Dispenser, Ship Exchange
-  (quick-sell at 60%), Upgrade Terminal, Star Map, Mailbox and Cross-Breeder.
-- **Plants**: 4 base plants, 12 hybrids and the Star-Seed. Each plant has an element (Glow, Ember, Mist or
-  Frost) and a shape (Moss, Fruit, Flower or Mushroom). Match its light and water needs for an Ideal x2 boost.
-  The Golden and Prismatic mutations are worth 3x and 6x.
-- **Cross-Breeder** (from Gardener Lv 3): the child takes the element of one parent and the shape of the other.
-  Unknown results show as ???.
-- **Planets** (one scene, far apart; travel fades out and in):
+1. Open the project in **Unity 6000.7.1f1**. The first time, any missing scene is built from code automatically
+   and the Title scene opens.
+2. Press **Play** in the **Title** scene (`Scenes/Menus/Title.unity`). Builds start there too.
 
-  | Planet | Species | Notes |
-  |---|---|---|
-  | Glimmermarsh | Glimmer Frogs | low gravity |
-  | Cinder-4 | Cinder Nomads | needs Thrusters Mk1 |
-  | Whisper-Ring | Chime Birds | cloud islands; needs Thrusters Mk2 |
-  | Frostveil | Snow Moths | needs the Cryo-Hull |
+Menu **Bloom Beyond**:
+- **Build Entire Game (missing scenes)**: builds only scenes that don't exist yet.
+- **Rebuild Entire Game**: regenerates every scene from code. It asks first, because it overwrites hand edits.
+- **Rebuild One Scene ▸ …**: regenerates a single scene.
+- **Open Title Scene**, **Delete Save File**, **Show Save Folder**, **Make Windows Dev Build**.
 
-  Each planet has a merchant (native plants sell for 0.5x, off-world 1x, its craving 2x), a seed stall,
-  a daily request board (3x), a barter basket, an elder to talk to, and a festival every few days.
-- **Friendship**: 5 Leaf levels per planet, with a discount, breeding hints, exclusive decor and rare seeds,
-  then a plushie and care packages in the mail.
-- **Ending**: reach Leaf 4 everywhere. That unlocks the celestial Cross-Breeder slots: put in one plant of
-  each element to make the Star-Seed, then plant it on the pedestal in the **Hollow Core** to start the
-  Great Galactic Bloom. Afterwards a Community Hub market opens there.
-- **Upgrades and decor**: 13 upgrades, more than 20 decorations, and tools from barters (Golden Can,
-  Soil Scanner, Pollen Brush).
+## How the game flows
 
-Save file: `%USERPROFILE%\AppData\LocalLow\<company>\BloomBeyond\bloombeyond_save.json`
-(use **Show Save Folder** to open it).
+```
+Title ─► Galaxy Map ─► land on a planet ─► do its objective ─► boss gate ─► 2D boss arena
+              ▲                                                                   │ win
+              └──────────── Power Core, next planet unlocked ◄────────────────────┘
+After 1-1, 1-2 and 1-3: the Hollow Core unlocks ─► Hollow Warden ─► Ending ─► keep exploring or title
+```
 
-## Project layout
+- Each planet has **25 coins** (10 in the finale) and **3 hidden star-shards** (12 in all). Collected ones stay collected.
+- **Coins** buy extra hearts at the **Bloom Station** on the galaxy map (25 coins each, up to +3).
+- Falling into water, lava or the sky sends you back to the last **checkpoint flower** you touched.
+- Cleared planets can be replayed any time to hunt for missing star-shards.
+
+## Controls (edit them in `Scripts/Core/InputHelper.cs`)
+
+| Key | Planet (3D) | Boss arena (2D) | Galaxy map |
+|---|---|---|---|
+| WASD | Move | A / D move | Fly |
+| Mouse | Look around | | |
+| Space | Jump (hold = higher) | Jump (hold = higher); **W / Up arrow also jump** | |
+| J / left click | Swing (smash boulders, ring chimes) | Attack; S + attack in the air = down-strike pogo | |
+| Shift | Dash (after beating 1-2) | Dash (after beating 1-2) | |
+| E | Talk / interact | Continue after winning | Land / dock |
+| R | | Retry / fight again | |
+| Esc | Pause menu | Pause menu | Pause menu |
+
+Menus: W/S or the mouse to choose, E / Enter / Space to pick, Esc to go back.
+
+**Bosses:**
+- **Marsh-Toad Bandit (1-1):** hit his glowing bubbles back at him to stun him (double damage).
+- **Magma Beetle (1-2):** his shell is armored. Jump over his roll; when he crashes into a wall he's dizzy, so hit him then. Watch for the glowing beams: rocks fall there.
+- **Storm-Crow Rival (1-3):** dodge the dark notes and hit the **gold** note back to knock him down. His sung shockwaves are too tall to jump: **dash** through them.
+- **Hollow Warden (finale):** uses all three: reflect its orbs, jump its armored slide, dash through its waves.
+
+**Dev keys** (editor and development builds only):
+
+| Key | Effect |
+|---|---|
+| F1 | Full health (arena) |
+| F2 | Boss -3 HP (arena) |
+| F3 | Toggle dash (arena) |
+| F4 | God mode (arena) |
+| F5 | Restart the scene (arena or planet) |
+| F6 | Complete the planet's objective (planet) |
+| F10 | Delete the save and restart (arena) |
+
+## Architecture
 
 ```
 Assets/_BloomBeyond/
-  Scripts/  (runtime)  Core, Data, Save, Player, Interaction, Farming, Breeding, Ship, Trading, World, UI
-  Editor/GameSceneBuilder*.cs   builds data, models, ship, planets, player and systems
-  Data/                          generated Plant / Planet / Upgrade assets + GameDatabase (edit in the Inspector)
-  Scenes/BloomBeyond_Main.unity  generated
-Docs/GameDesignDocument.md
+  Scripts/  (BloomBeyond.Runtime)
+    Core/         GameFlow (persistent: progress, save, input lock, pause), Levels (the level catalog),
+                  SaveData, SceneLoader (fades), TimeControl, InputHelper, Sfx, DevAutoTest, DevScreenshots
+    Combat/       Health, Hitbox, Hurtbox (armor), Projectile (reflect + homing), Shockwave,
+                  PlayerController2D, PlayerCombat, HitFlash, ArenaCamera, ArenaManager, Boss (base class)
+    Combat/Bosses MarshToadBandit, MagmaBeetle, StormCrow, HollowWarden
+    Explore/      ExplorePlayer, OrbitCamera, PlanetStage (objective + gate), Collectible, TalkNpc,
+                  QuestPickup, Breakable, Chime, CorePedestal, BossGate, ShipPad, Hazard, Checkpoint
+    Galaxy/       GalaxyMap, ShipController, FollowCamera, PlanetNode, UpgradeStation, Orbiter,
+                  TitleScreen, EndingSequence
+    Interaction/  IInteractable, IHittable, PlayerInteractor (proximity + E), InfoSign
+    World/        AlienIdle, FloatBob
+    UI/           Hud (hearts, boss bar, banners, toasts, objective, counters, dialogue box, menus, fade),
+                  Dialogue, PauseMenu, WorldLabel
+  Editor/   GameBuilder (builds everything, build list, menus), BuilderKit, ArenaKit, PlanetKit,
+            Models + ModelsMore, ArenaBuilder (1-1), BossArenas (1-2, 1-3, F), PlanetBuilders, MenuScenes, DevBuild
+  Scenes/Menus/    Title, GalaxyMap, Ending
+  Scenes/Planets/  Planet_1-1_Glimmermarsh, Planet_1-2_Cinder4, Planet_1-3_WhisperRing, Planet_F_HollowCore
+  Scenes/Arenas/   Arena_1-1_MarshToad, Arena_1-2_MagmaBeetle, Arena_1-3_StormCrow, Arena_F_HollowWarden
 ```
 
-## HDRP notes
+**Adding a level:** add an entry to `Levels.All` (`Scripts/Core/Levels.cs`), write a planet builder and a boss
+arena builder, add both to `GameBuilder.Scenes`, and add a `PlanetNode` for it in `MenuScenes.BuildGalaxy`.
 
-Lights use real-world units: lux for the sun, which ranges from 4 on the ship to 8000 on Cinder-4, and lumens
-for lamps. Each area has its own local Volume with its own sky, exposure and post effects. On weak GPUs, lower
-the quality in *Edit → Project Settings → Quality*.
+How a hit works:
+1. A `Hitbox`, which belongs to a team, overlaps a `Hurtbox` on the other team.
+2. If the `Hurtbox` is armored, the hit is blocked (a clank) unless it's a reflected shot.
+3. Otherwise it passes the hit to its `Health`, which takes the damage, starts its i-frames and fires `Damaged`.
+4. The player, the boss and the HUD each react to that event.
+
+Physics layers: Ground, Platform (one-way platforms), Player, Enemy.
+
+## Testing without playing
+
+Run a development build with `-bbtest <folder>`. A bot plays the whole game: title, new game, the galaxy map,
+then for each level the planet (objective forced complete, walks to the boss gate) and the boss fight (god mode,
+reflects shots, forces phase 2, wins), then the ending. It saves screenshots and a `summary.txt` with any errors
+to the folder, then quits. Note: it starts a new game, so it overwrites your save file.
+
+`-bbshots <folder>` runs the older, shorter Arena 1-1 test.

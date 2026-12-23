@@ -1,0 +1,426 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using BloomBeyond.Core;
+using BloomBeyond.Explore;
+using BloomBeyond.Interaction;
+using BloomBeyond.UI;
+using BloomBeyond.World;
+using static BloomBeyond.EditorTools.Kit;
+
+namespace BloomBeyond.EditorTools
+{
+    /// <summary>
+    /// Building blocks for the third-person planet stages: solid ground (with 3D colliders,
+    /// unlike Kit.Prim), coins and star-shards (each with a unique saved ID), NPCs, the player rig
+    /// and camera, the landed ship, boss gates, checkpoints, hazards and objective props.
+    /// Units: meters. The player jumps about 2.3 m high and about 4.5 m far.
+    /// </summary>
+    internal static class PlanetKit
+    {
+        private static string levelId;
+        private static int coinCount, shardCount;
+        private static GameObject coinPop, shardPop, rockBreak;
+
+        public static int Coins => coinCount;
+        public static int Shards => shardCount;
+
+        public static void Begin(string id)
+        {
+            levelId = id;
+            coinCount = 0;
+            shardCount = 0;
+            coinPop = ArenaKit.Pop("CoinPop", new Color(2.4f, 1.8f, 0.5f), 10, 2.5f, 0.18f);
+            shardPop = ArenaKit.Pop("ShardPop", new Color(1.8f, 1.4f, 2.8f), 24, 3.5f, 0.25f);
+            rockBreak = ArenaKit.Pop("RockBreak", new Color(1.6f, 0.9f, 0.5f), 30, 6f, 0.4f);
+        }
+
+        // =====================================================================
+        // Solid geometry
+        // =====================================================================
+
+        /// <summary>A primitive you can stand on / bump into (keeps a 3D collider).</summary>
+        public static GameObject Solid(PrimitiveType type, string name, Transform parent, Vector3 pos, Vector3 scale, Material mat, Vector3 euler = default)
+        {
+            GameObject go = Prim(type, name, parent, pos, scale, mat);
+            go.transform.localRotation = Quaternion.Euler(euler);
+            if (type == PrimitiveType.Cube) go.AddComponent<BoxCollider>();
+            else go.AddComponent<MeshCollider>().sharedMesh = go.GetComponent<MeshFilter>().sharedMesh;
+            return go;
+        }
+
+        /// <summary>A round flat platform whose TOP is at 'top'.</summary>
+        public static GameObject Disc(string name, Transform parent, Vector3 top, float radius, float thickness, Material mat)
+        {
+            return Solid(PrimitiveType.Cylinder, name, parent, top - Vector3.up * (thickness / 2f), new Vector3(radius * 2f, thickness / 2f, radius * 2f), mat);
+        }
+
+        /// <summary>A box platform whose TOP is at 'top'.</summary>
+        public static GameObject Block(string name, Transform parent, Vector3 top, Vector3 size, Material mat, float yaw = 0f)
+        {
+            return Solid(PrimitiveType.Cube, name, parent, top - Vector3.up * (size.y / 2f), size, mat, new Vector3(0f, yaw, 0f));
+        }
+
+        /// <summary>An island: a walkable disc on top of a rounded rock (the rock is decor).</summary>
+        public static GameObject Island(string name, Transform parent, Vector3 top, float radius, Material topMat, Material rockMat, float depth = 0.6f)
+        {
+            GameObject disc = Disc(name, parent, top, radius, depth, topMat);
+            if (rockMat != null)
+                NoShadow(Prim(PrimitiveType.Sphere, "Underside", parent, top + Vector3.down * (radius * 0.45f), new Vector3(radius * 1.95f, radius * 0.9f, radius * 1.95f), rockMat));
+            return disc;
+        }
+
+        /// <summary>A ramp from 'from' to 'to' (both points on its top surface).</summary>
+        public static GameObject Ramp(string name, Transform parent, Vector3 from, Vector3 to, float width, Material mat, float thickness = 0.4f)
+        {
+            Vector3 d = to - from;
+            Vector3 mid = (from + to) / 2f;
+            Quaternion rot = Quaternion.LookRotation(d.normalized, Vector3.up);
+            GameObject go = Prim(PrimitiveType.Cube, name, parent, mid - rot * Vector3.up * (thickness / 2f), new Vector3(width, thickness, d.magnitude), mat);
+            go.transform.localRotation = rot;
+            go.AddComponent<BoxCollider>();
+            return go;
+        }
+
+        // =====================================================================
+        // Collectibles
+        // =====================================================================
+
+        public static void Coin(Transform parent, Vector3 pos)
+        {
+            var root = Empty("Coin", parent, pos);
+            Add<Collectible>(root, so =>
+            {
+                Prop(so, "starShard").boolValue = false;
+                Prop(so, "id").stringValue = $"{levelId}:coin:{coinCount++}";
+                Ref(so, "pickupEffect", coinPop);
+            });
+            var spin = Empty("Spin", root.transform, Vector3.zero);
+            Add<FloatBob>(spin, so => { Prop(so, "spinDegreesPerSecond").floatValue = 160f; Prop(so, "height").floatValue = 0.1f; Prop(so, "speed").floatValue = 2.5f; });
+            NoShadow(Rot(Prim(PrimitiveType.Cylinder, "Disc", spin.transform, Vector3.zero, new Vector3(0.55f, 0.05f, 0.55f), Mat("Coin_Gold", new Color(1f, 0.78f, 0.25f), 0.8f, new Color(0.55f, 0.38f, 0.05f), 0.7f)), 90f, 0f, 0f));
+            NoShadow(Rot(Prim(PrimitiveType.Cylinder, "Leaf Stamp", spin.transform, new Vector3(0f, 0f, -0.03f), new Vector3(0.25f, 0.02f, 0.25f), Glow("Coin_Stamp", new Color(0.7f, 1.3f, 0.4f))), 90f, 0f, 0f));
+            NoShadow(Rot(Prim(PrimitiveType.Cylinder, "Leaf Stamp", spin.transform, new Vector3(0f, 0f, 0.03f), new Vector3(0.25f, 0.02f, 0.25f), Glow("Coin_Stamp", new Color(0.7f, 1.3f, 0.4f))), 90f, 0f, 0f));
+        }
+
+        public static void CoinLine(Transform parent, Vector3 a, Vector3 b, int count)
+        {
+            for (int i = 0; i < count; i++) Coin(parent, Vector3.Lerp(a, b, count == 1 ? 0.5f : i / (float)(count - 1)));
+        }
+
+        public static void CoinRing(Transform parent, Vector3 center, float radius, int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                float a = i / (float)count * Mathf.PI * 2f;
+                Coin(parent, center + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * radius);
+            }
+        }
+
+        public static void Shard(Transform parent, Vector3 pos)
+        {
+            var root = Empty("Star-Shard", parent, pos);
+            Add<Collectible>(root, so =>
+            {
+                Prop(so, "starShard").boolValue = true;
+                Prop(so, "id").stringValue = $"{levelId}:shard:{shardCount++}";
+                Prop(so, "radius").floatValue = 1.1f;
+                Ref(so, "pickupEffect", shardPop);
+            });
+            var spin = Empty("Spin", root.transform, Vector3.zero);
+            Add<FloatBob>(spin, so => { Prop(so, "spinDegreesPerSecond").floatValue = 90f; Prop(so, "height").floatValue = 0.2f; Prop(so, "speed").floatValue = 1.8f; });
+            Material m = Glow("Shard_Glow", new Color(2.2f, 1.6f, 3.2f));
+            NoShadow(Rot(Prim(PrimitiveType.Cube, "Point", spin.transform, Vector3.zero, new Vector3(0.45f, 0.45f, 0.45f), m), 45f, 0f, 45f));
+            NoShadow(Rot(Prim(PrimitiveType.Cube, "Point", spin.transform, Vector3.zero, new Vector3(0.12f, 1.0f, 0.12f), m), 0f, 0f, 0f));
+            NoShadow(Rot(Prim(PrimitiveType.Cube, "Point", spin.transform, Vector3.zero, new Vector3(1.0f, 0.12f, 0.12f), m), 0f, 0f, 0f));
+            CreateLight("Shard Light", root.transform, Vector3.zero, LightType.Point, new Color(0.8f, 0.6f, 1f), 2.5f, 5f);
+        }
+
+        // =====================================================================
+        // Characters
+        // =====================================================================
+
+        public static ExplorePlayer Player(Vector3 position, float yaw, float killY, Color sky)
+        {
+            var go = new GameObject("Player");
+            go.tag = "Player";
+            go.transform.position = position;
+            go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+
+            var cc = go.AddComponent<CharacterController>();
+            cc.center = new Vector3(0f, 0.78f, 0f);
+            cc.height = 1.5f;
+            cc.radius = 0.35f;
+            cc.stepOffset = 0.4f;
+            cc.slopeLimit = 50f;
+            cc.skinWidth = 0.05f;
+            Add<PlayerInteractor>(go);
+
+            var visual = Empty("Visual", go.transform, Vector3.zero);
+            Models.BuildHero(visual.transform);
+            var slash = NoShadow(Prim(PrimitiveType.Sphere, "Slash", visual.transform, new Vector3(0f, 0.85f, 0.85f), new Vector3(1.8f, 0.3f, 0.7f), Glow("FX_Slash", new Color(0.8f, 2.6f, 1.8f))));
+
+            // The camera.
+            var camGo = new GameObject("Main Camera");
+            camGo.tag = "MainCamera";
+            camGo.transform.position = position + Quaternion.Euler(18f, yaw, 0f) * new Vector3(0f, 0f, -7.5f) + Vector3.up * 1.5f;
+            camGo.transform.rotation = Quaternion.Euler(18f, yaw, 0f);
+            var cam = camGo.AddComponent<Camera>();
+            cam.fieldOfView = 55f;
+            cam.nearClipPlane = 0.1f;
+            cam.farClipPlane = 500f;
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = sky;
+            camGo.AddComponent<AudioListener>();
+            var data = cam.GetUniversalAdditionalCameraData();
+            data.renderPostProcessing = true;
+            data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
+            data.antialiasingQuality = AntialiasingQuality.High;
+
+            int playerLayer = Layer("Player");
+            Add<OrbitCamera>(camGo, so =>
+            {
+                Ref(so, "target", go.transform);
+                Prop(so, "obstacles").intValue = ~(1 << playerLayer);
+            });
+
+            var player = Add<ExplorePlayer>(go, so =>
+            {
+                Ref(so, "visual", visual.transform);
+                Ref(so, "cameraTransform", camGo.transform);
+                Ref(so, "slash", slash);
+                Prop(so, "killY").floatValue = killY;
+            });
+            SetLayerRecursive(go, playerLayer);
+            return player;
+        }
+
+        public static TalkNpc Npc(Models.Species species, Transform parent, Vector3 pos, float yaw, string speaker, Color color,
+                                  string[] lines, string[] whenOpen = null, string[] whenCleared = null, bool chimes = false, float scale = 1f)
+        {
+            GameObject root = Models.BuildAlien(species, parent, pos, yaw, scale, speaker);
+            var col = root.AddComponent<CapsuleCollider>();
+            col.center = new Vector3(0f, 0.65f, 0f);
+            col.radius = 0.45f;
+            col.height = 1.3f;
+            Label(root.transform, new Vector3(0f, 1.9f, 0f), speaker, color, 14f);
+            return Add<TalkNpc>(root, so =>
+            {
+                Prop(so, "speaker").stringValue = speaker;
+                Prop(so, "color").colorValue = color;
+                SetStrings(so, "lines", lines);
+                SetStrings(so, "linesWhenOpen", whenOpen ?? new string[0]);
+                SetStrings(so, "linesWhenCleared", whenCleared ?? new string[0]);
+                Prop(so, "chimes").boolValue = chimes;
+            });
+        }
+
+        public static void SetStrings(UnityEditor.SerializedObject so, string prop, string[] values)
+        {
+            var list = Prop(so, prop);
+            list.arraySize = values.Length;
+            for (int i = 0; i < values.Length; i++) list.GetArrayElementAtIndex(i).stringValue = values[i];
+        }
+
+        public static WorldLabel Label(Transform parent, Vector3 localPos, string text, Color color, float distance)
+        {
+            var go = Empty("Label", parent, localPos);
+            return Add<WorldLabel>(go, so =>
+            {
+                Prop(so, "text").stringValue = text;
+                Prop(so, "color").colorValue = color;
+                Prop(so, "maxDistance").floatValue = distance;
+            });
+        }
+
+        // =====================================================================
+        // Ship, gates, checkpoints, hazards
+        // =====================================================================
+
+        public static void Ship(Transform parent, Vector3 pos, float yaw)
+        {
+            var root = Empty("Your Ship", parent, pos, yaw);
+            var model = Models.BuildShip(root.transform);
+            model.Root.transform.localPosition = Vector3.up * 1.25f;
+            model.Root.transform.localScale = Vector3.one * 1.1f;
+            Material leg = Mat("Ship_Leg", new Color(0.4f, 0.42f, 0.5f), 0.5f);
+            for (int i = 0; i < 3; i++)
+            {
+                float a = (i * 120f + 60f) * Mathf.Deg2Rad;
+                Rot(Prim(PrimitiveType.Cylinder, "Landing Leg", root.transform, new Vector3(Mathf.Sin(a) * 0.8f, 0.4f, Mathf.Cos(a) * 0.8f), new Vector3(0.1f, 0.45f, 0.1f), leg), 0f, 0f, 0f);
+            }
+            var box = root.AddComponent<BoxCollider>();
+            box.center = new Vector3(0f, 1.25f, 0f);
+            box.size = new Vector3(2.4f, 1.8f, 3.8f);
+            root.AddComponent<ShipPad>();
+            Label(root.transform, new Vector3(0f, 2.8f, 0f), "YOUR SHIP", Hud.Sky, 16f);
+        }
+
+        public static BossGate Gate(Transform parent, Vector3 pos, float yaw, string arena, string action, string sealedHint, string label, Color color)
+        {
+            var root = Empty("Boss Gate", parent, pos, yaw);
+            var box = root.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            box.center = new Vector3(0f, 1.5f, 0f);
+            box.size = new Vector3(3.5f, 3f, 1.5f);
+            Label(root.transform, new Vector3(0f, 4.2f, 0f), label, color, 30f);
+            return Add<BossGate>(root, so =>
+            {
+                Prop(so, "arenaScene").stringValue = arena;
+                Prop(so, "action").stringValue = action;
+                Prop(so, "sealedHint").stringValue = sealedHint;
+            });
+        }
+
+        public static void Checkpoint(Transform parent, Vector3 pos, float yaw)
+        {
+            var root = Empty("Checkpoint", parent, pos, yaw);
+            Material stem = Mat("Flower_Stem", new Color(0.3f, 0.6f, 0.32f), 0.2f);
+            Material budDim = Mat("Checkpoint_Bud", new Color(0.55f, 0.6f, 0.5f), 0.3f);
+            Material budLit = Glow("Checkpoint_Lit", new Color(0.6f, 2.6f, 1.6f));
+            Prim(PrimitiveType.Cylinder, "Stem", root.transform, new Vector3(0f, 0.5f, 0f), new Vector3(0.1f, 0.5f, 0.1f), stem);
+            Rot(Prim(PrimitiveType.Sphere, "Leaf", root.transform, new Vector3(0.18f, 0.35f, 0f), new Vector3(0.35f, 0.06f, 0.16f), stem), 0f, 0f, 30f);
+            Rot(Prim(PrimitiveType.Sphere, "Leaf", root.transform, new Vector3(-0.18f, 0.55f, 0f), new Vector3(0.35f, 0.06f, 0.16f), stem), 0f, 0f, -30f);
+            var bud = NoShadow(Prim(PrimitiveType.Sphere, "Bud", root.transform, new Vector3(0f, 1.1f, 0f), new Vector3(0.35f, 0.45f, 0.35f), budDim));
+            Light glow = CreateLight("Glow", root.transform, new Vector3(0f, 1.2f, 0f), LightType.Point, new Color(0.5f, 1f, 0.75f), 2f, 5f);
+            Add<Explore.Checkpoint>(root, so =>
+            {
+                Ref(so, "bud", bud.GetComponent<Renderer>());
+                Ref(so, "litMaterial", budLit);
+                Ref(so, "glow", glow);
+            });
+        }
+
+        /// <summary>An invisible trigger box: touching it sends you back to the last checkpoint.</summary>
+        public static void Hazard(Transform parent, Vector3 center, Vector3 size, string message)
+        {
+            var go = Empty("Hazard", parent, center);
+            var box = go.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            box.size = size;
+            Add<Explore.Hazard>(go, so => Prop(so, "message").stringValue = message);
+        }
+
+        public static PlanetStage Stage(string id, string objective, int required, string openMessage, ExplorePlayer player,
+                                        GameObject[] hideWhenOpen, GameObject[] showWhenOpen, string[] arrival)
+        {
+            var go = new GameObject("Planet Stage");
+            return Add<PlanetStage>(go, so =>
+            {
+                Prop(so, "levelId").stringValue = id;
+                Prop(so, "objectiveText").stringValue = objective;
+                Prop(so, "required").intValue = required;
+                Prop(so, "openMessage").stringValue = openMessage;
+                Ref(so, "player", player);
+                Refs(so, "hideWhenOpen", hideWhenOpen);
+                Refs(so, "showWhenOpen", showWhenOpen);
+                Prop(so, "arrivalSpeaker").stringValue = "PIP (ship AI)";
+                SetStrings(so, "arrivalLines", arrival ?? new string[0]);
+            });
+        }
+
+        // =====================================================================
+        // Objective props
+        // =====================================================================
+
+        public static GameObject Lantern(Transform parent, Vector3 pos)
+        {
+            var root = Empty("Stolen Lantern", parent, pos);
+            Add<QuestPickup>(root, so => Prop(so, "message").stringValue = "Lantern found!");
+            var spin = Empty("Spin", root.transform, Vector3.zero);
+            Add<FloatBob>(spin, so => { Prop(so, "spinDegreesPerSecond").floatValue = 40f; Prop(so, "height").floatValue = 0.15f; });
+            Material frame = Mat("Marsh_Post", new Color(0.3f, 0.24f, 0.2f), 0.2f);
+            Material glow = Glow("Toad_StolenLantern", new Color(2.6f, 1.5f, 0.5f));
+            NoShadow(Prim(PrimitiveType.Sphere, "Light", spin.transform, Vector3.zero, new Vector3(0.45f, 0.55f, 0.45f), glow));
+            Prim(PrimitiveType.Cylinder, "Cap", spin.transform, new Vector3(0f, 0.32f, 0f), new Vector3(0.38f, 0.05f, 0.38f), frame);
+            Prim(PrimitiveType.Cylinder, "Base", spin.transform, new Vector3(0f, -0.32f, 0f), new Vector3(0.38f, 0.05f, 0.38f), frame);
+            Prim(PrimitiveType.Cylinder, "Handle", spin.transform, new Vector3(0f, 0.45f, 0f), new Vector3(0.05f, 0.1f, 0.05f), frame);
+            CreateLight("Lantern Light", root.transform, Vector3.zero, LightType.Point, new Color(1f, 0.7f, 0.35f), 3f, 6f);
+            Label(root.transform, new Vector3(0f, 1f, 0f), "Stolen lantern", Hud.Gold, 14f);
+            return root;
+        }
+
+        public static GameObject Boulder(Transform parent, Vector3 pos, float size, string label = "Cracked boulder")
+        {
+            var root = Empty("Cracked Boulder", parent, pos);
+            var col = root.AddComponent<SphereCollider>();
+            col.center = new Vector3(0f, size * 0.45f, 0f);
+            col.radius = size * 0.5f;
+            var visual = Empty("Visual", root.transform, Vector3.zero);
+            Material rock = Mat("Cinder_Boulder", new Color(0.4f, 0.28f, 0.24f), 0.2f);
+            Material crack = Glow("Cinder_Crack", new Color(3f, 1f, 0.2f));
+            Prim(PrimitiveType.Sphere, "Rock", visual.transform, new Vector3(0f, size * 0.45f, 0f), new Vector3(size, size * 0.92f, size), rock);
+            for (int i = 0; i < 5; i++)
+                NoShadow(Rot(Prim(PrimitiveType.Cube, "Crack", visual.transform, Quaternion.Euler(0f, i * 72f, 0f) * new Vector3(0f, size * 0.5f, -size * 0.47f),
+                    new Vector3(0.1f, size * 0.55f, 0.06f), crack), 0f, i * 72f, 15f - i * 9f));
+            Add<Breakable>(root, so =>
+            {
+                Prop(so, "hits").intValue = 3;
+                Ref(so, "visual", visual.transform);
+                Ref(so, "breakEffect", rockBreak);
+            });
+            Label(root.transform, new Vector3(0f, size + 0.6f, 0f), label + "  (J to smash)", Hud.Coral, 14f);
+            return root;
+        }
+
+        public static GameObject WindChime(Transform parent, Vector3 pos, float yaw, float[] melody)
+        {
+            var root = Empty("Wind Chime", parent, pos, yaw);
+            var col = root.AddComponent<BoxCollider>();
+            col.isTrigger = true;
+            col.center = new Vector3(0f, 1.6f, 0f);
+            col.size = new Vector3(2.2f, 3f, 1.2f);
+            Material wood = Mat("Ring_Stone", new Color(0.78f, 0.76f, 0.85f), 0.3f);
+            Material bell = Mat("Chime_Bell", new Color(0.75f, 0.78f, 0.85f), 0.8f, null, 1f);
+            Material lit = Glow("Chime_Lit", new Color(2.6f, 2.2f, 0.8f));
+            for (int s = -1; s <= 1; s += 2)
+                Prim(PrimitiveType.Cylinder, "Post", root.transform, new Vector3(s * 0.95f, 1.5f, 0f), new Vector3(0.18f, 1.5f, 0.18f), wood);
+            Prim(PrimitiveType.Cube, "Beam", root.transform, new Vector3(0f, 3.05f, 0f), new Vector3(2.4f, 0.2f, 0.35f), wood);
+            var swing = Empty("Swing", root.transform, new Vector3(0f, 2.95f, 0f));
+            var bells = new Renderer[3];
+            for (int i = 0; i < 3; i++)
+            {
+                float len = 0.35f + i * 0.12f;
+                var b = Prim(PrimitiveType.Cylinder, "Bell", swing.transform, new Vector3(-0.45f + i * 0.45f, -0.3f - len, 0f), new Vector3(0.18f, len, 0.18f), bell);
+                bells[i] = b.GetComponent<Renderer>();
+            }
+            Light glow = CreateLight("Chime Glow", root.transform, new Vector3(0f, 2f, -0.6f), LightType.Point, new Color(1f, 0.9f, 0.5f), 3f, 7f);
+            Add<Chime>(root, so =>
+            {
+                var m = Prop(so, "melody");
+                m.arraySize = melody.Length;
+                for (int i = 0; i < melody.Length; i++) m.GetArrayElementAtIndex(i).floatValue = melody[i];
+                Refs(so, "bells", bells);
+                Ref(so, "litMaterial", lit);
+                Ref(so, "glow", glow);
+                Ref(so, "swing", swing.transform);
+            });
+            Label(root.transform, new Vector3(0f, 3.8f, 0f), "Wind chime  (E or J to ring)", Hud.Gold, 16f);
+            return root;
+        }
+
+        public static GameObject Pedestal(Transform parent, Vector3 pos)
+        {
+            var root = Empty("Core Pedestal", parent, pos);
+            Material crystal = Mat("Hollow_Crystal", new Color(0.45f, 0.35f, 0.75f), 0.9f, new Color(0.2f, 0.1f, 0.4f));
+            Material dark = Mat("Hollow_Floor", new Color(0.14f, 0.1f, 0.2f), 0.6f);
+            var col = root.AddComponent<CapsuleCollider>();
+            col.center = new Vector3(0f, 0.8f, 0f);
+            col.radius = 0.7f;
+            col.height = 1.6f;
+            Prim(PrimitiveType.Cylinder, "Base", root.transform, new Vector3(0f, 0.2f, 0f), new Vector3(1.6f, 0.2f, 1.6f), dark);
+            Prim(PrimitiveType.Cylinder, "Column", root.transform, new Vector3(0f, 0.9f, 0f), new Vector3(0.8f, 0.7f, 0.8f), crystal);
+            Prim(PrimitiveType.Cylinder, "Top", root.transform, new Vector3(0f, 1.65f, 0f), new Vector3(1.2f, 0.08f, 1.2f), dark);
+            GameObject core = Models.BuildPowerCore(root.transform, new Vector3(0f, 2.5f, 0f), 0.7f);
+            Light glow = CreateLight("Core Glow", root.transform, new Vector3(0f, 2.5f, 0f), LightType.Point, new Color(1f, 0.85f, 0.5f), 4f, 8f);
+            Add<CorePedestal>(root, so =>
+            {
+                Ref(so, "coreVisual", core);
+                Ref(so, "glow", glow);
+            });
+            Label(root.transform, new Vector3(0f, 3.5f, 0f), "Core pedestal", Hud.Gold, 14f);
+            return root;
+        }
+
+        public static void Volume(string name, Look look) => GlobalVolume(name, look);
+    }
+}

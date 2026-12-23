@@ -1,0 +1,64 @@
+using UnityEngine;
+using BloomBeyond.Core;
+using BloomBeyond.Interaction;
+
+namespace BloomBeyond.Explore
+{
+    /// <summary>
+    /// A cracked boulder (Cinder-4). Hit it with your blade (J, or E when close) a few times to smash it.
+    /// It's solid until then, so boulders can block a path.
+    /// </summary>
+    public class Breakable : MonoBehaviour, IHittable, IInteractable
+    {
+        [SerializeField, Min(1)] private int hits = 3;
+        [SerializeField] private bool countsForObjective = true;
+        [SerializeField] private string message = "Boulder smashed!";
+        [SerializeField] private Transform visual;
+        [SerializeField] private GameObject breakEffect;
+
+        private int left;
+        private float shake;
+        private Vector3 basePos;
+        private bool broken;
+
+        private void Start()
+        {
+            left = hits;
+            if (visual != null) basePos = visual.localPosition;
+            if (countsForObjective && PlanetStage.Instance != null && PlanetStage.Instance.StartedCleared) gameObject.SetActive(false);
+        }
+
+        public string GetPrompt(PlayerInteractor player) => broken ? null : "[J] Smash the cracked boulder";
+
+        public void Interact(PlayerInteractor player) => Hit(player.transform.position);
+
+        public void Hit(Vector3 from)
+        {
+            if (broken) return;
+            left--;
+            shake = 0.25f;
+            Sfx.Play(SfxType.Clank, 0.5f, 0.6f);
+            TimeControl.HitStop(0.05f);
+            if (left > 0) return;
+
+            broken = true;
+            Sfx.Play(SfxType.Break, 0.8f);
+            if (breakEffect != null)
+            {
+                GameObject fx = Instantiate(breakEffect, transform.position + Vector3.up, Quaternion.identity);
+                fx.SetActive(true);
+                Destroy(fx, 2f);
+            }
+            if (countsForObjective && PlanetStage.Instance != null) PlanetStage.Instance.AddProgress(message);
+            gameObject.SetActive(false);
+        }
+
+        private void Update()
+        {
+            if (visual == null || shake <= 0f) return;
+            shake -= Time.deltaTime;
+            visual.localPosition = basePos + Random.insideUnitSphere * (0.12f * shake / 0.25f);
+            if (shake <= 0f) visual.localPosition = basePos;
+        }
+    }
+}

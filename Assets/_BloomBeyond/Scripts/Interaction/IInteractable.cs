@@ -1,8 +1,7 @@
 namespace BloomBeyond.Interaction
 {
     /// <summary>
-    /// Anything the player can press E on: pots, terminals, signs, and later the
-    /// Cross-Breeder Table, mailbox, aliens...
+    /// Anything the player can press E on: alien NPCs, signs, boss gates...
     ///
     /// An "interface" is a contract: "any class that says it is IInteractable MUST have
     /// these two methods". The player doesn't care WHAT it's looking at, only that it can

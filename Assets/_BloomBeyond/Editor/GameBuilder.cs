@@ -1,0 +1,181 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using BloomBeyond.Core;
+
+namespace BloomBeyond.EditorTools
+{
+    /// <summary>
+    /// Builds every scene of the game from code and puts them in the build list in play order:
+    /// Title, Galaxy Map, the four planets, the four boss arenas, the Ending.
+    /// Missing scenes are built automatically the first time the editor opens the project.
+    /// Menu: Bloom Beyond > ...   Batch: -executeMethod BloomBeyond.EditorTools.GameBuilder.BuildMissingBatch
+    ///                                  (or RebuildBatch, optionally with "-bbonly Planet_1-2_Cinder4").
+    /// </summary>
+    [InitializeOnLoad]
+    public static class GameBuilder
+    {
+        private struct Entry
+        {
+            public string Path;
+            public Action Build;
+            public Entry(string path, Action build) { Path = path; Build = build; }
+            public string Name => System.IO.Path.GetFileNameWithoutExtension(Path);
+        }
+
+        private static readonly Entry[] Scenes =
+        {
+            new Entry(MenuScenes.TitlePath, MenuScenes.BuildTitle),
+            new Entry(MenuScenes.GalaxyPath, MenuScenes.BuildGalaxy),
+            new Entry(PlanetBuilders.Path11, PlanetBuilders.BuildGlimmermarsh),
+            new Entry(PlanetBuilders.Path12, PlanetBuilders.BuildCinder4),
+            new Entry(PlanetBuilders.Path13, PlanetBuilders.BuildWhisperRing),
+            new Entry(PlanetBuilders.PathF, PlanetBuilders.BuildHollowCore),
+            new Entry(ArenaBuilder.ScenePath, ArenaBuilder.Build),
+            new Entry(BossArenas.Path12, BossArenas.BuildMagmaBeetle),
+            new Entry(BossArenas.Path13, BossArenas.BuildStormCrow),
+            new Entry(BossArenas.PathF, BossArenas.BuildHollowWarden),
+            new Entry(MenuScenes.EndingPath, MenuScenes.BuildEnding),
+        };
+
+        private const string SessionKey = "BloomBeyond.AutoBuildChecked";
+
+        static GameBuilder()
+        {
+            if (Application.isBatchMode) return;
+            EditorApplication.delayCall += () =>
+            {
+                if (SessionState.GetBool(SessionKey, false) || EditorApplication.isPlayingOrWillChangePlaymode) return;
+                SessionState.SetBool(SessionKey, true);
+                if (MissingCount() > 0) Build(false, null);
+                else SyncBuildSettings();
+            };
+        }
+
+        private static int MissingCount()
+        {
+            int n = 0;
+            foreach (Entry e in Scenes) if (!File.Exists(e.Path)) n++;
+            return n;
+        }
+
+        // =====================================================================
+        // Menu
+        // =====================================================================
+
+        [MenuItem("Bloom Beyond/Build Entire Game (missing scenes)", priority = 0)]
+        private static void BuildMissingMenu() => Build(false, null);
+
+        [MenuItem("Bloom Beyond/Rebuild Entire Game", priority = 1)]
+        private static void RebuildMenu()
+        {
+            if (EditorUtility.DisplayDialog("Rebuild every scene?", "All Bloom Beyond scenes are rebuilt from code. Hand edits to them will be lost.", "Rebuild", "Cancel"))
+                Build(true, null);
+        }
+
+        [MenuItem("Bloom Beyond/Open Title Scene", priority = 20)]
+        private static void OpenTitle()
+        {
+            if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) EditorSceneManager.OpenScene(MenuScenes.TitlePath);
+        }
+
+        [MenuItem("Bloom Beyond/Rebuild One Scene/Title", priority = 30)] private static void R0() => Build(true, "Title");
+        [MenuItem("Bloom Beyond/Rebuild One Scene/Galaxy Map", priority = 31)] private static void R1() => Build(true, "GalaxyMap");
+        [MenuItem("Bloom Beyond/Rebuild One Scene/Planet 1-1 Glimmermarsh", priority = 32)] private static void R2() => Build(true, "Planet_1-1_Glimmermarsh");
+        [MenuItem("Bloom Beyond/Rebuild One Scene/Planet 1-2 Cinder-4", priority = 33)] private static void R3() => Build(true, "Planet_1-2_Cinder4");
+        [MenuItem("Bloom Beyond/Rebuild One Scene/Planet 1-3 Whisper-Ring", priority = 34)] private static void R4() => Build(true, "Planet_1-3_WhisperRing");
+        [MenuItem("Bloom Beyond/Rebuild One Scene/Planet F Hollow Core", priority = 35)] private static void R5() => Build(true, "Planet_F_HollowCore");
+        [MenuItem("Bloom Beyond/Rebuild One Scene/Arena 1-1 Marsh-Toad", priority = 36)] private static void R6() => Build(true, "Arena_1-1_MarshToad");
+        [MenuItem("Bloom Beyond/Rebuild One Scene/Arena 1-2 Magma Beetle", priority = 37)] private static void R7() => Build(true, "Arena_1-2_MagmaBeetle");
+        [MenuItem("Bloom Beyond/Rebuild One Scene/Arena 1-3 Storm-Crow", priority = 38)] private static void R8() => Build(true, "Arena_1-3_StormCrow");
+        [MenuItem("Bloom Beyond/Rebuild One Scene/Arena F Hollow Warden", priority = 39)] private static void R9() => Build(true, "Arena_F_HollowWarden");
+        [MenuItem("Bloom Beyond/Rebuild One Scene/Ending", priority = 40)] private static void R10() => Build(true, "Ending");
+
+        [MenuItem("Bloom Beyond/Delete Save File", priority = 80)]
+        private static void DeleteSave()
+        {
+            if (File.Exists(GameFlow.SavePath)) File.Delete(GameFlow.SavePath);
+            Debug.Log("[Bloom Beyond] Save file deleted: " + GameFlow.SavePath);
+        }
+
+        [MenuItem("Bloom Beyond/Show Save Folder", priority = 81)]
+        private static void ShowSave() => EditorUtility.RevealInFinder(Application.persistentDataPath);
+
+        // =====================================================================
+        // Batch mode
+        // =====================================================================
+
+        public static void BuildMissingBatch() => Batch(false);
+        public static void RebuildBatch() => Batch(true);
+
+        private static void Batch(bool force)
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            int i = Array.IndexOf(args, "-bbonly");
+            string only = i >= 0 && i + 1 < args.Length ? args[i + 1] : null;
+            bool ok = Build(force, only);
+            EditorApplication.Exit(ok ? 0 : 1);
+        }
+
+        // =====================================================================
+        // Building
+        // =====================================================================
+
+        private static bool Build(bool force, string only)
+        {
+            if (!Application.isBatchMode && !EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return false;
+            string previous = EditorSceneManager.GetActiveScene().path;
+            bool ok = true;
+            int built = 0;
+            try
+            {
+                for (int i = 0; i < Scenes.Length; i++)
+                {
+                    Entry e = Scenes[i];
+                    if (only != null && e.Name != only) continue;
+                    if (!force && only == null && File.Exists(e.Path)) continue;
+                    if (!Application.isBatchMode)
+                        EditorUtility.DisplayProgressBar("Bloom Beyond", $"Building {e.Name}...", i / (float)Scenes.Length);
+                    try
+                    {
+                        Kit.Begin();
+                        e.Build();
+                        built++;
+                        Debug.Log($"[Bloom Beyond] Built {e.Name}");
+                    }
+                    catch (Exception ex)
+                    {
+                        ok = false;
+                        Debug.LogError($"[Bloom Beyond] Building {e.Name} failed: {ex}");
+                    }
+                }
+                AssetDatabase.SaveAssets();
+                SyncBuildSettings();
+            }
+            finally
+            {
+                if (!Application.isBatchMode) EditorUtility.ClearProgressBar();
+            }
+
+            Debug.Log($"[Bloom Beyond] Game build finished: {built} scene(s) built{(ok ? "" : " (with errors, see above)")}.");
+            if (!Application.isBatchMode)
+            {
+                string open = !string.IsNullOrEmpty(previous) && File.Exists(previous) && built == 0 ? previous : MenuScenes.TitlePath;
+                if (File.Exists(open)) EditorSceneManager.OpenScene(open);
+            }
+            return ok;
+        }
+
+        /// <summary>The build list = exactly our scenes, in play order (Title first, so the game starts there).</summary>
+        private static void SyncBuildSettings()
+        {
+            var list = new List<EditorBuildSettingsScene>();
+            foreach (Entry e in Scenes)
+                if (File.Exists(e.Path)) list.Add(new EditorBuildSettingsScene(e.Path, true));
+            EditorBuildSettings.scenes = list.ToArray();
+        }
+    }
+}

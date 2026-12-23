@@ -1,0 +1,36 @@
+using System;
+using System.Collections.Generic;
+
+namespace BloomBeyond.Core
+{
+    /// <summary>
+    /// Everything that gets written to the save file. [Serializable] lets JsonUtility turn it into
+    /// JSON text and back (Godot: a Dictionary you'd store with JSON.stringify / FileAccess).
+    /// Only plain fields are saved: no properties, no dictionaries.
+    /// New fields simply start at their default value when an older save is loaded.
+    /// </summary>
+    [Serializable]
+    public class SaveData
+    {
+        public int version = 2;
+        public List<string> clearedLevels = new List<string>();   // e.g. "1-1"
+        public List<string> unlockedMoves = new List<string>();   // e.g. "dash"
+        public int coins;
+        public int starShards;
+
+        /// <summary>IDs of coins / star-shards already picked up, so they don't come back ("1-1:coin:7").</summary>
+        public List<string> collected = new List<string>();
+
+        /// <summary>Extra hearts bought at the Bloom Station.</summary>
+        public int heartUpgrades;
+
+        /// <summary>The planet you visited last (the ship appears next to it on the galaxy map).</summary>
+        public string lastLevel = "";
+
+        /// <summary>How many Power Cores PIP has already congratulated you on (galaxy map story beats).</summary>
+        public int coresAnnounced;
+
+        public bool introSeen;
+        public bool endingSeen;
+    }
+}

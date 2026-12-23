@@ -1,75 +1,199 @@
+using System;
 using System.Collections.Generic;
-using System.Text;
 using UnityEngine;
+using BloomBeyond.Combat;
 using BloomBeyond.Core;
-using BloomBeyond.Data;
-using BloomBeyond.Farming;
-using BloomBeyond.Interaction;
-using BloomBeyond.Player;
-using BloomBeyond.Trading;
 
 namespace BloomBeyond.UI
 {
     /// <summary>
-    /// DEV HUD drawn with IMGUI (OnGUI): code-only UI that needs no setup, perfect while the
-    /// real UI (UI Toolkit, with icons and art) doesn't exist yet.
+    /// DEV HUD drawn with IMGUI (OnGUI): code-only UI that needs no setup, used until the real UI
+    /// (UI Toolkit, with art) is designed. Lives on the persistent GameFlow object.
     ///
-    /// Shows: credits / level / day, seed bag, harvest bag, interaction prompt, toasts,
-    /// floating labels, pot needs, the Tab journal (Seed-Dex, friendships, requests, ship),
-    /// plus the travel fade and cutscene bars.
+    /// Shows: player hearts, boss health bar, title banners, toasts, an interaction prompt,
+    /// floating world labels, a controls hint, the objective + coin / star-shard counters,
+    /// the dialogue box, an info panel, menus (title, pause, shop) and the scene-change fade.
+    /// Any script can call the static methods, e.g. Hud.Toast("Hello!").
     /// </summary>
-    [RequireComponent(typeof(PlayerInteractor))]
     public class Hud : MonoBehaviour
     {
-        // Shared colors so all messages look consistent.
         public static readonly Color Gold = new Color(1f, 0.85f, 0.4f);
         public static readonly Color Mint = new Color(0.55f, 1f, 0.8f);
-        public static readonly Color Coral = new Color(1f, 0.55f, 0.5f);
+        public static readonly Color Coral = new Color(1f, 0.5f, 0.45f);
         public static readonly Color Lavender = new Color(0.82f, 0.75f, 1f);
+        public static readonly Color Sky = new Color(0.6f, 0.82f, 1f);
+        private static readonly Color Panel = new Color(0.05f, 0.06f, 0.12f, 0.72f);
 
-        /// <summary>
-        /// A "singleton": one globally reachable HUD, so any script can call Hud.Toast(...).
-        /// Godot equivalent: an Autoload.
-        /// </summary>
         public static Hud Instance { get; private set; }
 
-        [SerializeField] private float potLabelDistance = 7f;
-        [SerializeField] private float toastDuration = 4.5f;
+        private struct Toasty { public string Text; public Color Color; public float Start; }
+        private readonly List<Toasty> toasts = new List<Toasty>();
 
-        private struct ToastMessage { public string Text; public Color Color; public float StartTime; }
-        private readonly List<ToastMessage> toasts = new List<ToastMessage>();
-        private readonly Queue<ToastMessage> pending = new Queue<ToastMessage>();
-        private float nextToastTime;
+        private Health player, boss;
+        private string bossName;
+        private float bossTrail = 1f;
 
-        private PlayerInteractor interactor;
-        private PlanterPot[] pots = new PlanterPot[0];
-        private WorldLabel[] worldLabels = new WorldLabel[0];
-        private float refreshTimer;
-        private float controlsHintUntil;
-        private bool journalOpen;
+        private string bannerTitle, bannerSub;
+        private Color bannerColor = Color.white;
+        private float bannerStart, bannerEnd;   // bannerEnd <= 0: stays until hidden.
 
-        private float fadeAlpha, fadeTarget, fadeSpeed = 2f;
-        private bool cinematicBars;
-        private float barAmount;
+        private string prompt;
+        private float promptUntil;
+        private string controls;
+        private float controlsUntil;
 
-        private GUIStyle textStyle, bigStyle, smallStyle, wrapStyle;
-        private Texture2D pixel;
-        private float uiScale = 1f;
+        private string objective;
+        private bool counters;
+        private string info;
 
-        // ---------------- Public API ----------------
+        private string dialogueSpeaker, dialogueLine;
+        private Color dialogueColor = Color.white;
+        private float dialogueStart;
 
-        public static void Toast(string text) => Toast(text, Color.white);
+        private float fadeAlpha = 1f, fadeTarget, fadeSpeed = 2f;
 
-        public static void Toast(string text, Color color)
+        private WorldLabel[] labels = new WorldLabel[0];
+        private float labelRefresh;
+
+        private GUIStyle text, big, small, center, smallCenter, wrap, title;
+        private Texture2D rounded, heart, pixel;
+        private float s = 1f;   // UI scale (1 at 1080p).
+
+        // ---- Menu state ----
+        private class MenuSpec
         {
-            if (Instance == null) { Debug.Log(text); return; }
-            // Queue them so a burst of messages appears one after another instead of all at once.
-            Instance.pending.Enqueue(new ToastMessage { Text = text, Color = color });
+            public string Title, Subtitle;
+            public string[] Items;
+            public bool[] Disabled;
+            public Action<int> OnPick;
+            public Action OnCancel;
+            public int Selected;
+            public int OpenedFrame;
+            public bool BigTitle;
+        }
+        private MenuSpec menu;
+        private int pendingClick = -1;
+
+        // ================= Public API =================
+
+        public static void Toast(string message) => Toast(message, Color.white);
+
+        public static void Toast(string message, Color color)
+        {
+            if (Instance == null) { Debug.Log(message); return; }
+            Instance.toasts.Add(new Toasty { Text = message, Color = color, Start = Time.unscaledTime });
+            if (Instance.toasts.Count > 5) Instance.toasts.RemoveAt(0);
         }
 
-        public static void ToggleJournal()
+        /// <summary>Big centered title. seconds &lt;= 0 keeps it up until HideBanner().</summary>
+        public static void Banner(string title, string subtitle, float seconds, Color color)
         {
-            if (Instance != null) Instance.journalOpen = !Instance.journalOpen;
+            if (Instance == null) return;
+            Instance.bannerTitle = title;
+            Instance.bannerSub = subtitle;
+            Instance.bannerColor = color;
+            Instance.bannerStart = Time.unscaledTime;
+            Instance.bannerEnd = seconds > 0f ? Time.unscaledTime + seconds : 0f;
+        }
+
+        public static void HideBanner()
+        {
+            if (Instance != null) Instance.bannerTitle = null;
+        }
+
+        /// <summary>Call every frame while it should show (it disappears on its own).</summary>
+        public static void SetPrompt(string message)
+        {
+            if (Instance == null) return;
+            Instance.prompt = message;
+            Instance.promptUntil = Time.unscaledTime + 0.15f;
+        }
+
+        public static void ShowControls(string message, float seconds = 14f)
+        {
+            if (Instance == null) return;
+            Instance.controls = message;
+            Instance.controlsUntil = Time.unscaledTime + seconds;
+        }
+
+        /// <summary>The current goal, shown top-left (null hides it).</summary>
+        public static void SetObjective(string message)
+        {
+            if (Instance != null) Instance.objective = message;
+        }
+
+        /// <summary>Shows the coin and star-shard counters (top-left, under the objective).</summary>
+        public static void ShowCounters(bool show)
+        {
+            if (Instance != null) Instance.counters = show;
+        }
+
+        /// <summary>A multi-line info panel at the bottom-left (null hides it).</summary>
+        public static void SetInfo(string message)
+        {
+            if (Instance != null) Instance.info = message;
+        }
+
+        public static void ShowDialogue(string speaker, string line, Color color)
+        {
+            if (Instance == null) return;
+            Instance.dialogueSpeaker = speaker;
+            Instance.dialogueLine = line;
+            Instance.dialogueColor = color;
+            Instance.dialogueStart = Time.unscaledTime;
+        }
+
+        public static void HideDialogue()
+        {
+            if (Instance != null) Instance.dialogueLine = null;
+        }
+
+        /// <summary>True while the dialogue line is still "typing" out.</summary>
+        public static bool DialogueTyping => Instance != null && Instance.dialogueLine != null &&
+                                             Instance.VisibleChars(Instance.dialogueLine) < Instance.dialogueLine.Length;
+
+        /// <summary>Shows the whole current line at once (pressing E while it types).</summary>
+        public static void FinishTyping()
+        {
+            if (Instance != null) Instance.dialogueStart = -100f;
+        }
+
+        public static bool MenuOpen => Instance != null && Instance.menu != null;
+
+        /// <summary>
+        /// Opens a menu. W/S or arrows (or the mouse) choose, E / Enter / Space / click picks, Esc cancels.
+        /// onPick gets the index of the chosen item. The menu closes itself before calling onPick.
+        /// onCancel = null means Esc does nothing.
+        /// </summary>
+        public static void ShowMenu(string title, string subtitle, string[] items, Action<int> onPick, Action onCancel = null,
+                                    int selected = 0, bool[] disabled = null, bool bigTitle = false)
+        {
+            if (Instance == null) return;
+            Instance.menu = new MenuSpec
+            {
+                Title = title, Subtitle = subtitle, Items = items, Disabled = disabled, OnPick = onPick, OnCancel = onCancel,
+                Selected = Mathf.Clamp(selected, 0, items.Length - 1), OpenedFrame = Time.frameCount, BigTitle = bigTitle,
+            };
+            Instance.SkipDisabled(1);
+            Instance.pendingClick = -1;
+        }
+
+        public static void CloseMenu()
+        {
+            if (Instance != null) Instance.menu = null;
+        }
+
+        public static void TrackPlayer(Health health)
+        {
+            if (Instance != null) Instance.player = health;
+        }
+
+        public static void TrackBoss(Health health, string displayName)
+        {
+            if (Instance == null) return;
+            Instance.boss = health;
+            Instance.bossName = displayName;
+            Instance.bossTrail = 1f;
         }
 
         /// <summary>Fades the screen to black (1) or back (0) over 'seconds'.</summary>
@@ -80,17 +204,29 @@ namespace BloomBeyond.UI
             Instance.fadeSpeed = 1f / Mathf.Max(0.05f, seconds);
         }
 
-        public static void ShowCinematicBars(bool on)
+        /// <summary>Forget everything scene-specific (called on scene change).</summary>
+        public static void ClearScene()
         {
-            if (Instance != null) Instance.cinematicBars = on;
+            if (Instance == null) return;
+            Instance.player = null;
+            Instance.boss = null;
+            Instance.bannerTitle = null;
+            Instance.toasts.Clear();
+            Instance.controls = null;
+            Instance.objective = null;
+            Instance.counters = false;
+            Instance.info = null;
+            Instance.dialogueLine = null;
+            Instance.menu = null;
+            Instance.labels = new WorldLabel[0];
         }
 
-        // ---------------- Lifecycle ----------------
+        // ================= Lifecycle =================
 
         private void Awake()
         {
             Instance = this;
-            interactor = GetComponent<PlayerInteractor>();
+            FadeTo(0f, 0.8f);   // Start black and fade in.
         }
 
         private void OnDestroy()
@@ -98,467 +234,386 @@ namespace BloomBeyond.UI
             if (Instance == this) Instance = null;
         }
 
-        private void Start()
-        {
-            controlsHintUntil = Time.time + 20f;
-            fadeAlpha = 1f;          // Start black and fade in.
-            FadeTo(0f, 1.2f);
-        }
-
         private void Update()
         {
-            fadeAlpha = Mathf.MoveTowards(fadeAlpha, fadeTarget, fadeSpeed * Time.deltaTime);
-            barAmount = Mathf.MoveTowards(barAmount, cinematicBars ? 1f : 0f, Time.deltaTime * 1.5f);
+            float dt = Time.unscaledDeltaTime;
+            fadeAlpha = Mathf.MoveTowards(fadeAlpha, fadeTarget, fadeSpeed * dt);
+            if (boss != null) bossTrail = Mathf.MoveTowards(bossTrail, boss.Fraction, (bossTrail > boss.Fraction ? 0.35f : 5f) * dt);
+            toasts.RemoveAll(t => Time.unscaledTime - t.Start > 4f);
+            if (bannerTitle != null && bannerEnd > 0f && Time.unscaledTime > bannerEnd + 0.4f) bannerTitle = null;
 
-            // Find pots and labels about once a second (wings and the hub can switch on later).
-            refreshTimer -= Time.deltaTime;
-            if (refreshTimer <= 0f)
+            labelRefresh -= dt;
+            if (labelRefresh <= 0f)
             {
-                refreshTimer = 1f;
-                pots = FindObjectsByType<PlanterPot>();
-                worldLabels = FindObjectsByType<WorldLabel>();
+                labelRefresh = 1f;
+                labels = FindObjectsByType<WorldLabel>();
             }
 
-            if (pending.Count > 0 && Time.time >= nextToastTime)
-            {
-                ToastMessage t = pending.Dequeue();
-                t.StartTime = Time.time;
-                toasts.Add(t);
-                if (toasts.Count > 7) toasts.RemoveAt(0);
-                nextToastTime = Time.time + 0.35f;
-            }
+            UpdateMenu();
         }
 
-        // OnGUI can run several times per frame. Only draw here; never change game state.
-        private void OnGUI()
+        private void UpdateMenu()
         {
-            EnsureStyles();
-            bool cutscene = barAmount > 0.01f;
+            if (menu == null) return;
+            if (menu.OpenedFrame == Time.frameCount) { pendingClick = -1; return; }   // Don't react to the key that opened it.
 
-            if (!cutscene)
+            if (InputHelper.UpPressed) { menu.Selected = (menu.Selected - 1 + menu.Items.Length) % menu.Items.Length; SkipDisabled(-1); Sfx.Play(SfxType.Select, 0.25f); }
+            if (InputHelper.DownPressed) { menu.Selected = (menu.Selected + 1) % menu.Items.Length; SkipDisabled(1); Sfx.Play(SfxType.Select, 0.25f); }
+
+            int pick = -1;
+            if (pendingClick >= 0) { pick = pendingClick; pendingClick = -1; }
+            else if (InputHelper.MenuConfirmPressed) pick = menu.Selected;
+
+            if (pick >= 0)
             {
-                DrawWorldLabels();
-                DrawPotLabels();
-                DrawStatusPanel();
-                DrawSeedBag();
-                DrawHarvestBag();
-                DrawCrosshairAndPrompt();
-                DrawControlsHint();
-            }
-            DrawCinematicBars();
-            DrawToasts();
-            if (journalOpen && !cutscene) DrawJournal();
-            if (fadeAlpha > 0.001f) DrawRect(new Rect(0, 0, Screen.width, Screen.height), new Color(0.01f, 0f, 0.03f, fadeAlpha));
-        }
-
-        // ---------------- Panels ----------------
-
-        private void DrawStatusPanel()
-        {
-            Game g = Game.Instance;
-            if (g == null) return;
-            PlayerProgress p = interactor.Progress;
-            float s = uiScale;
-            Rect panel = new Rect(16 * s, 16 * s, 330 * s, 116 * s);
-            DrawPanel(panel);
-
-            Label(new Rect(panel.x + 12 * s, panel.y + 8 * s, panel.width, 28 * s), $"{p.Credits} credits", bigStyle, Gold);
-            string where = g.Travel.Current != null ? g.Travel.Current.DisplayName : "";
-            Label(new Rect(panel.x + 12 * s, panel.y + 38 * s, panel.width, 22 * s),
-                  $"Gardener Lv {p.GardenerLevel}   Day {g.Clock.Day}   {where}", textStyle, Color.white);
-            Label(new Rect(panel.x + 12 * s, panel.y + 60 * s, panel.width, 22 * s),
-                  $"Seed-Dex {interactor.Inventory.DiscoveredSpecies}/{Game.Db.DexSize}   (Tab: journal)", smallStyle, Lavender);
-
-            // XP bar and day bar
-            Rect bar = new Rect(panel.x + 12 * s, panel.y + 86 * s, panel.width - 24 * s, 8 * s);
-            DrawRect(bar, new Color(1f, 1f, 1f, 0.15f));
-            float t = p.XPToNextLevel > 0 ? (float)p.XP / p.XPToNextLevel : 0f;
-            DrawRect(new Rect(bar.x, bar.y, bar.width * t, bar.height), Mint);
-
-            Rect dayBar = new Rect(bar.x, bar.y + 13 * s, bar.width, 4 * s);
-            DrawRect(dayBar, new Color(1f, 1f, 1f, 0.1f));
-            DrawRect(new Rect(dayBar.x, dayBar.y, dayBar.width * g.Clock.DayProgress, dayBar.height), Lavender);
-        }
-
-        private void DrawSeedBag()
-        {
-            PlayerInventory inv = interactor.Inventory;
-            float s = uiScale;
-            IReadOnlyList<PlantKey> list = inv.SeedList;
-            int shown = Mathf.Min(list.Count, 9);
-            float rowH = 22 * s;
-            Rect panel = new Rect(16 * s, Screen.height - (Mathf.Max(1, shown) * rowH + 52 * s), 380 * s, Mathf.Max(1, shown) * rowH + 36 * s);
-            DrawPanel(panel);
-            Label(new Rect(panel.x + 12 * s, panel.y + 6 * s, panel.width, rowH), "SEEDS  (1-9 / scroll / Q)", smallStyle, Lavender);
-
-            if (list.Count == 0)
-            {
-                Label(new Rect(panel.x + 12 * s, panel.y + 28 * s, panel.width, rowH), "  none. Buy some from the dispenser or aliens", smallStyle, Coral);
+                if (menu.Disabled != null && pick < menu.Disabled.Length && menu.Disabled[pick]) { Sfx.Play(SfxType.Error, 0.4f); return; }
+                MenuSpec m = menu;
+                menu = null;
+                Sfx.Play(SfxType.Confirm, 0.4f);
+                if (GameFlow.Instance != null) GameFlow.Instance.BlockInputThisFrame();
+                m.OnPick?.Invoke(pick);
                 return;
             }
-
-            int selected = inv.SelectedSeedIndex;
-            int start = Mathf.Clamp(selected - 4, 0, Mathf.Max(0, list.Count - shown));
-            for (int row = 0; row < shown; row++)
+            if (InputHelper.EscapePressed && menu.OnCancel != null)
             {
-                int i = start + row;
-                PlantKey key = list[i];
-                bool isSel = i == selected;
-                string line = $"{(isSel ? ">" : " ")} {i + 1}. {key.DisplayName}  x{inv.GetSeedCount(key)}   " +
-                              $"[{key.Plant.IdealLight}, {Droplets((int)key.Plant.IdealWater)}]";
-                Label(new Rect(panel.x + 12 * s, panel.y + 28 * s + row * rowH, panel.width, rowH), line, smallStyle,
-                      isSel ? Gold : MutationColor(key.Mutation));
+                MenuSpec m = menu;
+                menu = null;
+                if (GameFlow.Instance != null) GameFlow.Instance.BlockInputThisFrame();
+                m.OnCancel();
             }
         }
 
-        private void DrawHarvestBag()
+        private void SkipDisabled(int dir)
         {
-            PlayerInventory inv = interactor.Inventory;
-            IReadOnlyList<PlantKey> list = inv.HarvestList;
-            if (list.Count == 0) return;
-            float s = uiScale;
-            int shown = Mathf.Min(list.Count, 8);
-            float rowH = 22 * s;
-            float w = 320 * s;
-            Rect panel = new Rect(Screen.width - w - 16 * s, Screen.height - (shown * rowH + 52 * s), w, shown * rowH + 36 * s);
-            DrawPanel(panel);
-            Label(new Rect(panel.x + 12 * s, panel.y + 6 * s, panel.width, rowH), $"HARVEST BAG ({inv.HarvestCount})  R: select", smallStyle, Lavender);
-
-            int selected = inv.SelectedHarvestIndex;
-            int start = Mathf.Clamp(selected - 3, 0, Mathf.Max(0, list.Count - shown));
-            for (int row = 0; row < shown; row++)
+            if (menu?.Disabled == null) return;
+            for (int i = 0; i < menu.Items.Length; i++)
             {
-                int i = start + row;
-                PlantKey key = list[i];
-                bool isSel = i == selected;
-                string line = $"{(isSel ? ">" : " ")} {key.DisplayName}  x{inv.GetHarvestCount(key)}   ({key.Plant.Element} {key.Plant.Shape})";
-                Label(new Rect(panel.x + 12 * s, panel.y + 28 * s + row * rowH, panel.width, rowH), line, smallStyle,
-                      isSel ? Gold : MutationColor(key.Mutation));
+                if (menu.Selected >= menu.Disabled.Length || !menu.Disabled[menu.Selected]) return;
+                menu.Selected = (menu.Selected + dir + menu.Items.Length) % menu.Items.Length;
             }
         }
 
-        private void DrawCrosshairAndPrompt()
+        // OnGUI can run several times per frame. Mostly drawing; clicks are queued for Update.
+        private void OnGUI()
         {
-            float s = uiScale;
-            bool hasTarget = interactor.Current != null;
-            float size = (hasTarget ? 8f : 5f) * s;
-            DrawRect(new Rect(Screen.width / 2f - size / 2f, Screen.height / 2f - size / 2f, size, size),
-                     hasTarget ? Gold : new Color(1f, 1f, 1f, 0.6f));
+            Setup();
+            GUI.depth = 0;
 
-            string prompt = interactor.CurrentPrompt;
-            if (string.IsNullOrEmpty(prompt)) return;
+            DrawLabels();
+            DrawHearts();
+            DrawObjective();
+            DrawBossBar();
+            DrawToasts();
+            DrawPrompt();
+            DrawControls();
+            DrawInfo();
+            DrawDialogue();
+            DrawBanner();
+            DrawMenu();
 
-            // First line big, any further lines (after \n) smaller.
-            string[] lines = prompt.Split('\n');
-            float maxW = Mathf.Min(Screen.width * 0.8f, 1100 * s);
-            var first = new GUIContent(lines[0]);
-            float w = Mathf.Min(maxW, bigStyle.CalcSize(first).x);
-            float h1 = bigStyle.CalcHeight(first, w);
-            float rest = 0f;
-            for (int i = 1; i < lines.Length; i++)
+            if (fadeAlpha > 0.001f)
             {
-                var c = new GUIContent(lines[i]);
-                w = Mathf.Max(w, Mathf.Min(maxW, wrapStyle.CalcSize(c).x));
-            }
-            for (int i = 1; i < lines.Length; i++) rest += wrapStyle.CalcHeight(new GUIContent(lines[i]), w) + 2 * s;
-
-            Rect r = new Rect((Screen.width - w) / 2f - 14 * s, Screen.height * 0.6f, w + 28 * s, h1 + rest + 14 * s);
-            DrawPanel(r);
-            Label(new Rect(r.x + 14 * s, r.y + 6 * s, w, h1), lines[0], bigStyle, Color.white);
-            float y = r.y + 8 * s + h1;
-            for (int i = 1; i < lines.Length; i++)
-            {
-                float lh = wrapStyle.CalcHeight(new GUIContent(lines[i]), w);
-                Label(new Rect(r.x + 14 * s, y, w, lh), lines[i], wrapStyle, Lavender);
-                y += lh + 2 * s;
+                GUI.color = new Color(0f, 0f, 0f, fadeAlpha);
+                GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), pixel);
+                GUI.color = Color.white;
             }
         }
 
-        private void DrawWorldLabels()
+        // ================= Drawing =================
+
+        private float heartsBottom;
+
+        private void DrawHearts()
         {
-            Camera cam = interactor.ViewCamera;
-            if (cam == null) return;
-
-            foreach (WorldLabel label in worldLabels)
+            heartsBottom = 22f * s;
+            if (player == null) return;
+            float size = 40f * s, gap = 8f * s, pad = 14f * s;
+            var panel = new Rect(24f * s, 22f * s, pad * 2 + player.Max * size + (player.Max - 1) * gap, size + pad * 2);
+            Box(panel, Panel);
+            for (int i = 0; i < player.Max; i++)
             {
-                if (label == null || !label.isActiveAndEnabled) continue;
-                Vector3 screen = cam.WorldToScreenPoint(label.transform.position);
-                if (screen.z <= 0f || screen.z > label.MaxDistance) continue;
-
-                // Fade out with distance so far-away signs don't clutter the screen.
-                float fade = Mathf.Clamp01((label.MaxDistance - screen.z) / 3f);
-                var content = new GUIContent(label.Text);
-                Vector2 size = smallStyle.CalcSize(content);
-                Rect r = new Rect(screen.x - size.x / 2f - 8 * uiScale, Screen.height - screen.y - size.y / 2f - 3 * uiScale,
-                                  size.x + 16 * uiScale, size.y + 6 * uiScale);
-                DrawRect(r, new Color(0.06f, 0.04f, 0.14f, 0.45f * fade));
-                Label(new Rect(r.x + 8 * uiScale, r.y + 3 * uiScale, size.x, size.y), label.Text, smallStyle,
-                      new Color(label.Color.r, label.Color.g, label.Color.b, fade));
-            }
-        }
-
-        private void DrawPotLabels()
-        {
-            Camera cam = interactor.ViewCamera;
-            if (cam == null) return;
-            float s = uiScale;
-
-            foreach (PlanterPot pot in pots)
-            {
-                if (pot == null || !pot.isActiveAndEnabled) continue;
-
-                // Convert a 3D point above the pot to a 2D screen position (Godot: camera.unproject_position).
-                Vector3 screen = cam.WorldToScreenPoint(pot.transform.position + Vector3.up * 1.45f);
-                if (screen.z <= 0f || screen.z > potLabelDistance) continue;   // Behind us or too far.
-
-                string header, line1, line2;
-                Color headerColor;
-                string lampText = $"Lamp: {pot.LightLevel}   Water: {Droplets(pot.WaterDroplets)}";
-
-                switch (pot.State)
+                var r = new Rect(panel.x + pad + i * (size + gap), panel.y + pad, size, size);
+                bool full = i < player.Current;
+                if (full && i == player.Current - 1 && player.Current <= 1)   // Last heart pulses.
                 {
-                    case PotState.Empty:
-                        header = "Empty pot";
-                        headerColor = new Color(1f, 1f, 1f, 0.8f);
-                        line1 = lampText;
-                        line2 = "";
-                        break;
-
-                    case PotState.ReadyToHarvest:
-                        header = $"{pot.CurrentKey.DisplayName}: READY!";
-                        headerColor = Gold;
-                        line1 = "Press E to harvest";
-                        line2 = "";
-                        break;
-
-                    default:
-                        PlantData plant = pot.CurrentPlant;
-                        string mood = pot.Condition == GrowthCondition.Ideal ? "Ideal x2"
-                                    : pot.Condition == GrowthCondition.Normal ? "Growing" : "Paused";
-                        headerColor = pot.Condition == GrowthCondition.Ideal ? Mint
-                                    : pot.Condition == GrowthCondition.Normal ? Color.white : Coral;
-                        header = $"{pot.CurrentKey.DisplayName}  {pot.GrowthProgress:P0}  ({mood})";
-                        line1 = lampText;
-                        line2 = $"Likes: {plant.IdealLight} light, {Droplets((int)plant.IdealWater)}";
-                        break;
+                    float p = 1f + Mathf.Sin(Time.unscaledTime * 8f) * 0.08f;
+                    r = Scale(r, p);
                 }
-
-                float w = 290 * s, h = (string.IsNullOrEmpty(line2) ? 52 : 72) * s;
-                Rect r = new Rect(screen.x - w / 2f, Screen.height - screen.y - h, w, h);   // GUI Y is flipped.
-                DrawPanel(r);
-                Label(new Rect(r.x + 10 * s, r.y + 4 * s, w, 22 * s), header, textStyle, headerColor);
-                Label(new Rect(r.x + 10 * s, r.y + 26 * s, w, 20 * s), line1, smallStyle, Color.white);
-                if (!string.IsNullOrEmpty(line2))
-                    Label(new Rect(r.x + 10 * s, r.y + 46 * s, w, 20 * s), line2, smallStyle, Lavender);
+                GUI.color = full ? Coral : new Color(1f, 1f, 1f, 0.15f);
+                GUI.DrawTexture(r, heart);
             }
+            GUI.color = Color.white;
+            heartsBottom = panel.yMax + 10f * s;
+        }
+
+        private void DrawObjective()
+        {
+            float y = heartsBottom;
+            if (!string.IsNullOrEmpty(objective))
+            {
+                float w = Mathf.Max(small.CalcSize(new GUIContent(objective)).x, 200f * s) + 40f * s;
+                var r = new Rect(24f * s, y, w, 44f * s);
+                Box(r, Panel);
+                Shadowed(new Rect(r.x + 20f * s, r.y, r.width, r.height), objective, small, Gold);
+                y = r.yMax + 8f * s;
+            }
+            if (counters && GameFlow.Instance != null)
+            {
+                SaveData d = GameFlow.Instance.Data;
+                string line = $"Coins {d.coins}      Star-shards {d.starShards}/{Levels.TotalShards}";
+                float w = small.CalcSize(new GUIContent(line)).x + 40f * s;
+                var r = new Rect(24f * s, y, w, 40f * s);
+                Box(r, Panel);
+                Shadowed(new Rect(r.x + 20f * s, r.y, r.width, r.height), line, small, Color.white);
+            }
+        }
+
+        private void DrawInfo()
+        {
+            if (string.IsNullOrEmpty(info)) return;
+            float w = 520f * s;
+            float h = wrap.CalcHeight(new GUIContent(info), w - 40f * s) + 30f * s;
+            var r = new Rect(24f * s, Screen.height - h - 24f * s, w, h);
+            Box(r, Panel);
+            Shadowed(new Rect(r.x + 20f * s, r.y + 15f * s, w - 40f * s, h - 30f * s), info, wrap, Color.white);
+        }
+
+        private void DrawBossBar()
+        {
+            if (boss == null || (boss.IsDead && bossTrail <= 0.001f)) return;
+            float w = Mathf.Min(Screen.width * 0.6f, 900f * s), h = 18f * s;
+            var bar = new Rect((Screen.width - w) / 2f, Screen.height - 64f * s, w, h);
+
+            Shadowed(new Rect(bar.x, bar.y - 34f * s, w, 30f * s), bossName.ToUpperInvariant(), text, Color.white);
+            Box(Grow(bar, 6f * s), Panel);
+            Box(bar, new Color(1f, 1f, 1f, 0.08f));
+            if (bossTrail > 0f) Box(new Rect(bar.x, bar.y, w * bossTrail, h), new Color(1f, 0.95f, 0.85f, 0.85f));
+            if (boss.Fraction > 0f) Box(new Rect(bar.x, bar.y, w * boss.Fraction, h), Color.Lerp(Coral, Gold, boss.Fraction));
+        }
+
+        private void DrawBanner()
+        {
+            if (string.IsNullOrEmpty(bannerTitle)) return;
+            float age = Time.unscaledTime - bannerStart;
+            float a = Mathf.Clamp01(age / 0.3f);
+            if (bannerEnd > 0f) a *= Mathf.Clamp01((bannerEnd + 0.4f - Time.unscaledTime) / 0.4f);
+            if (a <= 0f) return;
+
+            // The strip grows to fit the subtitle (win banners can have 3+ lines: unlock, new move, buttons).
+            float textWidth = Screen.width - 80f * s;
+            float titleH = Mathf.Max(70f * s, big.CalcHeight(new GUIContent(bannerTitle), textWidth));
+            float subH = string.IsNullOrEmpty(bannerSub) ? 0f : center.CalcHeight(new GUIContent(bannerSub), textWidth) + 8f * s;
+            float h = Mathf.Max(170f * s, 22f * s + titleH + 4f * s + subH + 22f * s);
+            float y = Mathf.Max(8f * s, Screen.height * 0.24f - h / 2f);
+            float slide = (1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(age / 0.35f))) * 30f * s;
+            GUI.color = new Color(0f, 0f, 0f, 0.55f * a);
+            GUI.DrawTexture(new Rect(0, y, Screen.width, h), pixel);
+
+            Color c = bannerColor;
+            c.a = a;
+            Shadowed(new Rect(40f * s, y + 22f * s + slide, textWidth, titleH), bannerTitle, big, c);
+            if (subH > 0f)
+                Shadowed(new Rect(40f * s, y + 26f * s + titleH + slide, textWidth, subH), bannerSub, center, new Color(1f, 1f, 1f, a));
+            GUI.color = Color.white;
         }
 
         private void DrawToasts()
         {
-            float s = uiScale;
-            float y = 16 * s;
-            toasts.RemoveAll(t => Time.time - t.StartTime > toastDuration);
-            float maxW = Mathf.Min(620 * s, Screen.width * 0.45f);
-
-            foreach (ToastMessage t in toasts)
+            float y = 74f * s;   // Below the objective / controls row.
+            foreach (Toasty t in toasts)
             {
-                float age = Time.time - t.StartTime;
-                float alpha = Mathf.Clamp01((toastDuration - age) / 0.6f) * Mathf.Clamp01(age / 0.15f);
-                var content = new GUIContent(t.Text);
-                float w = Mathf.Min(maxW, textStyle.CalcSize(content).x);
-                float h = wrapStyle.CalcHeight(content, w);
-                Rect r = new Rect(Screen.width - w - 40 * s, y, w + 24 * s, h + 10 * s);
-                DrawRect(r, new Color(0.06f, 0.04f, 0.14f, 0.75f * alpha));
-                Label(new Rect(r.x + 12 * s, r.y + 5 * s, w, h), t.Text, wrapStyle, new Color(t.Color.r, t.Color.g, t.Color.b, alpha));
-                y += r.height + 6 * s;
+                float age = Time.unscaledTime - t.Start;
+                float a = Mathf.Clamp01(age / 0.2f) * Mathf.Clamp01((4f - age) / 0.6f);
+                var size = small.CalcSize(new GUIContent(t.Text));
+                var r = new Rect((Screen.width - size.x) / 2f - 18f * s, y, size.x + 36f * s, 40f * s);
+                Box(r, new Color(Panel.r, Panel.g, Panel.b, Panel.a * a));
+                Color c = t.Color;
+                c.a = a;
+                Shadowed(r, t.Text, smallCenter, c);
+                y += 48f * s;
             }
         }
 
-        private void DrawControlsHint()
+        private void DrawPrompt()
         {
-            bool cursorFree = Cursor.lockState != CursorLockMode.Locked;
-            if (!cursorFree && Time.time > controlsHintUntil) return;
-
-            string text = cursorFree
-                ? "Click to look around"
-                : "WASD move - Mouse look - Shift sprint - Space jump - E interact - Scroll/Q seeds & menus - R harvest - Tab journal - Esc mouse";
-            var content = new GUIContent(text);
-            Vector2 size = smallStyle.CalcSize(content);
-            Rect r = new Rect((Screen.width - size.x) / 2f - 10 * uiScale, Screen.height - size.y - 24 * uiScale,
-                              size.x + 20 * uiScale, size.y + 8 * uiScale);
-            DrawPanel(r);
-            Label(new Rect(r.x + 10 * uiScale, r.y + 4 * uiScale, size.x, size.y), text, smallStyle, Color.white);
+            if (string.IsNullOrEmpty(prompt) || Time.unscaledTime > promptUntil || dialogueLine != null || menu != null) return;
+            var size = text.CalcSize(new GUIContent(prompt));
+            var r = new Rect((Screen.width - size.x) / 2f - 24f * s, Screen.height * 0.72f, size.x + 48f * s, 50f * s);
+            Box(r, Panel);
+            Shadowed(r, prompt, center, Color.white);
         }
 
-        private void DrawCinematicBars()
+        private void DrawControls()
         {
-            if (barAmount <= 0.001f) return;
-            float h = Screen.height * 0.11f * barAmount;
-            DrawRect(new Rect(0, 0, Screen.width, h), Color.black);
-            DrawRect(new Rect(0, Screen.height - h, Screen.width, h), Color.black);
+            if (string.IsNullOrEmpty(controls) || Time.unscaledTime > controlsUntil) return;
+            float a = Mathf.Clamp01((controlsUntil - Time.unscaledTime) / 1f);
+            var size = small.CalcSize(new GUIContent(controls));
+            var r = new Rect(Screen.width - size.x - 56f * s, 30f * s, size.x + 32f * s, 40f * s);   // Top-right.
+            Box(r, new Color(Panel.r, Panel.g, Panel.b, Panel.a * a));
+            Shadowed(new Rect(r.x + 16f * s, r.y, r.width, r.height), controls, small, new Color(1f, 1f, 1f, 0.85f * a));
         }
 
-        // ---------------- Journal (Tab) ----------------
+        private int VisibleChars(string line) => Mathf.Clamp(Mathf.FloorToInt((Time.unscaledTime - dialogueStart) * 60f), 0, line.Length);
 
-        private void DrawJournal()
+        private void DrawDialogue()
         {
-            Game g = Game.Instance;
-            if (g == null) return;
-            float s = uiScale;
-            Rect panel = new Rect(Screen.width * 0.06f, Screen.height * 0.07f, Screen.width * 0.88f, Screen.height * 0.8f);
-            DrawRect(panel, new Color(0.05f, 0.03f, 0.12f, 0.92f));
-            Label(new Rect(panel.x + 20 * s, panel.y + 12 * s, panel.width, 30 * s), "BOTANIST'S JOURNAL   (Tab to close)", bigStyle, Gold);
-
-            float colW = (panel.width - 80 * s) / 3f;
-            float top = panel.y + 52 * s;
-            float h = panel.height - 64 * s;
-            Label(new Rect(panel.x + 20 * s, top, colW, h), SeedDexText(g), wrapStyle, Color.white);
-            Label(new Rect(panel.x + 40 * s + colW, top, colW, h), FriendsText(g), wrapStyle, Color.white);
-            Label(new Rect(panel.x + 60 * s + colW * 2, top, colW, h), ShipText(g), wrapStyle, Color.white);
+            if (string.IsNullOrEmpty(dialogueLine) || menu != null) return;
+            float w = Mathf.Min(Screen.width - 80f * s, 1100f * s), h = 190f * s;
+            var r = new Rect((Screen.width - w) / 2f, Screen.height - h - 40f * s, w, h);
+            Box(r, new Color(Panel.r, Panel.g, Panel.b, 0.88f));
+            Shadowed(new Rect(r.x + 30f * s, r.y + 14f * s, w - 60f * s, 40f * s), dialogueSpeaker, text, dialogueColor);
+            string shown = dialogueLine.Substring(0, VisibleChars(dialogueLine));
+            Shadowed(new Rect(r.x + 30f * s, r.y + 60f * s, w - 60f * s, h - 80f * s), shown, wrap, Color.white);
+            if (shown.Length == dialogueLine.Length && Mathf.Repeat(Time.unscaledTime, 1f) < 0.7f)
+                Shadowed(new Rect(r.xMax - 150f * s, r.yMax - 44f * s, 130f * s, 36f * s), "E  >", small, Gold);
         }
 
-        private string SeedDexText(Game g)
+        private void DrawMenu()
         {
-            var sb = new StringBuilder();
-            PlayerInventory inv = g.Inventory;
-            GameDatabase db = Game.Db;
-            sb.Append($"<b><color=#FFD966>SEED-DEX  {inv.DiscoveredSpecies}/{db.DexSize}</color></b>   mutations found: {inv.DiscoveredMutations}\n\n");
+            if (menu == null) return;
+            GUI.color = new Color(0f, 0f, 0f, 0.45f);
+            GUI.DrawTexture(new Rect(0, 0, Screen.width, Screen.height), pixel);
+            GUI.color = Color.white;
 
-            for (int e = 0; e < 4; e++)
+            float itemH = 54f * s, w = 620f * s;
+            float titleH = menu.BigTitle ? 120f * s : 70f * s;
+            float subH = string.IsNullOrEmpty(menu.Subtitle) ? 0f : wrap.CalcHeight(new GUIContent(menu.Subtitle), w - 60f * s) + 16f * s;
+            float h = 40f * s + titleH + subH + menu.Items.Length * itemH + 30f * s;
+            var r = new Rect((Screen.width - w) / 2f, (Screen.height - h) / 2f + (menu.BigTitle ? 80f * s : 0f), w, h);
+            if (!menu.BigTitle) Box(r, new Color(Panel.r, Panel.g, Panel.b, 0.92f));
+
+            float y = r.y + 24f * s;
+            if (menu.BigTitle)
             {
-                var element = (Element)e;
-                sb.Append($"<b>{element}</b>\n");
-                for (int sh = 0; sh < 4; sh++)
-                {
-                    PlantData p = db.FindByTags(element, (Shape)sh);
-                    if (p == null) continue;
-                    if (!inv.HasDiscovered(p)) { sb.Append($"   <color=#777788>??? ({(Shape)sh})</color>\n"); continue; }
-                    string gold = inv.HasDiscovered(new PlantKey(p, Mutation.Golden)) ? " <color=#FFD24D>[Golden]</color>" : "";
-                    string prism = inv.HasDiscovered(new PlantKey(p, Mutation.Prismatic)) ? " <color=#FF99FF>[Prismatic]</color>" : "";
-                    sb.Append($"   {p.PlantName}{gold}{prism}  <color=#AAAACC>{p.IdealLight}/{(int)p.IdealWater} drops, {p.BaseValue}c</color>");
-                    string craved = CravedBy(p);
-                    if (craved.Length > 0) sb.Append($"  <color=#88FFCC>x2: {craved}</color>");
-                    sb.Append('\n');
-                }
+                var tr = new Rect(0, r.y - 150f * s, Screen.width, 160f * s);
+                Shadowed(tr, menu.Title, title, Gold);
             }
-            if (inv.HasDiscovered(db.StarSeed)) sb.Append("\n<b><color=#FFD966>THE STAR-SEED</color></b>\n");
-            sb.Append("\n<color=#AAAACC>Cross-breed: A's Element + B's Shape, or B's Element + A's Shape.</color>");
-            return sb.ToString();
-        }
-
-        private static string CravedBy(PlantData p)
-        {
-            var names = new List<string>();
-            foreach (PlanetData planet in Game.Db.Planets)
-                if (planet != null && !planet.IsHollowCore && planet.Craves(p)) names.Add(planet.PlanetName);
-            return string.Join(", ", names);
-        }
-
-        private string FriendsText(Game g)
-        {
-            var sb = new StringBuilder();
-            sb.Append($"<b><color=#FFD966>FRIENDSHIP & REQUESTS</color></b>   Day {g.Clock.Day}{(g.Clock.IsWeeklyDay ? " (weekly!)" : "")}\n\n");
-            foreach (PlanetData p in Game.Db.Planets)
+            else Shadowed(new Rect(r.x, y, w, titleH), menu.Title, big, Gold);
+            if (!menu.BigTitle) y += titleH;
+            if (subH > 0f)
             {
-                if (p == null || p.IsHollowCore) continue;
-                int leaf = g.Reputation.GetLeaf(p);
-                string leaves = new string('#', leaf) + new string('-', 5 - leaf);
-                var loc = g.Travel.FindByPlanet(p);
-                bool reachable = loc != null && g.Travel.CanTravel(loc, out _);
-                sb.Append($"<b>{p.PlanetName}</b> ({p.SpeciesName}){(reachable ? "" : "  <color=#FF8C80>[locked]</color>")}\n");
-                sb.Append($"   Leaf [{leaves}] {ReputationSystem.LeafTitle(leaf)}   ({g.Reputation.GetPoints(p)} pts)\n");
-                sb.Append($"   Craves: {p.CravingDescription}\n");
-
-                PlanetRequest r = g.Reputation.GetRequest(p);
-                if (r != null && r.Plant != null)
-                    sb.Append(r.Completed ? "   Request: done today\n"
-                        : $"   Request: {r.Quantity}x {r.Plant.PlantName}{(r.Weekly ? " (weekly)" : "")}\n");
-
-                int days = g.Clock.DaysUntilFestival(p);
-                if (days == 0) sb.Append($"   <color=#FFD966>{p.FestivalName} TODAY!</color>\n");
-                else if (days > 0) sb.Append($"   {p.FestivalName} in {days} day{(days == 1 ? "" : "s")}\n");
-                sb.Append('\n');
+                Shadowed(new Rect(r.x + 30f * s, y, w - 60f * s, subH), menu.Subtitle, wrapCenter, new Color(1f, 1f, 1f, 0.85f));
+                y += subH;
             }
-            if (g.Reputation.AllPlanetsAtLeaf(4))
-                sb.Append(g.EndingComplete ? "<color=#88FFCC>The Great Galactic Bloom is complete.</color>"
-                                           : "<color=#FFD966>Everyone trusts you: breed the Star-Seed and fly to the Hollow Core!</color>");
-            else sb.Append("<color=#AAAACC>Reach Leaf 4 with every planet to unlock the Hollow Core.</color>");
-            return sb.ToString();
-        }
 
-        private string ShipText(Game g)
-        {
-            var sb = new StringBuilder();
-            sb.Append("<b><color=#FFD966>SHIP</color></b>\n");
-            foreach (UpgradeData u in Game.Db.Upgrades)
-                if (u != null && g.Upgrades.Owns(u)) sb.Append($"   {u.DisplayName}\n");
-            if (g.Upgrades.OwnedTools.Count > 0)
+            Event e = Event.current;
+            for (int i = 0; i < menu.Items.Length; i++)
             {
-                sb.Append("\n<b>Tools</b>\n");
-                foreach (string t in g.Upgrades.OwnedTools) sb.Append($"   {ToolIds.NameOf(t)}\n");
-            }
-            sb.Append($"\nCross-Breeder: {(g.Progress.GardenerLevel >= Game.Db.CrossBreederLevel ? "unlocked" : $"Gardener Lv {Game.Db.CrossBreederLevel}")}\n");
-            sb.Append($"Mutation chance: {Game.Db.MutationChance(g.Progress.GardenerLevel):P0}\n");
+                var ir = new Rect(r.x + 50f * s, y + i * itemH, w - 100f * s, itemH - 8f * s);
+                bool disabled = menu.Disabled != null && i < menu.Disabled.Length && menu.Disabled[i];
+                bool hover = ir.Contains(e.mousePosition);
+                if (hover && e.type == EventType.MouseMove && !disabled) menu.Selected = i;
+                if (hover && e.type == EventType.MouseDown && e.button == 0) { pendingClick = i; e.Use(); }
 
-            sb.Append("\n<b><color=#FFD966>CONTROLS</color></b>\n" +
-                      "WASD move, Shift sprint, Space jump\n" +
-                      "E interact\n" +
-                      "Scroll / Q: browse seeds, or the menu you're looking at\n" +
-                      "1-9: pick a seed    R: pick a harvest stack\n" +
-                      "Tab: journal    Esc: free the mouse\n" +
-                      "F5 save    F9 load\n");
-            if (Debug.isDebugBuild)
-                sb.Append("\n<b><color=#FF8C80>DEV KEYS</color></b>\n" +
-                          "F2 +500c   F3 +1 level   F4 grow all pots\n" +
-                          "F6 +1 leaf everywhere   F7 next day\n" +
-                          "F8 +3 of every seed   F10 delete save & restart\n");
-            return sb.ToString();
+                bool sel = i == menu.Selected;
+                Box(ir, sel ? new Color(1f, 0.85f, 0.4f, 0.22f) : new Color(1f, 1f, 1f, 0.06f));
+                Color c = disabled ? new Color(1f, 1f, 1f, 0.35f) : sel ? Gold : Color.white;
+                Shadowed(ir, (sel ? "> " : "") + menu.Items[i] + (sel ? " <" : ""), center, c);
+            }
         }
 
-        // ---------------- Tiny drawing helpers ----------------
-
-        private static string Droplets(int count) => count <= 0 ? "dry" : count == 1 ? "1 drop" : $"{count} drops";
-
-        private static Color MutationColor(Mutation m) =>
-            m == Mutation.Golden ? new Color(1f, 0.82f, 0.3f) : m == Mutation.Prismatic ? new Color(1f, 0.6f, 1f) : Color.white;
-
-        private void EnsureStyles()
+        private void DrawLabels()
         {
-            uiScale = Mathf.Max(0.75f, Screen.height / 1080f);
+            Camera cam = Camera.main;
+            if (cam == null) return;
+            foreach (WorldLabel label in labels)
+            {
+                if (label == null || !label.isActiveAndEnabled) continue;
+                Vector3 p = label.transform.position;
+                if (Vector3.Distance(cam.transform.position, p) > label.MaxDistance) continue;
+                Vector3 sp = cam.WorldToScreenPoint(p);
+                if (sp.z < 0f) continue;
+                var r = new Rect(sp.x - 300f * s, Screen.height - sp.y - 16f * s, 600f * s, 32f * s);
+                Shadowed(r, label.Text, smallCenter, label.Color);
+            }
+        }
+
+        // ================= Helpers =================
+
+        private GUIStyle wrapCenter;
+
+        private void Setup()
+        {
+            s = Mathf.Max(0.6f, Screen.height / 1080f);
             if (pixel == null)
             {
-                pixel = new Texture2D(1, 1);
-                pixel.SetPixel(0, 0, Color.white);
-                pixel.Apply();
+                pixel = Texture2D.whiteTexture;
+                rounded = MakeRounded(32, 12);
+                heart = MakeHeart(64);
             }
-            if (textStyle == null || textStyle.fontSize != Mathf.RoundToInt(18 * uiScale))
+            if (text == null || text.fontSize != Mathf.RoundToInt(26 * s))
             {
-                textStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(18 * uiScale), wordWrap = false, richText = true };
-                textStyle.normal.textColor = Color.white;
-                bigStyle = new GUIStyle(textStyle) { fontSize = Mathf.RoundToInt(21 * uiScale), fontStyle = FontStyle.Bold, wordWrap = true };
-                smallStyle = new GUIStyle(textStyle) { fontSize = Mathf.RoundToInt(15 * uiScale) };
-                wrapStyle = new GUIStyle(textStyle) { fontSize = Mathf.RoundToInt(16 * uiScale), wordWrap = true };
+                text = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(26 * s), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft };
+                small = new GUIStyle(text) { fontSize = Mathf.RoundToInt(19 * s), fontStyle = FontStyle.Normal };
+                smallCenter = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter };
+                center = new GUIStyle(text) { alignment = TextAnchor.MiddleCenter, wordWrap = true };
+                big = new GUIStyle(text) { fontSize = Mathf.RoundToInt(56 * s), alignment = TextAnchor.MiddleCenter, wordWrap = true };
+                title = new GUIStyle(text) { fontSize = Mathf.RoundToInt(110 * s), alignment = TextAnchor.MiddleCenter };
+                wrap = new GUIStyle(small) { fontSize = Mathf.RoundToInt(23 * s), wordWrap = true, alignment = TextAnchor.UpperLeft };
+                wrapCenter = new GUIStyle(wrap) { alignment = TextAnchor.UpperCenter };
             }
         }
 
-        private void DrawPanel(Rect r) => DrawRect(r, new Color(0.06f, 0.04f, 0.14f, 0.62f));
-
-        private void DrawRect(Rect r, Color c)
+        private void Box(Rect r, Color c)
         {
-            Color old = GUI.color;
             GUI.color = c;
-            GUI.DrawTexture(r, pixel);
-            GUI.color = old;
+            GUI.DrawTexture(r, rounded, ScaleMode.StretchToFill, true, 0f, c, 0f, 10f * s);
+            GUI.color = Color.white;
         }
 
-        private static void Label(Rect r, string text, GUIStyle style, Color c)
+        private static void Shadowed(Rect r, string content, GUIStyle style, Color color)
         {
-            Color old = GUI.color;
-            GUI.color = new Color(0f, 0f, 0f, c.a * 0.7f);                 // Soft drop shadow.
-            GUI.Label(new Rect(r.x + 1.5f, r.y + 1.5f, r.width, r.height), text, style);
-            GUI.color = c;
-            GUI.Label(r, text, style);
-            GUI.color = old;
+            if (string.IsNullOrEmpty(content)) return;
+            GUI.color = new Color(0f, 0f, 0f, color.a * 0.6f);
+            GUI.Label(new Rect(r.x + 2f, r.y + 2f, r.width, r.height), content, style);
+            GUI.color = color;
+            GUI.Label(r, content, style);
+            GUI.color = Color.white;
+        }
+
+        private static Rect Grow(Rect r, float by) => new Rect(r.x - by, r.y - by, r.width + by * 2, r.height + by * 2);
+
+        private static Rect Scale(Rect r, float k)
+        {
+            float w = r.width * k, h = r.height * k;
+            return new Rect(r.center.x - w / 2f, r.center.y - h / 2f, w, h);
+        }
+
+        private static Texture2D MakeRounded(int size, int radius)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float dx = Mathf.Max(0f, Mathf.Max(radius - x - 0.5f, x + 0.5f - (size - radius)));
+                float dy = Mathf.Max(0f, Mathf.Max(radius - y - 0.5f, y + 0.5f - (size - radius)));
+                float a = Mathf.Clamp01(radius - Mathf.Sqrt(dx * dx + dy * dy) + 0.5f);
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+            }
+            tex.Apply();
+            return tex;
+        }
+
+        /// <summary>A heart drawn from the math curve (x² + y² − 1)³ − x²·y³ ≤ 0.</summary>
+        private static Texture2D MakeHeart(int size)
+        {
+            var tex = new Texture2D(size, size, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                float a = 0f;
+                for (int sy = 0; sy < 3; sy++)   // 3x3 samples per pixel for smooth edges.
+                for (int sx = 0; sx < 3; sx++)
+                {
+                    float u = ((x + (sx + 0.5f) / 3f) / size - 0.5f) * 2.6f;
+                    float v = ((y + (sy + 0.5f) / 3f) / size - 0.45f) * 2.6f;
+                    float f = Mathf.Pow(u * u + v * v - 1f, 3f) - u * u * v * v * v;
+                    if (f <= 0f) a += 1f / 9f;
+                }
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+            }
+            tex.Apply();
+            return tex;
         }
     }
 }
