@@ -1,4 +1,5 @@
 using UnityEngine;
+using BloomBeyond.Core;
 using BloomBeyond.Data;
 using BloomBeyond.Interaction;
 using BloomBeyond.UI;
@@ -6,41 +7,51 @@ using BloomBeyond.UI;
 namespace BloomBeyond.Trading
 {
     /// <summary>
-    /// Buy one of the currently selected seed (scroll / Q / number keys to choose).
-    /// Closes the MVP loop: credits -> seeds -> grow -> sell -> more credits.
+    /// The ship's seed dispenser. Always sells the starter seed, and gives one FREE if you're
+    /// completely out of seeds and credits, so you can never get stuck (non-punishing rule).
+    /// Other seeds are bought from the aliens on their planets.
     /// </summary>
     public class SeedShop : MonoBehaviour, IInteractable
     {
-        [Tooltip("Later: the Leaf 2 friendship discount (10%) plugs in here.")]
-        [SerializeField, Min(0f)] private float priceMultiplier = 1f;
+        [SerializeField] private PlantData seed;
 
-        public int GetPrice(PlantData plant) =>
-            Mathf.Max(1, Mathf.RoundToInt(plant.SeedPrice * priceMultiplier));
+        private PlantData Seed => seed != null ? seed : Game.Db.StarterSeed;
+
+        private static bool IsStuck(PlayerInteractor p, PlantData s) =>
+            p.Inventory.TotalSeeds == 0 && p.Inventory.HarvestCount == 0 && p.Progress.Credits < s.SeedPrice;
 
         public string GetPrompt(PlayerInteractor player)
         {
-            PlantData seed = player.Inventory.SelectedSeed;
-            if (seed == null) return "Seed Shop is empty";
-
-            int price = GetPrice(seed);
-            return player.Progress.Credits >= price
-                ? $"[E] Buy {seed.PlantName} seed for {price}c    (scroll / Q to browse)"
-                : $"{seed.PlantName} seed costs {price}c. You have {player.Progress.Credits}c";
+            PlantData s = Seed;
+            if (s == null) return null;
+            if (IsStuck(player, s)) return $"[E] Take a free {s.PlantName} seed (emergency supply)";
+            return $"[E] Buy 1 {s.PlantName} seed for {s.SeedPrice} credits   (you have {player.Progress.Credits})\n" +
+                   "Other seeds are sold by aliens on their planets";
         }
 
         public void Interact(PlayerInteractor player)
         {
-            PlantData seed = player.Inventory.SelectedSeed;
-            if (seed == null) return;
+            PlantData s = Seed;
+            if (s == null) return;
 
-            if (player.Progress.TrySpend(GetPrice(seed)))
+            if (IsStuck(player, s))
             {
-                player.Inventory.AddSeeds(seed, 1);
-                Hud.Toast($"Bought 1 {seed.PlantName} seed");
+                player.Inventory.AddSeeds(new PlantKey(s), 1);
+                Hud.Toast($"The dispenser hums kindly. Here's a free {s.PlantName} seed.", Hud.Mint);
+                Sfx.Play(SfxType.Plant);
+                return;
+            }
+
+            if (player.Progress.TrySpend(s.SeedPrice))
+            {
+                player.Inventory.AddSeeds(new PlantKey(s), 1);
+                Hud.Toast($"Bought 1 {s.PlantName} seed  (-{s.SeedPrice} credits)", Hud.Mint);
+                Sfx.Play(SfxType.Coin, 0.35f);
             }
             else
             {
-                Hud.Toast("Not enough credits", Hud.Coral);
+                Hud.Toast($"Not enough credits ({s.SeedPrice} needed).", Hud.Coral);
+                Sfx.Play(SfxType.Error);
             }
         }
     }

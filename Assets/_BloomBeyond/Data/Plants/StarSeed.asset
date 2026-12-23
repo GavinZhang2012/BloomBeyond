@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e07bb82ca48c6204bb34f9b83c24c257, type: 3}
+  m_Name: StarSeed
+  m_EditorClassIdentifier: BloomBeyond.Runtime::BloomBeyond.Data.PlantData
+  plantName: Star-Seed
+  description: All four elements woven into one seed. It belongs at the heart of the galaxy.
+  icon: {fileID: 0}
+  element: 0
+  shape: 2
+  isHybrid: 1
+  isStarSeed: 1
+  idealLight: 1
+  idealWater: 2
+  growthTime: 120
+  plantModelPrefab: {fileID: 8611501188642656628, guid: 860bd76abe96ab249901572027eb3daa, type: 3}
+  baseValue: 0
+  seedPrice: 0
+  harvestXP: 0
+  bonusSeedChance: 0

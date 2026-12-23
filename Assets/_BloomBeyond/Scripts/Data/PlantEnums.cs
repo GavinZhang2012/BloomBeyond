@@ -15,7 +15,7 @@ namespace BloomBeyond.Data
         Glow  = 0,   // Swamp / Cave      (Glimmermarsh)
         Ember = 1,   // Volcanic / Desert (Cinder-4)
         Mist  = 2,   // Cloud / Ocean     (Whisper-Ring)
-        Frost = 3,   // Ice Moons         (later)
+        Frost = 3,   // Ice Moon          (Frostveil)
     }
 
     /// <summary>Breeding tag that says what kind of plant it is.</summary>
@@ -41,5 +41,13 @@ namespace BloomBeyond.Data
         Dry    = 1,  // 1 droplet
         Normal = 2,  // 2 droplets
         Soaked = 3,  // 3 droplets
+    }
+
+    /// <summary>Rare breed-only variants. Worth much more and look special.</summary>
+    public enum Mutation
+    {
+        None      = 0,
+        Golden    = 1,   // Shiny gold version (x3 value)
+        Prismatic = 2,   // Rainbow shimmer version (x6 value), rarer
     }
 }

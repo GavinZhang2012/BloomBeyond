@@ -1,0 +1,100 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e73e2cfd9c4762a4e8fef8b717ad29b6, type: 3}
+  m_Name: P_WhisperRing
+  m_EditorClassIdentifier: BloomBeyond.Runtime::BloomBeyond.Data.PlanetData
+  planetName: Whisper-Ring
+  description: Islands of cloud-stone floating in a pastel sky.
+  speciesName: Chime Birds
+  speciesDescription: Bird-like artists who speak in musical chimes.
+  nativeSeeds:
+  - {fileID: 11400000, guid: 2f4cc73c6cf76e0429d76dd1ae3cc714, type: 2}
+  cravesElement: 0
+  cravedElement: 0
+  cravesShape: 1
+  cravedShape: 2
+  cravedMustBeHybrid: 1
+  cravingDescription: rare cross-bred flowers
+  rareSeed: {fileID: 11400000, guid: f3a85431bb76d1f45bba3ba5b299c57e, type: 2}
+  exclusiveDecorId: decor_chime_mobile
+  exclusiveDecorName: Chime Mobile
+  plushieDecorId: decor_plush_bird
+  plushieName: Chime Bird Plushie
+  festivalName: Wind Chime Festival
+  festivalEveryDays: 5
+  festivalDayOffset: 2
+  festivalElement: 2
+  greetings:
+  - '*ting* A visitor! *ting-ting* How unexpected, how lovely!'
+  - '*tingaling* The regular botanist! We wrote you a little tune.'
+  - '*chime* Trusted friend! Would you like to hear a secret?'
+  - '*CHIME* Honored Guest! The islands sing your name!'
+  - '*a whole symphony* Best friend! Best friend! Best friend!'
+  breedingHints:
+  - '*ting* Lumen-Lily: a Glow element with a flower''s shape. Glow-Moss with a Drift-Petal!'
+  - '*ting-ting* Snow-Bell rings when Frost meets Flower. Frost-Cap and Drift-Petal!'
+  - '*chime* Mist and Mushroom make a Puff-Spore. Soft as a cloud!'
+  thankYouLine: We composed a symphony for this day. Listen... every chime is a thank-you.
+  requiredUpgrade: {fileID: 11400000, guid: e6a48c3489b5dad439f6f4a980c8f9e4, type: 2}
+  isHollowCore: 0
+  barterOffers:
+  - id: wr_song
+    title: A song for a flower
+    wantPlant: {fileID: 0}
+    anyElement: 1
+    wantElement: 0
+    anyShape: 0
+    wantShape: 2
+    wantHybrid: 1
+    wantMinMutation: 0
+    wantQty: 1
+    rewardType: 0
+    rewardPlant: {fileID: 11400000, guid: 2f4cc73c6cf76e0429d76dd1ae3cc714, type: 2}
+    rewardQty: 3
+    rewardId: 
+    rewardName: 
+    requiredLeaf: 1
+    oneTime: 0
+  - id: wr_painting
+    title: We'll paint you the sky
+    wantPlant: {fileID: 0}
+    anyElement: 1
+    wantElement: 0
+    anyShape: 0
+    wantShape: 2
+    wantHybrid: 0
+    wantMinMutation: 0
+    wantQty: 3
+    rewardType: 1
+    rewardPlant: {fileID: 0}
+    rewardQty: 1
+    rewardId: decor_painting
+    rewardName: Cloud Painting
+    requiredLeaf: 2
+    oneTime: 1
+  - id: wr_brush
+    title: Starlight bristles, for something truly prismatic
+    wantPlant: {fileID: 0}
+    anyElement: 1
+    wantElement: 0
+    anyShape: 1
+    wantShape: 0
+    wantHybrid: 0
+    wantMinMutation: 2
+    wantQty: 1
+    rewardType: 2
+    rewardPlant: {fileID: 0}
+    rewardQty: 1
+    rewardId: tool_pollen_brush
+    rewardName: Starlight Pollen Brush
+    requiredLeaf: 3
+    oneTime: 1

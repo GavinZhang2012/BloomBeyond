@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e07bb82ca48c6204bb34f9b83c24c257, type: 3}
+  m_Name: GlowCap
+  m_EditorClassIdentifier: BloomBeyond.Runtime::BloomBeyond.Data.PlantData
+  plantName: Glow-Cap
+  description: A cluster of shining toadstools, perfect for reading by.
+  icon: {fileID: 0}
+  element: 0
+  shape: 3
+  isHybrid: 1
+  isStarSeed: 0
+  idealLight: 0
+  idealWater: 2
+  growthTime: 40
+  plantModelPrefab: {fileID: 6959379890317249023, guid: 45c1b2043738d044086cd640af18ae83, type: 3}
+  baseValue: 30
+  seedPrice: 11
+  harvestXP: 9
+  bonusSeedChance: 0.2

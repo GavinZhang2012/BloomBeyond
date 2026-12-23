@@ -1,0 +1,100 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e73e2cfd9c4762a4e8fef8b717ad29b6, type: 3}
+  m_Name: P_Frostveil
+  m_EditorClassIdentifier: BloomBeyond.Runtime::BloomBeyond.Data.PlanetData
+  planetName: Frostveil
+  description: A silent ice moon under a sky full of aurora.
+  speciesName: Snow Moths
+  speciesDescription: Fluffy, quiet moth-folk who archive the songs of the stars.
+  nativeSeeds:
+  - {fileID: 11400000, guid: aeb3d49f12ce6e44e8be296cf2ab3967, type: 2}
+  cravesElement: 1
+  cravedElement: 0
+  cravesShape: 0
+  cravedShape: 0
+  cravedMustBeHybrid: 0
+  cravingDescription: glowing Glow plants for the long night
+  rareSeed: {fileID: 11400000, guid: 9d7d4b3c67cac324c94e00fb39386417, type: 2}
+  exclusiveDecorId: decor_aurora_lamp
+  exclusiveDecorName: Aurora Lamp
+  plushieDecorId: decor_plush_moth
+  plushieName: Snow Moth Plushie
+  festivalName: Aurora Vigil
+  festivalEveryDays: 8
+  festivalDayOffset: 6
+  festivalElement: 3
+  greetings:
+  - (soft fluttering) ...a warm-blooded visitor. Welcome to the archive.
+  - (happy fluttering) You came back. We have written you down.
+  - (curious fluttering) Trusted botanist. The archive holds secrets for you.
+  - (proud fluttering) Honored Guest. Your name glows in our records.
+  - (delighted fluttering) Best friend. Your chapter is our favorite.
+  breedingHints:
+  - Frost-Cap with Ember-Chili gives Frost-Berry, or a Cinder-Cap.
+  - Rime-Moss forms where Frost meets Moss. Try Frost-Cap with Glow-Moss.
+  - The archives say the Star-Seed needs every element at once. Four slots. Four elements. Only when every culture trusts you.
+  thankYouLine: We have written this moment into the archive of stars. You will be remembered, gardener.
+  requiredUpgrade: {fileID: 11400000, guid: 246e2b4a8af443c4eb9774c9b71573dc, type: 2}
+  isHollowCore: 0
+  barterOffers:
+  - id: fv_light
+    title: Light for the dark
+    wantPlant: {fileID: 0}
+    anyElement: 0
+    wantElement: 0
+    anyShape: 1
+    wantShape: 0
+    wantHybrid: 0
+    wantMinMutation: 0
+    wantQty: 2
+    rewardType: 0
+    rewardPlant: {fileID: 11400000, guid: aeb3d49f12ce6e44e8be296cf2ab3967, type: 2}
+    rewardQty: 2
+    rewardId: 
+    rewardName: 
+    requiredLeaf: 1
+    oneTime: 0
+  - id: fv_archive
+    title: A golden specimen for the archive
+    wantPlant: {fileID: 0}
+    anyElement: 0
+    wantElement: 3
+    anyShape: 1
+    wantShape: 0
+    wantHybrid: 0
+    wantMinMutation: 1
+    wantQty: 1
+    rewardType: 3
+    rewardPlant: {fileID: 0}
+    rewardQty: 250
+    rewardId: 
+    rewardName: 
+    requiredLeaf: 2
+    oneTime: 0
+  - id: fv_quilt
+    title: We'll weave you a moth-silk quilt
+    wantPlant: {fileID: 0}
+    anyElement: 0
+    wantElement: 1
+    anyShape: 1
+    wantShape: 0
+    wantHybrid: 1
+    wantMinMutation: 0
+    wantQty: 2
+    rewardType: 1
+    rewardPlant: {fileID: 0}
+    rewardQty: 1
+    rewardId: decor_quilt
+    rewardName: Moth-Silk Quilt
+    requiredLeaf: 3
+    oneTime: 1

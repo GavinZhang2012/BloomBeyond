@@ -39,8 +39,11 @@ namespace BloomBeyond.Core
 
         public static Vector2 LookDelta => Ms != null ? Ms.delta.ReadValue() * 0.05f : Vector2.zero;
         public static bool SprintHeld => Kb != null && Kb.leftShiftKey.isPressed;
+        public static bool JumpPressed => Kb != null && Kb.spaceKey.wasPressedThisFrame;
         public static bool InteractPressed => Kb != null && Kb.eKey.wasPressedThisFrame;
         public static bool CycleSeedPressed => Kb != null && Kb.qKey.wasPressedThisFrame;
+        public static bool CycleHarvestPressed => Kb != null && Kb.rKey.wasPressedThisFrame;
+        public static bool JournalPressed => Kb != null && Kb.tabKey.wasPressedThisFrame;
         public static bool EscapePressed => Kb != null && Kb.escapeKey.wasPressedThisFrame;
         public static bool ClickPressed => Ms != null && Ms.leftButton.wasPressedThisFrame;
         public static float ScrollDelta => Ms != null ? Ms.scroll.ReadValue().y : 0f;
@@ -57,6 +60,9 @@ namespace BloomBeyond.Core
             }
         }
 
+        /// <summary>True on the frame F1..F12 (n = 1..12) is pressed.</summary>
+        public static bool FunctionKeyPressed(int n) => Kb != null && n >= 1 && n <= 12 && Kb[Key.F1 + (n - 1)].wasPressedThisFrame;
+
 #elif ENABLE_LEGACY_INPUT_MANAGER
         // ---------------- Old Input Manager ----------------
         public static Vector2 Move =>
@@ -64,8 +70,11 @@ namespace BloomBeyond.Core
 
         public static Vector2 LookDelta => new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y"));
         public static bool SprintHeld => Input.GetKey(KeyCode.LeftShift);
+        public static bool JumpPressed => Input.GetKeyDown(KeyCode.Space);
         public static bool InteractPressed => Input.GetKeyDown(KeyCode.E);
         public static bool CycleSeedPressed => Input.GetKeyDown(KeyCode.Q);
+        public static bool CycleHarvestPressed => Input.GetKeyDown(KeyCode.R);
+        public static bool JournalPressed => Input.GetKeyDown(KeyCode.Tab);
         public static bool EscapePressed => Input.GetKeyDown(KeyCode.Escape);
         public static bool ClickPressed => Input.GetMouseButtonDown(0);
         public static float ScrollDelta => Input.mouseScrollDelta.y;
@@ -80,6 +89,8 @@ namespace BloomBeyond.Core
             }
         }
 
+        public static bool FunctionKeyPressed(int n) => n >= 1 && n <= 12 && Input.GetKeyDown(KeyCode.F1 + (n - 1));
+
 #else
         // ---------------- No usable input backend ----------------
         // Happens if Active Input Handling is "Input System (New)" but the package isn't installed.
@@ -87,12 +98,16 @@ namespace BloomBeyond.Core
         public static Vector2 Move => Vector2.zero;
         public static Vector2 LookDelta => Vector2.zero;
         public static bool SprintHeld => false;
+        public static bool JumpPressed => false;
         public static bool InteractPressed => false;
         public static bool CycleSeedPressed => false;
+        public static bool CycleHarvestPressed => false;
+        public static bool JournalPressed => false;
         public static bool EscapePressed => false;
         public static bool ClickPressed => false;
         public static float ScrollDelta => 0f;
         public static int NumberKeyPressed => -1;
+        public static bool FunctionKeyPressed(int n) => false;
 #endif
     }
 }

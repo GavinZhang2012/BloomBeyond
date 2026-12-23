@@ -4,5 +4,8 @@
 EditorBuildSettings:
   m_ObjectHideFlags: 0
   serializedVersion: 2
-  m_Scenes: []
+  m_Scenes:
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/BloomBeyond_Main.unity
+    guid: 2d52fa9f93951924d9b05460963d866c
   m_configObjects: {}

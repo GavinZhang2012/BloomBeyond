@@ -1,6 +1,7 @@
 using UnityEngine;
 using BloomBeyond.Core;
 using BloomBeyond.Player;
+using BloomBeyond.UI;
 
 namespace BloomBeyond.Interaction
 {
@@ -35,43 +36,60 @@ namespace BloomBeyond.Interaction
 
         private void Update()
         {
-            FindTarget();
+            bool locked = Game.Instance != null && Game.Instance.InputLocked;
+            FindTarget(locked);
 
-            // Don't react to keys while the mouse cursor is free (e.g. after pressing Esc).
-            if (Cursor.lockState != CursorLockMode.Locked) return;
+            if (InputHelper.JournalPressed) Hud.ToggleJournal();
+
+            // Don't react to keys while the mouse cursor is free (e.g. after pressing Esc) or in a cutscene.
+            if (Cursor.lockState != CursorLockMode.Locked || locked) return;
 
             if (Current != null && InputHelper.InteractPressed)
             {
                 Current.Interact(this);
-                FindTarget();   // Refresh the prompt immediately (e.g. "Plant" -> "Water").
+                FindTarget(false);   // Refresh the prompt immediately (e.g. "Plant" -> "Water").
             }
 
-            // Seed selection: number keys, mouse wheel, or Q.
+            // Mouse wheel / Q: browse the options of what you're looking at, or else your seeds.
+            int dir = 0;
+            float scroll = InputHelper.ScrollDelta;
+            if (scroll > 0.01f) dir = -1;
+            else if (scroll < -0.01f) dir = 1;
+            if (InputHelper.CycleSeedPressed) dir = 1;
+
+            if (dir != 0)
+            {
+                if (Current is ICyclable cyclable) cyclable.Cycle(dir, this);
+                else Inventory.CycleSeed(dir);
+                FindTarget(false);
+            }
+
             int hotkey = InputHelper.NumberKeyPressed;
             if (hotkey >= 0) Inventory.SelectSeed(hotkey);
 
-            float scroll = InputHelper.ScrollDelta;
-            if (scroll > 0.01f) Inventory.CycleSeed(-1);
-            else if (scroll < -0.01f) Inventory.CycleSeed(1);
-
-            if (InputHelper.CycleSeedPressed) Inventory.CycleSeed(1);
+            if (InputHelper.CycleHarvestPressed) Inventory.CycleHarvest(1);
         }
 
-        private void FindTarget()
+        private void FindTarget(bool locked)
         {
             Current = null;
             CurrentPrompt = null;
-            if (viewCamera == null) return;
+            if (viewCamera == null || locked) return;
 
             Transform cam = viewCamera.transform;
             var ray = new Ray(cam.position, cam.forward);
 
             // "out RaycastHit hit" fills in hit info if something was hit.
-            if (Physics.Raycast(ray, out RaycastHit hit, reach, ~0, QueryTriggerInteraction.Collide))
+            // DefaultRaycastLayers skips the "Ignore Raycast" layer (used by big invisible volumes).
+            if (Physics.Raycast(ray, out RaycastHit hit, reach, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Collide))
             {
                 // Look on the hit collider AND its parents, so hitting a pot's child mesh still finds the pot.
                 Current = hit.collider.GetComponentInParent<IInteractable>();
-                if (Current != null) CurrentPrompt = Current.GetPrompt(this);
+                if (Current != null)
+                {
+                    CurrentPrompt = Current.GetPrompt(this);
+                    if (string.IsNullOrEmpty(CurrentPrompt)) Current = null;
+                }
             }
         }
     }

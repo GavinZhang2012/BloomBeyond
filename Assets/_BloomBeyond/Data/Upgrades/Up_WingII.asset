@@ -1,0 +1,22 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 13ab33eada351a8478d4169aadf85982, type: 3}
+  m_Name: Up_WingII
+  m_EditorClassIdentifier: BloomBeyond.Runtime::BloomBeyond.Data.UpgradeData
+  displayName: Biodome Wing II
+  description: +3 pots along the right wall.
+  kind: 0
+  cost: 400
+  requiredLevel: 5
+  prerequisite: {fileID: 11400000, guid: 326363f656d0ad24ba841d40cd2e44e7, type: 2}
+  unlockId: wing_2
+  paintColor: {r: 0.5, g: 0.5, b: 0.5, a: 1}

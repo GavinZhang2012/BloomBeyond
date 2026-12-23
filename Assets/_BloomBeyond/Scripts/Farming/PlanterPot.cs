@@ -1,7 +1,9 @@
 using System;              // For "Action" (used by our event).
 using UnityEngine;
+using BloomBeyond.Core;
 using BloomBeyond.Data;    // Lets us write PlantData instead of BloomBeyond.Data.PlantData.
 using BloomBeyond.Interaction;
+using BloomBeyond.Save;
 using BloomBeyond.UI;
 
 namespace BloomBeyond.Farming
@@ -24,7 +26,7 @@ namespace BloomBeyond.Farming
     /// <summary>What you get back from harvesting.</summary>
     public struct HarvestResult
     {
-        public PlantData Plant;
+        public PlantKey Plant;
         public bool GotBonusSeed;
     }
 
@@ -35,8 +37,11 @@ namespace BloomBeyond.Farming
     {
         // ---------------- Inspector settings ----------------
 
+        [Tooltip("Unique id for the save file (set by the scene builder).")]
+        [SerializeField] private string potId = "pot";
+
         [Header("Environment")]
-        [Tooltip("Light this pot receives. Later a climate zone or Smart Light will set this.")]
+        [Tooltip("Light this pot receives. Change it with the lamp switch, or let Smart Lights do it.")]
         [SerializeField] private LightLevel lightLevel = LightLevel.Normal;
 
         [Header("Water")]
@@ -77,13 +82,20 @@ namespace BloomBeyond.Farming
         // "{ get; private set; }" = anyone can READ it, only this script can WRITE it.
         public PotState State { get; private set; } = PotState.Empty;
         public PlantData CurrentPlant { get; private set; }
+        public Mutation CurrentMutation { get; private set; }
+        public PlantKey CurrentKey => new PlantKey(CurrentPlant, CurrentMutation);
         public float GrowthProgress { get; private set; }   // 0 = seed, 1 = fully grown.
         public GrowthCondition Condition { get; private set; } = GrowthCondition.Paused;
 
+        public string PotId => potId;
         public LightLevel LightLevel => lightLevel;
         /// <summary>Droplets shown above the pot (0-3). 2.3 water shows as 3 droplets.</summary>
         public int WaterDroplets => Mathf.CeilToInt(waterAmount - 0.001f);
         public bool IsWaterFull => waterAmount >= MaxWater - 0.01f;
+
+        private static bool HasAutoWaterers => Game.Instance != null && Game.Instance.Upgrades.HasAutoWaterers;
+        private static bool HasSmartLights => Game.Instance != null && Game.Instance.Upgrades.HasSmartLights;
+        private static bool HasGoldenCan => Game.Instance != null && Game.Instance.Upgrades.HasTool(ToolIds.GoldenCan);
 
         private GameObject spawnedModel;
         private float idealGrowthProgress;   // How much of the growth happened in Ideal conditions.
@@ -120,6 +132,10 @@ namespace BloomBeyond.Farming
         {
             if (State != PotState.Growing) return;
 
+            // Upgrades: Smart Lights match the lamp to the plant, Auto-Waterers top it up.
+            if (HasSmartLights && lightLevel != CurrentPlant.IdealLight) SetLightLevel(CurrentPlant.IdealLight);
+            if (HasAutoWaterers && WaterDroplets < (int)CurrentPlant.IdealWater) waterAmount = (int)CurrentPlant.IdealWater;
+
             // Water slowly evaporates while a plant is in the pot. When it runs out the
             // plant just PAUSES. Nothing is ever lost (non-punishing rule).
             waterAmount = Mathf.Max(0f, waterAmount - (waterDrainPerMinute / 60f) * Time.deltaTime);
@@ -135,34 +151,24 @@ namespace BloomBeyond.Farming
 
             UpdateVisualScale();
 
-            if (GrowthProgress >= 1f)
-            {
-                State = PotState.ReadyToHarvest;
-                SetSparkle(true);   // Ready plants sparkle to say "pick me!"
-                StateChanged?.Invoke(this);
-            }
+            if (GrowthProgress >= 1f) BecomeReady();
         }
 
         // ---------------- Core actions ----------------
 
         /// <summary>Plant a seed. Returns false if the pot is already in use.</summary>
-        public bool TryPlant(PlantData seed)
+        public bool TryPlant(PlantKey seed)
         {
-            if (seed == null || State != PotState.Empty) return false;
+            if (!seed.IsValid || seed.Plant.IsStarSeed || State != PotState.Empty) return false;
 
-            CurrentPlant = seed;
+            CurrentPlant = seed.Plant;
+            CurrentMutation = seed.Mutation;
             GrowthProgress = 0f;
             idealGrowthProgress = 0f;
             State = PotState.Growing;
+            SpawnModel();
 
-            if (seed.PlantModelPrefab != null)
-            {
-                // Instantiate = Godot's packed_scene.instantiate() + add_child() in one call.
-                spawnedModel = Instantiate(seed.PlantModelPrefab, plantAnchor);
-                spawnedModel.transform.localPosition = Vector3.zero;
-                spawnedModel.transform.localRotation = Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f);
-            }
-
+            if (HasSmartLights) SetLightLevel(CurrentPlant.IdealLight);
             UpdateVisualScale();
             SetCondition(EvaluateCondition());
             StateChanged?.Invoke(this);
@@ -189,20 +195,23 @@ namespace BloomBeyond.Farming
             // Bonus seed only if at least half the growth happened in Ideal conditions.
             // "UnityEngine.Random" in full because System also has a Random class.
             bool earnedBonusRoll = idealGrowthProgress >= 0.5f;
-            result.Plant = CurrentPlant;
+            result.Plant = CurrentKey;
             result.GotBonusSeed = earnedBonusRoll && UnityEngine.Random.value < CurrentPlant.BonusSeedChance;
 
             ClearPot();
             return true;
         }
 
-        /// <summary>Change the light this pot receives (Smart Lights / climate zones later).</summary>
+        /// <summary>Change the light this pot receives (lamp switch / Smart Lights).</summary>
         public void SetLightLevel(LightLevel newLevel)
         {
             lightLevel = newLevel;
             ApplyGrowLamp();
+            if (State == PotState.Growing) SetCondition(EvaluateCondition());
             StateChanged?.Invoke(this);
         }
+
+        public void CycleLightLevel() => SetLightLevel((LightLevel)(((int)lightLevel + 1) % 3));
 
         // ---------------- IInteractable (what happens when the player presses E) ----------------
 
@@ -211,20 +220,22 @@ namespace BloomBeyond.Farming
             switch (State)
             {
                 case PotState.Empty:
-                    PlantData seed = player.Inventory.SelectedSeed;
-                    if (seed == null) return "Empty pot";
+                    if (!player.Inventory.HasSelectedSeed) return "Empty pot. Buy or breed some seeds first";
+                    PlantKey seed = player.Inventory.SelectedSeed;
+                    if (seed.Plant.IsStarSeed) return "The Star-Seed belongs at the Hollow Core pedestal";
                     int count = player.Inventory.GetSeedCount(seed);
-                    return count > 0
-                        ? $"[E] Plant {seed.PlantName}   ({count} seed{(count == 1 ? "" : "s")})"
-                        : $"No {seed.PlantName} seeds. Scroll to pick another, or visit the Seed Shop";
+                    return $"[E] Plant {seed.DisplayName}   ({count} seed{(count == 1 ? "" : "s")})   Scroll: other seed";
 
                 case PotState.Growing:
+                    if (HasAutoWaterers) return $"{CurrentKey.DisplayName} {GrowthProgress:P0}   (Auto-Waterer on)";
+                    if (HasGoldenCan && WaterDroplets != (int)CurrentPlant.IdealWater && WaterDroplets < (int)CurrentPlant.IdealWater)
+                        return $"[E] Golden Can: water to {(int)CurrentPlant.IdealWater} droplets";
                     return IsWaterFull
                         ? $"Growing... {GrowthProgress:P0}   (water is full)"
                         : $"[E] Water   ({WaterDroplets}/3 droplets)";
 
                 case PotState.ReadyToHarvest:
-                    return $"[E] Harvest {CurrentPlant.PlantName}";
+                    return $"[E] Harvest {CurrentKey.DisplayName}";
             }
             return null;
         }
@@ -236,37 +247,105 @@ namespace BloomBeyond.Farming
             switch (State)
             {
                 case PotState.Empty:
-                    PlantData seed = inventory.SelectedSeed;
-                    if (seed != null && inventory.TryTakeSeed(seed) && TryPlant(seed))
+                    if (!inventory.HasSelectedSeed) { Sfx.Play(SfxType.Error); break; }
+                    PlantKey seed = inventory.SelectedSeed;
+                    if (seed.Plant.IsStarSeed) { Hud.Toast("The Star-Seed must be planted at the Hollow Core.", Hud.Lavender); break; }
+                    if (inventory.TryTakeSeed(seed) && TryPlant(seed))
                     {
                         player.Progress.AddXP(plantingXP);
-                        Hud.Toast($"Planted {seed.PlantName}. Remember to water it!");
+                        Sfx.Play(SfxType.Plant);
+                        Hud.Toast($"Planted {seed.DisplayName}. It likes {CurrentPlant.IdealLight} light and {(int)CurrentPlant.IdealWater} drops.");
                     }
                     break;
 
                 case PotState.Growing:
-                    if (!IsWaterFull) Water();
+                    if (HasAutoWaterers) break;
+                    if (HasGoldenCan && WaterDroplets < (int)CurrentPlant.IdealWater)
+                    {
+                        waterAmount = (int)CurrentPlant.IdealWater;
+                        SetCondition(EvaluateCondition());
+                        Sfx.Play(SfxType.Water);
+                    }
+                    else if (!IsWaterFull)
+                    {
+                        Water();
+                        Sfx.Play(SfxType.Water);
+                    }
                     break;
 
                 case PotState.ReadyToHarvest:
                     if (TryHarvest(out HarvestResult result))
                     {
-                        bool isNew = inventory.AddHarvest(result.Plant);
-                        player.Progress.AddXP(result.Plant.HarvestXP);
-                        Hud.Toast($"Harvested {result.Plant.PlantName}!  +{result.Plant.HarvestXP} XP", Hud.Mint);
+                        PlantKey key = result.Plant;
+                        bool isNew = inventory.AddHarvest(key);
+                        int xp = key.Plant.HarvestXP * (key.Mutation == Mutation.None ? 1 : 2);
+                        player.Progress.AddXP(xp);
+                        Sfx.Play(SfxType.Harvest);
+                        Hud.Toast($"Harvested {key.DisplayName}!  +{xp} XP", Hud.Mint);
 
-                        if (isNew) Hud.Toast($"New Seed-Dex entry: {result.Plant.PlantName}", Hud.Gold);
+                        if (isNew)
+                        {
+                            Sfx.Play(SfxType.Discovery);
+                            Hud.Toast($"New Seed-Dex entry: {key.DisplayName}", Hud.Gold);
+                        }
                         if (result.GotBonusSeed)
                         {
-                            inventory.AddSeeds(result.Plant, 1);
-                            Hud.Toast($"Bonus {result.Plant.PlantName} seed dropped!", Hud.Gold);
+                            // Bonus seeds are always normal: mutations only come from breeding.
+                            inventory.AddSeeds(new PlantKey(key.Plant), 1);
+                            Hud.Toast($"Bonus {key.Plant.PlantName} seed dropped!", Hud.Gold);
                         }
                     }
                     break;
             }
         }
 
+        // ---------------- Save / Load ----------------
+
+        public PotSave Capture() => new PotSave
+        {
+            id = potId,
+            plant = CurrentPlant != null ? CurrentPlant.Id : "",
+            mutation = (int)CurrentMutation,
+            progress = GrowthProgress,
+            idealProgress = idealGrowthProgress,
+            water = waterAmount,
+            light = (int)lightLevel,
+        };
+
+        public void Restore(PotSave s)
+        {
+            ClearPot();
+            waterAmount = Mathf.Clamp(s.water, 0f, MaxWater);
+            SetLightLevel((LightLevel)Mathf.Clamp(s.light, 0, 2));
+
+            PlantData plant = string.IsNullOrEmpty(s.plant) ? null : Game.Db.FindPlant(s.plant);
+            if (plant == null) return;
+
+            TryPlant(new PlantKey(plant, (Mutation)s.mutation));
+            GrowthProgress = Mathf.Clamp01(s.progress);
+            idealGrowthProgress = s.idealProgress;
+            UpdateVisualScale();
+            if (GrowthProgress >= 1f) BecomeReady();
+        }
+
         // ---------------- Internal helpers ----------------
+
+        private void BecomeReady()
+        {
+            State = PotState.ReadyToHarvest;
+            SetSparkle(true);   // Ready plants sparkle to say "pick me!"
+            StateChanged?.Invoke(this);
+        }
+
+        private void SpawnModel()
+        {
+            if (CurrentPlant.PlantModelPrefab == null) return;
+            // Instantiate = Godot's packed_scene.instantiate() + add_child() in one call.
+            spawnedModel = Instantiate(CurrentPlant.PlantModelPrefab, plantAnchor);
+            spawnedModel.transform.localPosition = Vector3.zero;
+            spawnedModel.transform.localRotation = Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f);
+            PlantVisual.Apply(spawnedModel, CurrentMutation);
+        }
 
         private GrowthCondition EvaluateCondition()
         {
@@ -308,10 +387,11 @@ namespace BloomBeyond.Farming
             if (spawnedModel != null) Destroy(spawnedModel);   // Destroy = queue_free().
             spawnedModel = null;
             CurrentPlant = null;
+            CurrentMutation = Mutation.None;
             GrowthProgress = 0f;
             idealGrowthProgress = 0f;
             State = PotState.Empty;
-            plantAnchor.localScale = Vector3.one;
+            if (plantAnchor != null) plantAnchor.localScale = Vector3.one;
             Condition = GrowthCondition.Paused;
             SetSparkle(false);
             StateChanged?.Invoke(this);
@@ -350,19 +430,26 @@ namespace BloomBeyond.Farming
         // [ContextMenu] adds these to the component's right-click / "⋮" menu in the Inspector.
 
         [ContextMenu("Debug: Plant Debug Seed")]
-        private void DebugPlant() => Debug.Log(TryPlant(debugSeed) ? $"Planted {debugSeed.PlantName}" : "Can't plant here.");
+        private void DebugPlant() => Debug.Log(TryPlant(new PlantKey(debugSeed)) ? $"Planted {debugSeed.PlantName}" : "Can't plant here.");
 
         [ContextMenu("Debug: Water")]
         private void DebugWater() { Water(); Debug.Log($"Water: {WaterDroplets} droplets, condition: {Condition}"); }
 
         [ContextMenu("Debug: Instantly Grow")]
-        private void DebugGrow() { if (State == PotState.Growing) { GrowthProgress = 0.999f; waterAmount = MaxWater; } }
+        public void DebugGrow()
+        {
+            if (State != PotState.Growing) return;
+            GrowthProgress = 1f;
+            idealGrowthProgress = 1f;
+            UpdateVisualScale();
+            BecomeReady();
+        }
 
         [ContextMenu("Debug: Harvest")]
         private void DebugHarvest()
         {
             if (TryHarvest(out HarvestResult r))
-                Debug.Log($"Harvested {r.Plant.PlantName} (worth {r.Plant.BaseValue}c). Bonus seed: {r.GotBonusSeed}");
+                Debug.Log($"Harvested {r.Plant.DisplayName} (worth {r.Plant.Plant.BaseValue}c). Bonus seed: {r.GotBonusSeed}");
             else
                 Debug.Log($"Not ready yet ({GrowthProgress:P0} grown, condition: {Condition}).");
         }

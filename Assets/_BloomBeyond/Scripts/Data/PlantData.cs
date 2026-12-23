@@ -29,6 +29,10 @@ namespace BloomBeyond.Data
         [Header("Breeding Tags (Element + Shape rule)")]
         [SerializeField] private Element element;
         [SerializeField] private Shape shape;
+        [Tooltip("Hybrids can only be made at the Cross-Breeder (no shop sells them).")]
+        [SerializeField] private bool isHybrid;
+        [Tooltip("The legendary Star-Seed. Can only be planted at the Hollow Core pedestal.")]
+        [SerializeField] private bool isStarSeed;
 
         [Header("Care Needs")]
         [SerializeField] private LightLevel idealLight = LightLevel.Normal;
@@ -54,7 +58,11 @@ namespace BloomBeyond.Data
         // ---- Read-only access for other scripts ----
         // "=>" means "this property just returns that value".
         // Other code can read  plant.GrowthTime  but never write  plant.GrowthTime = 5.
+        /// <summary>Stable ID used by the save file: the asset's file name (e.g. "GlowMoss").</summary>
+        public string Id                   => name;
         public string PlantName            => plantName;
+        public bool IsHybrid               => isHybrid;
+        public bool IsStarSeed             => isStarSeed;
         public string Description          => description;
         public Sprite Icon                 => icon;
         public Element Element             => element;

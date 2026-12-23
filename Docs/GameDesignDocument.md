@@ -20,7 +20,7 @@
 - **Glimmermarsh (Swamp):** Friendly amphibious frog-like merchants who love shiny things. Native seed: **Glow-Moss** (dim light, low gravity, fast starter cash). Craves: warm/spicy Ember plants.
 - **Cinder-4 (Volcanic/Desert):** Rock-shelled, slow-talking nomads in giant canyons. Native seed: **Ember-Chili** (high heat, high value). Craves: juicy, water-heavy Mist/swamp plants.
 - **Whisper-Ring (Floating Clouds):** Bird-like artists communicating in musical chimes. Native seed: **Drift-Petal** (floats while growing, needs misting). Craves: rare cross-bred flowers.
-- **Later:** Frost/Ice Moons etc. via ship upgrades.
+- **Frostveil (Ice Moon, added in dev build):** Moth-like Snow Moths, quiet archivists under an aurora sky. Native seed: **Frost-Cap** (dim light, soaked). Craves: Glow plants. Needs the Cryo-Hull upgrade.
 
 ## 4. Farming System
 - Two visual needs shown above the pot:
@@ -67,8 +67,17 @@
 3. ✅ E-key interaction: plant, water, grow (scales up), harvest.
 4. ✅ Trade terminal converts harvest to credits (+ Seed Shop to close the loop).
 
+## 10. Dev build (status: all systems in, placeholder UI)
+- ✅ 16 plants + Star-Seed; Golden/Prismatic mutations (value x3 / x6), breed-only.
+- ✅ Cross-Breeder (Lv 3), celestial slots C/D for the Star-Seed (one of each element).
+- ✅ 4 planets + Hollow Core in one scene; Star Map travel gated by Thrusters Mk1 / Mk2 / Cryo-Hull.
+- ✅ Merchants with native/off-world/craved/request/festival pricing, seed stalls, daily + weekly requests, barters (decor, tools, seeds).
+- ✅ 5-Leaf friendship with all rewards; festivals on a day cycle (8 min = 1 day); mailbox care packages.
+- ✅ 13 ship upgrades (wings, thrusters, hull, auto-waterers, smart lights, decor, hull paint).
+- ✅ Ending cutscene + Golden Trophy Pot + Community Hub (1.5x prices).
+- ✅ JSON save/load with autosave.
+
 ## Next up (suggested order)
-- Cross-Breeder Table (Element + Shape hybrids, Seed-Dex UI).
-- Proper UI (UI Toolkit) with Moon/Sun/Star + droplet icons above pots.
-- Save/load (JSON) so plants keep growing state between sessions.
-- Star map + first planet scene (Glimmermarsh) with an alien trader and pricing multipliers.
+- Play-test and balance prices, growth times and XP curve.
+- Proper UI (UI Toolkit): Moon/Sun/Star + droplet icons, Seed-Dex book, shop menus.
+- Real art: replace primitive models, add music and proper SFX.

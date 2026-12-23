@@ -1,0 +1,71 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d9e660805213729489aeb4054bac63e8, type: 3}
+  m_Name: GameDatabase
+  m_EditorClassIdentifier: BloomBeyond.Runtime::BloomBeyond.Data.GameDatabase
+  plants:
+  - {fileID: 11400000, guid: 030d35acb8e31ce469ff74ffed087da6, type: 2}
+  - {fileID: 11400000, guid: 670831f5bee1a0244b76e770cdac37eb, type: 2}
+  - {fileID: 11400000, guid: 2f4cc73c6cf76e0429d76dd1ae3cc714, type: 2}
+  - {fileID: 11400000, guid: aeb3d49f12ce6e44e8be296cf2ab3967, type: 2}
+  - {fileID: 11400000, guid: 14498f8b2631a484285d3d771ca16aaf, type: 2}
+  - {fileID: 11400000, guid: b083d46d0bfe4174b879b6b0a26700ca, type: 2}
+  - {fileID: 11400000, guid: 5a7b922465c86dc45b6ab348a11fe763, type: 2}
+  - {fileID: 11400000, guid: da2c327d81b844845adb998931644811, type: 2}
+  - {fileID: 11400000, guid: c0f0e77c476f01547bdb52392ce151f4, type: 2}
+  - {fileID: 11400000, guid: 81b65b41e21d6ee4b88695279be457c6, type: 2}
+  - {fileID: 11400000, guid: 5c0613d77c9a9f94db731b2749796828, type: 2}
+  - {fileID: 11400000, guid: f3a85431bb76d1f45bba3ba5b299c57e, type: 2}
+  - {fileID: 11400000, guid: 6ad1a3d8fb14e9b48a663d97aa8ddd04, type: 2}
+  - {fileID: 11400000, guid: 46a1d196fb22c394a8be1c9fefcb6d7c, type: 2}
+  - {fileID: 11400000, guid: f288b37a421a3a843851e7c5ca5e2c68, type: 2}
+  - {fileID: 11400000, guid: 9d7d4b3c67cac324c94e00fb39386417, type: 2}
+  - {fileID: 11400000, guid: c35ae0aae9e61bc4ebe489e8c52744bd, type: 2}
+  planets:
+  - {fileID: 11400000, guid: 37d6c6861b893e347bb8a40aceccaa9f, type: 2}
+  - {fileID: 11400000, guid: c3b6d1d012baab14882a95bf2f2fbcb6, type: 2}
+  - {fileID: 11400000, guid: ed50d137e614f664da34660b02b2a86a, type: 2}
+  - {fileID: 11400000, guid: 55db5692f56a58a4e92e02e935656b44, type: 2}
+  - {fileID: 11400000, guid: f98733e8fa7930540aeb6d1db2f853ef, type: 2}
+  upgrades:
+  - {fileID: 11400000, guid: 462201c2b6caa504ab2e772d487e6d54, type: 2}
+  - {fileID: 11400000, guid: 326363f656d0ad24ba841d40cd2e44e7, type: 2}
+  - {fileID: 11400000, guid: 68d5e9f27024b2f4a8c7deedfc7519dd, type: 2}
+  - {fileID: 11400000, guid: 0a6d7b99d7684d44caffb5aa377efba7, type: 2}
+  - {fileID: 11400000, guid: be4ec347226a07b44abf54d6cc38b1c5, type: 2}
+  - {fileID: 11400000, guid: b9d7760fe481d8d44a1954430991d720, type: 2}
+  - {fileID: 11400000, guid: 506cecc8678bdee45a2db703198edd78, type: 2}
+  - {fileID: 11400000, guid: e6a48c3489b5dad439f6f4a980c8f9e4, type: 2}
+  - {fileID: 11400000, guid: f7633390d3d6c0f45b2a7cb7fde2ef58, type: 2}
+  - {fileID: 11400000, guid: 10b7b7550ebde794e829d860d8e2ed34, type: 2}
+  - {fileID: 11400000, guid: 91daf8887171e5e47b51fafd8080b89c, type: 2}
+  - {fileID: 11400000, guid: 246e2b4a8af443c4eb9774c9b71573dc, type: 2}
+  - {fileID: 11400000, guid: a5d287052d058c2419c17a4505e67dff, type: 2}
+  starterSeed: {fileID: 11400000, guid: 030d35acb8e31ce469ff74ffed087da6, type: 2}
+  starSeed: {fileID: 11400000, guid: c35ae0aae9e61bc4ebe489e8c52744bd, type: 2}
+  crossBreederLevel: 3
+  mutationChanceMin: 0.05
+  mutationChanceMax: 0.15
+  mutationMaxLevel: 10
+  prismaticShare: 0.25
+  goldenValue: 3
+  prismaticValue: 6
+  nativeMultiplier: 0.5
+  offWorldMultiplier: 1
+  cravedMultiplier: 2
+  requestMultiplier: 3
+  festivalBonus: 1.5
+  communityHubMultiplier: 1.5
+  shipQuickSellMultiplier: 0.6
+  leafThresholds: 000000000f00000028000000500000008c000000i
+  regularSeedDiscount: 0.1
+  dayLengthSeconds: 480

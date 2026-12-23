@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e07bb82ca48c6204bb34f9b83c24c257, type: 3}
+  m_Name: PuffSpore
+  m_EditorClassIdentifier: BloomBeyond.Runtime::BloomBeyond.Data.PlantData
+  plantName: Puff-Spore
+  description: Soft as a cloud. Poke it and it sighs out a puff of glittering spores.
+  icon: {fileID: 0}
+  element: 2
+  shape: 3
+  isHybrid: 1
+  isStarSeed: 0
+  idealLight: 0
+  idealWater: 2
+  growthTime: 45
+  plantModelPrefab: {fileID: 4945786728678142162, guid: a8076011e4c0c8e4781f214b4d9dd9ed, type: 3}
+  baseValue: 38
+  seedPrice: 13
+  harvestXP: 11
+  bonusSeedChance: 0.2
