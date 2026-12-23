@@ -194,7 +194,7 @@ namespace BloomBeyond.Combat.Bosses
             squash = new Vector2(1.3f, 0.75f);
             Sfx.Play(SfxType.Land, 0.5f);
             FacePoint(Vector3.zero);
-            if (!toldWave) { toldWave = true; Hud.Toast("Too tall to jump! DASH (Shift) through!", Hud.Gold); }
+            if (!toldWave) { toldWave = true; Hud.Toast("Too tall to jump! FLASH-STEP (Shift) through!", Hud.Gold); }
 
             int waves = Phase2 ? 4 : 3;
             for (int i = 0; i < waves; i++)

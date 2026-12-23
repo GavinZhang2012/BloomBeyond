@@ -56,16 +56,16 @@ namespace BloomBeyond.Combat
             GameFlow flow = GameFlow.Ensure();
             flow.InputLocked = true;
             flow.Data.lastLevel = levelId;
-            if (grantDash) flow.UnlockMove("dash");
-            player.CanDash = player.CanDash || flow.HasMove("dash");
+            if (grantDash) PlayerSkills.Unlock(Skill.Dash);
             player.Health.SetMax(flow.MaxHearts);
 
             Hud.TrackPlayer(player.Health);
+            var combat = player.GetComponent<PlayerCombat>();
+            Hud.TrackGauge(combat != null ? combat.Gauge : null);
+            Hud.ShowSkills(true);
             Hud.TrackBoss(boss.Health, boss.DisplayName);
             Hud.Banner(levelTitle, boss.DisplayName.ToUpperInvariant(), introSeconds, Hud.Gold);
-            Hud.ShowControls(player.CanDash
-                ? "A/D move   W/Space jump   J attack   S+J in air: down-strike   Shift dash   Esc pause"
-                : "A/D move   W/Space jump (hold = higher)   J / click attack   S+J in air: down-strike   Esc pause");
+            Hud.ShowControls(ControlsHint());
 
             player.Health.Died += () => { if (state == State.Fight) StartCoroutine(Lose()); };
             boss.Health.Died += () => { if (state == State.Fight) StartCoroutine(Win()); };
@@ -108,6 +108,10 @@ namespace BloomBeyond.Combat
             }
 
             GameFlow flow = GameFlow.Instance;
+            bool sandbox = PlayerSkills.SandboxAll;
+            PlayerSkills.SandboxAll = false;   // So the "new move" check below sees the real unlocks.
+            var hadSkill = new System.Collections.Generic.List<Skill>();
+            foreach (Skill sk in PlayerSkills.All) if (PlayerSkills.Has(sk)) hadSkill.Add(sk);
             bool firstClear = flow.MarkCleared(levelId);
             Sfx.Play(SfxType.Coin, 0.6f);
             yield return new WaitForSeconds(0.6f);
@@ -120,13 +124,12 @@ namespace BloomBeyond.Combat
                 LevelInfo next = info != null ? Levels.Next(levelId) : null;
                 if (info == null) news = unlockText + "\n";
                 else if (next != null) news = (next.IsFinale ? "The way to the Hollow Core is open!" : $"{next.Label} ({next.Title}) unlocked!") + "\n";
-                if (info != null && !string.IsNullOrEmpty(info.RewardMove) && !flow.HasMove(info.RewardMove))
-                {
-                    flow.UnlockMove(info.RewardMove);
-                    player.CanDash = flow.HasMove("dash");
-                    news += "NEW MOVE: DASH! (Shift) Zip through attacks.\n";
-                }
+                if (info != null && !string.IsNullOrEmpty(info.RewardMove)) flow.UnlockMove(info.RewardMove);
+                foreach (Skill sk in PlayerSkills.All)
+                    if (!hadSkill.Contains(sk) && PlayerSkills.Has(sk))
+                        news += $"NEW MOVE: {PlayerSkills.Name(sk).ToUpperInvariant()}! {PlayerSkills.Hint(sk)}\n";
             }
+            PlayerSkills.SandboxAll = sandbox;
 
             flow.InputLocked = true;
             string title = info != null && info.IsFinale ? "THE HOLLOW CORE IS REKINDLED!" : $"{rewardTitle} ACQUIRED!";
@@ -167,13 +170,32 @@ namespace BloomBeyond.Combat
         {
             if (InputHelper.FunctionKeyPressed(1)) { player.Health.ResetHealth(); Hud.Toast("[dev] Full health"); }
             if (InputHelper.FunctionKeyPressed(2) && state == State.Fight) { boss.Health.ForceDamage(3, Team.Player); Hud.Toast("[dev] Boss -3"); }
-            if (InputHelper.FunctionKeyPressed(3)) { player.CanDash = !player.CanDash; Hud.Toast($"[dev] Dash {(player.CanDash ? "on" : "off")} (Shift)"); }
+            if (InputHelper.FunctionKeyPressed(3))
+            {
+                PlayerSkills.SandboxAll = !PlayerSkills.SandboxAll;
+                Hud.Toast($"[dev] All moves {(PlayerSkills.SandboxAll ? "ON (not saved)" : "back to normal")}");
+            }
+            if (InputHelper.FunctionKeyPressed(7)) { player.GetComponent<BloomGauge>()?.Add(BloomGauge.Max); Hud.Toast("[dev] Bloom Gauge full"); }
             if (InputHelper.FunctionKeyPressed(4)) SetGodMode(!godMode);
             if (InputHelper.FunctionKeyPressed(5)) SceneLoader.Reload();
             if (InputHelper.FunctionKeyPressed(10)) { GameFlow.Instance.DeleteSave(); Hud.Toast("[dev] Save deleted"); SceneLoader.Reload(); }
             if (godMode && state == State.Fight) player.Health.Invincible = true;
         }
 #endif
+
+        private void OnDestroy() => PlayerSkills.SandboxAll = false;   // The F3 dev toggle never leaks into other scenes.
+
+        /// <summary>The controls line, listing only the moves the player has.</summary>
+        public static string ControlsHint()
+        {
+            string moves = "";
+            if (PlayerSkills.Has(Skill.Rush)) moves += "J rush (tap, reflects)   Down+J pogo   ";
+            if (PlayerSkills.Has(Skill.KiBlast)) moves += "K shot (hold = beam)   ";
+            if (PlayerSkills.Has(Skill.Heavy)) moves += "L heavy   ";
+            if (PlayerSkills.Has(Skill.Dash)) moves += "Shift flash-step (after L = chase)   ";
+            if (PlayerSkills.Has(Skill.Burst)) moves += "Hold I charge, tap I burst";
+            return "A/D move   Space/W jump   Esc pause" + (moves.Length > 0 ? "\n" + moves.TrimEnd() : "");
+        }
 
         /// <summary>Player can't be hurt (dev key F4, and the automated test).</summary>
         public void SetGodMode(bool on)

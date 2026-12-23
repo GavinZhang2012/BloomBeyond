@@ -28,7 +28,7 @@ namespace BloomBeyond.EditorTools
         public static void Begin()
         {
             cache.Clear();
-            foreach (string f in new[] { "Art/Materials", "Art/Textures", "Prefabs/Combat", "Scenes/Arenas", "Scenes/Planets", "Scenes/Menus", "Settings", "Settings/Volumes" })
+            foreach (string f in new[] { "Art/Materials", "Art/Textures", "Prefabs/Combat", "Scenes/Arenas", "Scenes/Planets", "Scenes/Menus", "Scenes/Test","Settings", "Settings/Volumes" })
                 EnsureFolder($"{Root}/{f}");
             PlayerSettings.colorSpace = ColorSpace.Linear;
             SetupUrp();

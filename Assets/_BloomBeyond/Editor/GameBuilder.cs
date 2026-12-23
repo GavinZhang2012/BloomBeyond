@@ -39,6 +39,7 @@ namespace BloomBeyond.EditorTools
             new Entry(BossArenas.Path13, BossArenas.BuildStormCrow),
             new Entry(BossArenas.PathF, BossArenas.BuildHollowWarden),
             new Entry(MenuScenes.EndingPath, MenuScenes.BuildEnding),
+            new Entry(TestRoomBuilder.ScenePath, TestRoomBuilder.Build),   // Dev sandbox (last, so the game never starts there).
         };
 
         private const string SessionKey = "BloomBeyond.AutoBuildChecked";
@@ -81,6 +82,16 @@ namespace BloomBeyond.EditorTools
         {
             if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) EditorSceneManager.OpenScene(MenuScenes.TitlePath);
         }
+
+        /// <summary>Opens the Phase 1 test room (building it first if it doesn't exist). Then press Play.</summary>
+        [MenuItem("Bloom Beyond/Open Test Room (all moves)", priority = 21)]
+        private static void OpenTestRoom()
+        {
+            if (!File.Exists(TestRoomBuilder.ScenePath) && !Build(false, "TestRoom_Phase1")) return;
+            if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) EditorSceneManager.OpenScene(TestRoomBuilder.ScenePath);
+        }
+
+        [MenuItem("Bloom Beyond/Rebuild One Scene/Test Room", priority = 41)] private static void R11() => Build(true, "TestRoom_Phase1");
 
         [MenuItem("Bloom Beyond/Rebuild One Scene/Title", priority = 30)] private static void R0() => Build(true, "Title");
         [MenuItem("Bloom Beyond/Rebuild One Scene/Galaxy Map", priority = 31)] private static void R1() => Build(true, "GalaxyMap");

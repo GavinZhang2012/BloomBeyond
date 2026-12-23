@@ -34,11 +34,16 @@ namespace BloomBeyond.Combat
         [SerializeField] private float coyoteTime = 0.1f;
         [SerializeField] private float jumpBuffer = 0.12f;
 
-        [Header("Dash (unlocked later in the game)")]
+        [Header("Flash-Step (Shift; unlocked after the Magma Beetle)")]
         [SerializeField] private bool canDash;
-        [SerializeField] private float dashSpeed = 17f;
-        [SerializeField] private float dashTime = 0.15f;
+        [SerializeField] private float flashStepSpeed = 32f;
+        [SerializeField] private float flashStepTime = 0.09f;
         [SerializeField] private float dashCooldown = 0.45f;
+        [SerializeField] private int afterimages = 3;
+        [Tooltip("After a heavy L hit, pressing Shift within this many seconds zips to the enemy (chase).")]
+        [SerializeField] private float chaseWindow = 0.7f;
+        [Tooltip("How long the player hangs in the air after a chase or an air hit (for air combos).")]
+        [SerializeField] private float chaseHang = 0.45f;
 
         [Header("Getting hurt")]
         [SerializeField] private float knockbackSpeed = 8f;
@@ -52,9 +57,18 @@ namespace BloomBeyond.Combat
         public bool Grounded { get; private set; }
         public bool IsDashing { get; private set; }
         public Health Health { get; private set; }
-        public bool CanDash { get => canDash; set => canDash = value; }
+        /// <summary>The Breeze Dash (C / Shift) is unlocked: by PlayerSkills, or forced on for this scene.</summary>
+        public bool CanDash { get => canDash || PlayerSkills.Has(Skill.Dash); set => canDash = value; }
         public event Action Jumped;
         public event Action Landed;
+        /// <summary>Fired when a chase flash-step lands next to the enemy.</summary>
+        public event Action Chased;
+
+        /// <summary>Can't move or jump (charging the aura).</summary>
+        public bool Rooted { get; set; }
+        /// <summary>The glowing material the afterimages use (set by PlayerCombat).</summary>
+        public Material GhostMaterial { get; set; }
+        public bool Hanging => Time.time < hangUntil;
 
         private Rigidbody2D rb;
         private BoxCollider2D box;
@@ -63,6 +77,10 @@ namespace BloomBeyond.Combat
         private bool jumpHeld, wantDash;
         private float coyoteTimer, bufferTimer, controlLockedUntil, dashEndsAt, nextDashAt;
         private bool airDashUsed, jumpCut;
+        private Vector2 dashVelocity;
+        private int afterimagesLeft;
+        private float nextAfterimageAt, hangUntil, chaseUntil;
+        private Transform chaseTarget;
         private Vector3 visualBaseScale = Vector3.one;
         private Vector2 squash = Vector2.one;
         private float yaw = 120f, roll;
@@ -93,7 +111,13 @@ namespace BloomBeyond.Combat
 
         private void Update()
         {
-            if (!InputLocked)
+            if (!InputLocked && Rooted)
+            {
+                inputX = 0f;
+                jumpHeld = false;
+                if (InputHelper.DashPressed) wantDash = true;
+            }
+            else if (!InputLocked)
             {
                 inputX = InputHelper.Move.x;
                 // In the side view, W / Up arrow jump too (on planets W walks forward instead).
@@ -131,27 +155,38 @@ namespace BloomBeyond.Combat
 
             Vector2 v = rb.linearVelocity;
 
-            // ---- Dash: a short, fixed-speed burst that ignores gravity ----
+            // ---- Flash-Step: a very short, very fast burst that ignores gravity ----
             if (IsDashing)
             {
-                if (Time.time < dashEndsAt) { rb.linearVelocity = new Vector2(Facing * dashSpeed, 0f); return; }
+                if (afterimagesLeft > 0 && Time.time >= nextAfterimageAt) SpawnAfterimage();
+                if (Time.time < dashEndsAt) { rb.linearVelocity = dashVelocity; return; }
                 IsDashing = false;
                 Health.Invincible = false;
-                v = new Vector2(Facing * runSpeed, 0f);
+                v = dashVelocity.sqrMagnitude > 0.01f ? new Vector2(Facing * runSpeed, 0f) : Vector2.zero;
             }
             if (wantDash)
             {
                 wantDash = false;
-                if (canDash && !InputLocked && !ControlLocked && Time.time >= nextDashAt && (Grounded || !airDashUsed))
+                bool ready = CanDash && !InputLocked && Time.time >= nextDashAt;
+                if (ready && chaseTarget != null && Time.time < chaseUntil && chaseTarget.gameObject.activeInHierarchy)
+                {
+                    FlashStepTo(chaseTarget);   // Chase-combo: zip to the enemy we just knocked away.
+                    return;
+                }
+                if (ready && !ControlLocked && (Grounded || !airDashUsed))
                 {
                     IsDashing = true;
-                    dashEndsAt = Time.time + dashTime;
+                    dashVelocity = new Vector2(Facing * flashStepSpeed, 0f);
+                    dashEndsAt = Time.time + flashStepTime;
                     nextDashAt = Time.time + dashCooldown;
                     if (!Grounded) airDashUsed = true;
                     Health.Invincible = true;   // Dash through attacks.
                     squash = new Vector2(1.35f, 0.75f);
+                    afterimagesLeft = afterimages;
+                    nextAfterimageAt = Time.time;
+                    SpawnAfterimage();
                     Sfx.Play(SfxType.Dash, 0.4f);
-                    rb.linearVelocity = new Vector2(Facing * dashSpeed, 0f);
+                    rb.linearVelocity = dashVelocity;
                     return;
                 }
             }
@@ -182,8 +217,16 @@ namespace BloomBeyond.Combat
                 v.y *= jumpCutMultiplier;   // Released early: short hop.
                 jumpCut = true;
             }
-            float g = v.y < 0f ? gravity * fallMultiplier : gravity;
-            v.y = Mathf.Max(v.y - g * dt, -maxFallSpeed);
+            if (Hanging && !Grounded)
+            {
+                // Air-combo hang: float in place for a moment so the next hits can land.
+                v.y = v.y < 0f ? 0f : Mathf.MoveTowards(v.y, 0f, gravity * dt);
+            }
+            else
+            {
+                float g = v.y < 0f ? gravity * fallMultiplier : gravity;
+                v.y = Mathf.Max(v.y - g * dt, -maxFallSpeed);
+            }
             if (Grounded && v.y < 0f) v.y = -2f;   // Keep feet glued to the floor.
 
             rb.linearVelocity = v;
@@ -207,6 +250,68 @@ namespace BloomBeyond.Combat
             jumpCut = true;          // Letting go of Space must not cut the bounce short.
             airDashUsed = false;
             squash = new Vector2(0.8f, 1.2f);
+        }
+
+        /// <summary>Hang in the air for a moment (air combos). Does nothing on the ground.</summary>
+        public void Hang(float seconds)
+        {
+            if (!Grounded) hangUntil = Mathf.Max(hangUntil, Time.time + seconds);
+        }
+
+        /// <summary>A heavy hit knocked this enemy away: Shift in the next moment chases it.</summary>
+        public void SetChaseTarget(Transform target)
+        {
+            chaseTarget = target;
+            chaseUntil = Time.time + chaseWindow;
+        }
+
+        /// <summary>Acts as if Shift was pressed (automated test).</summary>
+        public void DevDash() => wantDash = true;
+
+        private void FlashStepTo(Transform target)
+        {
+            Vector2 from = rb.position;
+            Vector2 t = target.position;
+            float side = Mathf.Sign(from.x - t.x);   // Arrive on the side we came from...
+            if (side == 0f) side = -Facing;
+            Vector2 dest = t + new Vector2(side * 1.2f, 0.8f);   // ...a bit above it, in mid-air.
+
+            // Don't teleport into walls or the floor.
+            Vector2 delta = dest - from;
+            float dist = delta.magnitude;
+            if (dist > 0.01f)
+            {
+                RaycastHit2D hit = Physics2D.BoxCast(from + box.offset, box.size * 0.9f, 0f, delta / dist, dist, Layers.SolidMask);
+                if (hit.collider != null) dest = from + delta / dist * Mathf.Max(0f, hit.distance - 0.05f);
+            }
+
+            for (int i = 0; i < afterimages; i++)
+                Afterimage.Spawn(visual, Vector3.Lerp(from, dest, i / (float)Mathf.Max(1, afterimages)), GhostMaterial);
+
+            rb.position = dest;
+            transform.position = dest;
+            rb.linearVelocity = Vector2.zero;
+            Facing = side > 0f ? -1 : 1;   // Face the enemy.
+            chaseTarget = null;
+            nextDashAt = Time.time + dashCooldown;
+            airDashUsed = true;
+            IsDashing = true;              // A blink of i-frames.
+            dashVelocity = Vector2.zero;
+            dashEndsAt = Time.time + 0.08f;
+            afterimagesLeft = 0;
+            Health.Invincible = true;
+            hangUntil = Time.time + chaseHang;
+            squash = new Vector2(0.75f, 1.3f);
+            Sfx.Play(SfxType.Dash, 0.5f);
+            ArenaCamera.Shake(0.12f, 0.1f);
+            Chased?.Invoke();
+        }
+
+        private void SpawnAfterimage()
+        {
+            afterimagesLeft--;
+            nextAfterimageAt = Time.time + flashStepTime / Mathf.Max(1, afterimages);
+            Afterimage.Spawn(visual, rb.position, GhostMaterial);
         }
 
         /// <summary>Small push back after hitting something with the sword.</summary>

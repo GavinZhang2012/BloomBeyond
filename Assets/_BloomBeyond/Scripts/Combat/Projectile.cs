@@ -35,10 +35,27 @@ namespace BloomBeyond.Combat
         private float dieAt;
         private float spawnTime;
 
+        private bool pierce;
+
         private void Awake()
         {
             hitbox = GetComponent<Hitbox>();
-            hitbox.HitHurtbox += _ => Pop();
+            hitbox.HitHurtbox += _ => { if (!pierce) Pop(); };
+        }
+
+        /// <summary>
+        /// Sets a shot up from code (the player's Seed Shots and Bloom Beam). Call before Launch.
+        /// pierce = goes through enemies instead of popping on the first one (it still hits each only once).
+        /// </summary>
+        public void Configure(float shotGravity, bool canReflect, float shotRadius, float shotLifetime, bool goesThrough, Renderer wobbleVisual = null)
+        {
+            gravity = shotGravity;
+            reflectable = canReflect;
+            radius = shotRadius;
+            lifetime = shotLifetime;
+            pierce = goesThrough;
+            spin = false;
+            visual = wobbleVisual;
         }
 
         public void Launch(Vector2 velocity, Team team, Transform shooter)

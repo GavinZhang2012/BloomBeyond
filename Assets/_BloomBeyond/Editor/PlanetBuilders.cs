@@ -506,7 +506,7 @@ namespace BloomBeyond.EditorTools
             }, new[]
             {
                 "Hark! The Rainbow Bridge! South, brave one, south!",
-                "He sings shockwaves too tall to jump. Dash right through them with Shift!",
+                "He sings shockwaves too tall to jump. Flash-step right through them with Shift!",
             }, new[] { "Our sky sings in harmony again. Even the Storm-Crow hums along now. Badly." }, true, 1.2f);
             P.Npc(Models.Species.Bird, w, new Vector3(23f, 3.2f, 2.5f), 250f, "Piccola", BirdPink, new[]
             {

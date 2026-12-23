@@ -38,4 +38,7 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_BloomBeyond/Scenes/Menus/Ending.unity
     guid: 331cfd5e1a5735f4584fdb9f38607fc0
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Test/TestRoom_Phase1.unity
+    guid: 417888822b4b2634a87ca3cf68084709
   m_configObjects: {}

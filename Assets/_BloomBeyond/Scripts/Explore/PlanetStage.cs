@@ -58,7 +58,7 @@ namespace BloomBeyond.Explore
 
             Hud.ShowCounters(true);
             if (info != null) Hud.Banner($"{info.Label}  ·  {info.Title.ToUpperInvariant()}", info.Kind, 3f, info.Color);
-            Hud.ShowControls("WASD move   Mouse look   Space jump   J swing   E talk" + (flow.HasMove("dash") ? "   Shift dash" : "") + "   Esc pause", 16f);
+            Hud.ShowControls("WASD move   Mouse look   Space jump   J / L swing   E talk" + (flow.HasMove("dash") ? "   Shift dash" : "") + "   Esc pause", 16f);
 
             if (StartedCleared)
             {

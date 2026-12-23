@@ -94,6 +94,7 @@ namespace BloomBeyond.Core
         {
             if (IsCleared(levelId)) return false;
             Data.clearedLevels.Add(levelId);
+            PlayerSkills.SyncWithProgress(this);
             Save();
             return true;
         }
@@ -153,18 +154,22 @@ namespace BloomBeyond.Core
         public void Load()
         {
             Data = new SaveData();
-            if (!File.Exists(SavePath)) return;
-            try { JsonUtility.FromJsonOverwrite(File.ReadAllText(SavePath), Data); }
-            catch (System.Exception e) { Debug.LogWarning($"[Bloom Beyond] Save file unreadable, starting fresh: {e.Message}"); }
+            if (File.Exists(SavePath))
+            {
+                try { JsonUtility.FromJsonOverwrite(File.ReadAllText(SavePath), Data); }
+                catch (System.Exception e) { Debug.LogWarning($"[Bloom Beyond] Save file unreadable, starting fresh: {e.Message}"); }
+            }
             Data.collected ??= new System.Collections.Generic.List<string>();
             Data.clearedLevels ??= new System.Collections.Generic.List<string>();
             Data.unlockedMoves ??= new System.Collections.Generic.List<string>();
+            PlayerSkills.SyncWithProgress(this);   // Older saves get the moves their progress has earned.
         }
 
         public void DeleteSave()
         {
             if (File.Exists(SavePath)) File.Delete(SavePath);
             Data = new SaveData();
+            PlayerSkills.SyncWithProgress(this);
         }
 
         /// <summary>Wipes progress and writes a fresh save file (Title > New Game).</summary>

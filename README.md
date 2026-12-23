@@ -7,6 +7,55 @@ are placeholder primitives until the Blender art pass.
 
 The old cozy farming prototype is archived in git: `git checkout farming-prototype`.
 
+## Redesign in progress (v3): Phase 1 built, the rest planned
+
+The design is moving to **snappy 2.5D side-scrolling combat** on every planet: 3D-looking worlds, but you and
+the NPCs only walk left and right and jump. The **spaceship's Galaxy Map stays fully 3D**.
+The full spec and the phased plan are in [`Docs/GameDesignDocument.md`](Docs/GameDesignDocument.md). In short:
+- **Story:** the Hollow Core shattered into 3 **Star-Seeds** (these replace Power Cores). It opens with a cold
+  open the player can't win against the Toad. **Corvus**, a cloaked mentor, trains the player, and he turns
+  out to be the Storm-Crow.
+- **Controls: an arcade / DBZ-style layout (WASD + Space + J / K / L / Shift / I).** Every move is
+  unlockable and saved:
+  - `J` (or left click) **Rush combo**: tap for 4 quick hits. It reflects shots, Down + J in the air is a pogo,
+    and hits in the air make you hang (air combos).
+  - `K` **Seed Shot**: hold K (or Down + K) for a **Bloom Beam** that costs 25 energy, goes through enemies and
+    clashes with their shots.
+  - `L` **Vanish Strike**: heavy knockback, breaks armor, stuns.
+  - `Shift` **Flash-Step**: an instant dash with i-frames and 3 afterimages. Right after an L hit, it
+    **chases** the enemy into the air.
+  - `I` / `U` **Charge Aura** (hold) / **Star-Bloom Burst** (tap when the gauge is full: damage, stun, +1 heart).
+- **Planets:** NPC hub → 2–3 short combat rooms with mobs → boss arena. The mobs are Spit-Frog, Moss Slime,
+  Cinder Crab, Ember Imp, Chime Sprite and Mini-Crow. The **12 hidden star-shards stay** (3 per planet).
+- **Game feel:** hitstop, white hit-flash with knockback, pogo bounce, afterimages, chase-combo, and a Bloom
+  Gauge under the hearts.
+
+### Phase 1: built (player kit, mobs, test room)
+- **Moves:** J, K, L, Shift and I all work in every 2D scene (`Combat/PlayerCombat.cs`,
+  `Combat/PlayerController2D.cs`).
+- **Skill unlocks:** `Scripts/Core/PlayerSkills.cs`, saved in the save file. Until Phase 2 adds the story beats,
+  J and K are free from the start, L comes after clearing 1-1, Shift after the Magma Beetle, and I with 2 Power Cores.
+- **Game feel:** hitstop presets (`TimeControl.StopLight/Medium/Heavy`), white hit-flash and knockback on
+  every mob, pogo, air-combo hang, afterimages (`Combat/Afterimage.cs`), chase, and the **Bloom Gauge**
+  (`Combat/BloomGauge.cs`).
+- **HUD:** hearts, then the gauge (the tick marks 25, one beam's cost), then the J/K/L/Shift/I icons
+  (crossed out = locked; I pulses when the gauge is full), objective and coins.
+- **Mobs** (`Combat/Mobs/`): a `Mob` base class, the **Spit-Frog**, the **Moss Slime** and a `TrainingDummy`.
+  The dummy can have a shell that only L breaks, which is the rule the Cinder Crab will use.
+- **Test course:** menu **Bloom Beyond ▸ Open Test Room (all moves)**, then press Play. Every move is unlocked
+  there, only for that scene. Keys: R reset, F1 heal, F4 god mode, F7 fill the gauge.
+  - **Left to right:** dummies, a slime and a frog, then a **bouncy mushroom** up to a ledge, where a
+    **crystal** hides coins.
+  - Then a **cracked wall** (K or L), an **ambush gate** (brambles drop, 2 mobs) and the **Star-Seed**.
+  - On the way back to the ship, an **exit challenger** (a big Bramble Brute) springs. **PIP** comments along
+    the way.
+- **Level pieces** (`Scripts/Level/`): `AmbushGate`, `ExitChallenger`, `BouncyMushroom`, `Smashable`,
+  `PipZone`, `LevelGoal`, `LevelExit`, `Coin2D`. They're built from code by the helpers in
+  `Editor/TestRoomBuilder.cs`, ready to reuse on the planets.
+
+Everything below describes the **current v2 build**: the 3D planets, galaxy and story are unchanged until Phase 2.
+The new keys apply in the boss arenas too.
+
 ## Status
 
 The whole game can be played from start to finish: Title → Galaxy Map → 3 worlds + finale → Ending.
@@ -57,8 +106,11 @@ After 1-1, 1-2 and 1-3: the Hollow Core unlocks ─► Hollow Warden ─► Endi
 | WASD | Move | A / D move | Fly |
 | Mouse | Look around | | |
 | Space | Jump (hold = higher) | Jump (hold = higher); **W / Up arrow also jump** | |
-| J / left click | Swing (smash boulders, ring chimes) | Attack; S + attack in the air = down-strike pogo | |
-| Shift | Dash (after beating 1-2) | Dash (after beating 1-2) | |
+| J / left click | Swing (smash boulders, ring chimes) | Rush combo (tap x4); reflects shots; Down + J in the air = pogo | |
+| K | | Seed Shot; hold (or Down + K) = Bloom Beam (25 energy) | |
+| L | Swing | Vanish Strike: heavy, breaks shells, stuns (after 1-1) | |
+| Shift | Dash (after beating 1-2) | Flash-Step; right after an L hit = chase (after beating 1-2) | |
+| I / U | | Hold = charge aura; tap when full = Star-Bloom Burst (after 2 cores) | |
 | E | Talk / interact | Continue after winning | Land / dock |
 | R | | Retry / fight again | |
 | Esc | Pause menu | Pause menu | Pause menu |
@@ -77,10 +129,11 @@ Menus: W/S or the mouse to choose, E / Enter / Space to pick, Esc to go back.
 |---|---|
 | F1 | Full health (arena) |
 | F2 | Boss -3 HP (arena) |
-| F3 | Toggle dash (arena) |
+| F3 | All moves on/off for this fight, not saved (arena) |
 | F4 | God mode (arena) |
 | F5 | Restart the scene (arena or planet) |
 | F6 | Complete the planet's objective (planet) |
+| F7 | Fill the Bloom Gauge (arena, test room) |
 | F10 | Delete the save and restart (arena) |
 
 ## Architecture

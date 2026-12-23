@@ -14,12 +14,16 @@ namespace BloomBeyond.Core
     /// (Godot: Input.is_action_pressed(), with the actions defined in code here instead of a menu.)
     ///
     /// CONTROLS (kept simple on purpose, easy to change here):
-    ///   Move        A / D  (or arrows)        W / S also used for "up / down" (S + attack in air = down-strike)
-    ///   Jump        Space  (hold = higher); in boss arenas W / Up arrow too
-    ///   Attack      J  or  left mouse
-    ///   Dash        Left Shift  or  K         (locked until you earn it)
+    ///   Move        A / D  (or arrows)        W / S also used for "up / down"
+    ///   Jump        Space  (hold = higher); in the side view W / Up arrow too
+    ///   J           Rush combo (tap repeatedly; reflects shots; Down + J in the air = pogo). Left click too.
+    ///   K           Seed Shot (hold K, or Down + K, for a Bloom Beam)
+    ///   L           Vanish Strike (heavy, breaks armor)
+    ///   Shift       Flash-Step dash (right after an L hit: chase the enemy)
+    ///   I / U       hold = charge the Bloom Gauge, tap when full = Star-Bloom Burst
     ///   Interact    E          Retry  R      Confirm  E / Enter      Pause  Esc
     ///   Look (planets)  mouse
+    /// Locked moves are checked by PlayerSkills, not here.
     /// </summary>
     public static class InputHelper
     {
@@ -40,7 +44,12 @@ namespace BloomBeyond.Core
         public static bool JumpPressed => Down(Key.Space);
         public static bool JumpHeld => Kb != null && Kb.spaceKey.isPressed;
         public static bool AttackPressed => Down(Key.J) || (Ms != null && Ms.leftButton.wasPressedThisFrame);
-        public static bool DashPressed => Down(Key.LeftShift) || Down(Key.K);
+        public static bool KiPressed => Down(Key.K);
+        public static bool KiHeld => Kb != null && Kb.kKey.isPressed;
+        public static bool HeavyPressed => Down(Key.L);
+        public static bool AuraPressed => Down(Key.I) || Down(Key.U);
+        public static bool AuraHeld => Held(Key.I, Key.U);
+        public static bool DashPressed => Down(Key.LeftShift) || Down(Key.RightShift);
         public static bool InteractPressed => Down(Key.E);
         public static bool ConfirmPressed => Down(Key.E) || Down(Key.Enter) || Down(Key.NumpadEnter);
         public static bool RetryPressed => Down(Key.R);
@@ -67,7 +76,12 @@ namespace BloomBeyond.Core
         public static bool JumpPressed => Input.GetKeyDown(KeyCode.Space);
         public static bool JumpHeld => Input.GetKey(KeyCode.Space);
         public static bool AttackPressed => Input.GetKeyDown(KeyCode.J) || Input.GetMouseButtonDown(0);
-        public static bool DashPressed => Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.K);
+        public static bool KiPressed => Input.GetKeyDown(KeyCode.K);
+        public static bool KiHeld => Input.GetKey(KeyCode.K);
+        public static bool HeavyPressed => Input.GetKeyDown(KeyCode.L);
+        public static bool AuraPressed => Input.GetKeyDown(KeyCode.I) || Input.GetKeyDown(KeyCode.U);
+        public static bool AuraHeld => Input.GetKey(KeyCode.I) || Input.GetKey(KeyCode.U);
+        public static bool DashPressed => Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift);
         public static bool InteractPressed => Input.GetKeyDown(KeyCode.E);
         public static bool ConfirmPressed => Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
         public static bool RetryPressed => Input.GetKeyDown(KeyCode.R);
@@ -89,6 +103,11 @@ namespace BloomBeyond.Core
         public static bool JumpPressed => false;
         public static bool JumpHeld => false;
         public static bool AttackPressed => false;
+        public static bool KiPressed => false;
+        public static bool KiHeld => false;
+        public static bool HeavyPressed => false;
+        public static bool AuraPressed => false;
+        public static bool AuraHeld => false;
         public static bool DashPressed => false;
         public static bool InteractPressed => false;
         public static bool ConfirmPressed => false;

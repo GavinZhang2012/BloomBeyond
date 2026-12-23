@@ -30,6 +30,8 @@ namespace BloomBeyond.UI
         private readonly List<Toasty> toasts = new List<Toasty>();
 
         private Health player, boss;
+        private BloomGauge gauge;
+        private bool skillsRow;
         private string bossName;
         private float bossTrail = 1f;
 
@@ -43,6 +45,8 @@ namespace BloomBeyond.UI
         private float controlsUntil;
 
         private string objective;
+        private string pipLine;
+        private float pipStart, pipUntil;
         private bool counters;
         private string info;
 
@@ -122,6 +126,17 @@ namespace BloomBeyond.UI
             if (Instance != null) Instance.objective = message;
         }
 
+        public static string CurrentObjective => Instance != null ? Instance.objective : null;
+
+        /// <summary>A one-line comment from PIP (the ship AI) at the bottom-left. Doesn't stop the game.</summary>
+        public static void Pip(string line, float seconds = 4f)
+        {
+            if (Instance == null) { Debug.Log("PIP: " + line); return; }
+            Instance.pipLine = line;
+            Instance.pipStart = Time.unscaledTime;
+            Instance.pipUntil = Time.unscaledTime + seconds;
+        }
+
         /// <summary>Shows the coin and star-shard counters (top-left, under the objective).</summary>
         public static void ShowCounters(bool show)
         {
@@ -188,6 +203,18 @@ namespace BloomBeyond.UI
             if (Instance != null) Instance.player = health;
         }
 
+        /// <summary>Shows the Bloom Gauge bar under the hearts (null hides it).</summary>
+        public static void TrackGauge(BloomGauge bloomGauge)
+        {
+            if (Instance != null) Instance.gauge = bloomGauge;
+        }
+
+        /// <summary>Shows the J / K / L / Shift / I skill icons (locked ones dimmed) under the hearts.</summary>
+        public static void ShowSkills(bool show)
+        {
+            if (Instance != null) Instance.skillsRow = show;
+        }
+
         public static void TrackBoss(Health health, string displayName)
         {
             if (Instance == null) return;
@@ -210,10 +237,13 @@ namespace BloomBeyond.UI
             if (Instance == null) return;
             Instance.player = null;
             Instance.boss = null;
+            Instance.gauge = null;
+            Instance.skillsRow = false;
             Instance.bannerTitle = null;
             Instance.toasts.Clear();
             Instance.controls = null;
             Instance.objective = null;
+            Instance.pipLine = null;
             Instance.counters = false;
             Instance.info = null;
             Instance.dialogueLine = null;
@@ -307,6 +337,7 @@ namespace BloomBeyond.UI
             DrawPrompt();
             DrawControls();
             DrawInfo();
+            DrawPip();
             DrawDialogue();
             DrawBanner();
             DrawMenu();
@@ -321,7 +352,7 @@ namespace BloomBeyond.UI
 
         // ================= Drawing =================
 
-        private float heartsBottom;
+        private float heartsBottom, controlsBottom;
 
         private void DrawHearts()
         {
@@ -344,6 +375,50 @@ namespace BloomBeyond.UI
             }
             GUI.color = Color.white;
             heartsBottom = panel.yMax + 10f * s;
+
+            float width = Mathf.Max(panel.width, 360f * s);
+            if (gauge != null) DrawGauge(new Rect(panel.x, heartsBottom - 4f * s, width, 34f * s));
+            if (skillsRow) DrawSkills(panel.x);
+        }
+
+        /// <summary>The Bloom Gauge: a bar under the hearts. Dim below 25 (not enough for a K beam), pink above, gold and pulsing when full (I bursts).</summary>
+        private void DrawGauge(Rect r)
+        {
+            Box(r, Panel);
+            var bar = new Rect(r.x + 12f * s, r.y + 9f * s, r.width - 24f * s, r.height - 18f * s);
+            Box(bar, new Color(1f, 1f, 1f, 0.08f));
+            float k = gauge.Fraction;
+            Color fill = gauge.Full ? Color.Lerp(Gold, Color.white, 0.25f + 0.25f * Mathf.Sin(Time.unscaledTime * 8f))
+                       : gauge.CanFire ? new Color(1f, 0.55f, 0.85f) : new Color(0.6f, 0.5f, 0.75f, 0.8f);
+            if (k > 0f) Box(new Rect(bar.x, bar.y, bar.width * k, bar.height), fill);
+            // A tick at 25: the least V needs.
+            float tick = bar.x + bar.width * (BloomGauge.MinToFire / BloomGauge.Max);
+            Box(new Rect(tick - 1f * s, bar.y - 3f * s, 2f * s, bar.height + 6f * s), new Color(1f, 1f, 1f, 0.5f));
+            heartsBottom = r.yMax + 8f * s;
+        }
+
+        /// <summary>One small box per move: its key, bright if unlocked, faded if locked.</summary>
+        private void DrawSkills(float x)
+        {
+            float y = heartsBottom;
+            float h = 46f * s, gap = 6f * s;
+            for (int i = 0; i < PlayerSkills.All.Length; i++)
+            {
+                Skill skill = PlayerSkills.All[i];
+                bool on = PlayerSkills.Has(skill);
+                float w = Mathf.Max(56f * s, smallCenter.CalcSize(new GUIContent(PlayerSkills.Key(skill))).x + 24f * s);
+                var r = new Rect(x, y, w, h);
+                x += w + gap;
+                Color bg = Panel;
+                if (on && skill == Skill.Burst && gauge != null && gauge.Full)   // I is ready to burst.
+                    bg = Color.Lerp(new Color(0.45f, 0.15f, 0.35f, 0.85f), new Color(0.6f, 0.45f, 0.1f, 0.9f), 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 8f));
+                if (!on) bg.a *= 0.45f;
+                Box(r, bg);
+                Color c = on ? Mint : new Color(1f, 1f, 1f, 0.25f);
+                Shadowed(r, PlayerSkills.Key(skill), smallCenter, c);
+                if (!on) Box(new Rect(r.x + 10f * s, r.center.y - 1f * s, r.width - 20f * s, 2f * s), new Color(1f, 1f, 1f, 0.35f));   // Crossed out = locked.
+            }
+            heartsBottom = y + h + 10f * s;
         }
 
         private void DrawObjective()
@@ -376,6 +451,19 @@ namespace BloomBeyond.UI
             var r = new Rect(24f * s, Screen.height - h - 24f * s, w, h);
             Box(r, Panel);
             Shadowed(new Rect(r.x + 20f * s, r.y + 15f * s, w - 40f * s, h - 30f * s), info, wrap, Color.white);
+        }
+
+        /// <summary>PIP's one-liner: a small sky-blue box at the bottom-left that slides in and fades out.</summary>
+        private void DrawPip()
+        {
+            if (string.IsNullOrEmpty(pipLine) || Time.unscaledTime > pipUntil || dialogueLine != null) return;
+            float a = Mathf.Clamp01((Time.unscaledTime - pipStart) / 0.2f) * Mathf.Clamp01((pipUntil - Time.unscaledTime) / 0.5f);
+            string text = "PIP:  " + pipLine;
+            float w = Mathf.Min(small.CalcSize(new GUIContent(text)).x + 40f * s, Screen.width - 48f * s);
+            float bottom = boss != null ? 110f * s : 28f * s;   // Above the boss bar when there is one.
+            var r = new Rect(24f * s - (1f - a) * 30f * s, Screen.height - bottom - 48f * s, w, 48f * s);
+            Box(r, new Color(Panel.r, Panel.g, Panel.b, Panel.a * a));
+            Shadowed(new Rect(r.x + 20f * s, r.y, r.width - 30f * s, r.height), text, small, new Color(Sky.r, Sky.g, Sky.b, a));
         }
 
         private void DrawBossBar()
@@ -419,7 +507,7 @@ namespace BloomBeyond.UI
 
         private void DrawToasts()
         {
-            float y = 74f * s;   // Below the objective / controls row.
+            float y = Mathf.Max(74f * s, controlsBottom + 8f * s);   // Below the controls hint.
             foreach (Toasty t in toasts)
             {
                 float age = Time.unscaledTime - t.Start;
@@ -445,10 +533,12 @@ namespace BloomBeyond.UI
 
         private void DrawControls()
         {
+            controlsBottom = 0f;
             if (string.IsNullOrEmpty(controls) || Time.unscaledTime > controlsUntil) return;
             float a = Mathf.Clamp01((controlsUntil - Time.unscaledTime) / 1f);
             var size = small.CalcSize(new GUIContent(controls));
-            var r = new Rect(Screen.width - size.x - 56f * s, 30f * s, size.x + 32f * s, 40f * s);   // Top-right.
+            var r = new Rect(Screen.width - size.x - 56f * s, 30f * s, size.x + 32f * s, Mathf.Max(40f * s, size.y + 14f * s));   // Top-right; grows for 2 lines.
+            controlsBottom = r.yMax;
             Box(r, new Color(Panel.r, Panel.g, Panel.b, Panel.a * a));
             Shadowed(new Rect(r.x + 16f * s, r.y, r.width, r.height), controls, small, new Color(1f, 1f, 1f, 0.85f * a));
         }

@@ -24,6 +24,8 @@ namespace BloomBeyond.Combat
         [SerializeField] private bool activeOnStart;
         [Tooltip("Keep hitting while overlapping (contact damage). The target's i-frames limit it.")]
         [SerializeField] private bool continuous;
+        [Tooltip("A heavy hit (L Vanish Strike): cracks armor that is breakable (Cinder Crab shells, cracked rocks).")]
+        [SerializeField] private bool heavy;
 
         /// <summary>Fired when this hitbox damages a hurtbox.</summary>
         public event Action<Hurtbox> HitHurtbox;
@@ -36,8 +38,11 @@ namespace BloomBeyond.Combat
         public bool MarksReflected { get; set; }
         public Team Team { get => team; set => team = value; }
         public int Damage { get => damage; set => damage = value; }
+        public float Knockback { get => knockback; set => knockback = value; }
+        public bool Heavy { get => heavy; set => heavy = value; }
 
         private Collider2D col;
+        private bool isShot;
         private readonly List<Collider2D> overlaps = new List<Collider2D>();
         private readonly HashSet<UnityEngine.Object> alreadyHit = new HashSet<UnityEngine.Object>();
         private ContactFilter2D filter;
@@ -46,6 +51,7 @@ namespace BloomBeyond.Combat
         {
             col = GetComponent<Collider2D>();
             col.isTrigger = true;
+            isShot = GetComponent<Projectile>() != null;
             filter = ContactFilter2D.noFilter;   // Everything, on every layer...
             filter.useTriggers = true;           // ...including trigger colliders.
             if (activeOnStart) Activate();
@@ -82,7 +88,10 @@ namespace BloomBeyond.Combat
                 if (hurtbox != null && hurtbox.Health != null && hurtbox.Team != team)
                 {
                     if (!continuous && alreadyHit.Contains(hurtbox.Health)) continue;
-                    if (hurtbox.Armored && !MarksReflected)
+                    if (hurtbox.Armored && !MarksReflected && heavy && hurtbox.BreakableByHeavy)
+                        hurtbox.BreakArmor();   // Crack! The armor is gone and this hit goes through.
+                    bool tough = hurtbox.OnlyHeavyOrShots && !heavy && !isShot;   // Cracked walls: J clanks off.
+                    if ((hurtbox.Armored || tough) && !MarksReflected)
                     {
                         // Clank! No damage, but the attacker reacts (and a down-strike bounces).
                         if (continuous) continue;
@@ -100,6 +109,7 @@ namespace BloomBeyond.Combat
                         Source = team,
                         Instigator = gameObject,
                         Reflected = MarksReflected,
+                        Heavy = heavy,
                     };
                     if (hurtbox.Health.TakeDamage(info))
                     {

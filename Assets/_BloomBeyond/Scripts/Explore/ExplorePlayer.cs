@@ -173,7 +173,7 @@ namespace BloomBeyond.Explore
             else coyoteTimer -= dt;
 
             // ---- Attack ----
-            if (!Locked && InputHelper.AttackPressed && Time.time >= nextAttack)
+            if (!Locked && (InputHelper.AttackPressed || InputHelper.HeavyPressed) && Time.time >= nextAttack)
             {
                 nextAttack = Time.time + attackCooldown;
                 StartCoroutine(Swing());

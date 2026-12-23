@@ -93,7 +93,7 @@ namespace BloomBeyond.Galaxy
                     },
                     2 => new[]
                     {
-                        "Two Power Cores! And those Magma Boots you found let you DASH: press Shift.",
+                        "Two Power Cores! And those Magma Boots you found let you FLASH-STEP: press Shift.",
                         "Dashing makes you untouchable for a moment. You'll need it on Whisper-Ring, the cloud world. Its Storm-Crow sings shockwaves.",
                     },
                     _ => new[]

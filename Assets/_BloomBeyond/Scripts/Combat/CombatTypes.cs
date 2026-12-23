@@ -14,6 +14,13 @@ namespace BloomBeyond.Combat
         public Team Source;
         public GameObject Instigator;
         public bool Reflected;        // True if it was a bubble/shot the player hit back.
+        public bool Heavy;            // L Vanish Strike / Star-Bloom Burst: breaks armor, stuns.
+    }
+
+    /// <summary>Anything that can be dazed for a moment (mobs). The L heavy and Star-Bloom Burst call it.</summary>
+    public interface IStunnable
+    {
+        void Stun(float seconds);
     }
 
     /// <summary>

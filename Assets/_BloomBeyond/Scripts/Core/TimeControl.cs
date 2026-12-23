@@ -13,6 +13,9 @@ namespace BloomBeyond.Core
     /// </summary>
     public static class TimeControl
     {
+        /// <summary>Hit-stop lengths (seconds). Light = M1 jabs, Medium = Z hits, Heavy = X hits, reflects, bursts, staggers.</summary>
+        public const float StopLight = 0.025f, StopMedium = 0.04f, StopHeavy = 0.06f;
+
         private static float baseScale = 1f;
         private static float stopUntil;
         private static bool paused;
