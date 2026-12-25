@@ -42,7 +42,10 @@ namespace BloomBeyond.Combat
         public bool Heavy { get => heavy; set => heavy = value; }
 
         private Collider2D col;
-        private bool isShot;
+        private bool? isShotCached;
+        // Worked out on first use, NOT in Awake: a shot adds its Hitbox before its Projectile, so in Awake the
+        // Projectile isn't there yet (that bug made seed shots clank off seed pods and cracked walls like J does).
+        private bool IsShot => isShotCached ??= GetComponent<Projectile>() != null;
         private readonly List<Collider2D> overlaps = new List<Collider2D>();
         private readonly HashSet<UnityEngine.Object> alreadyHit = new HashSet<UnityEngine.Object>();
         private ContactFilter2D filter;
@@ -51,7 +54,6 @@ namespace BloomBeyond.Combat
         {
             col = GetComponent<Collider2D>();
             col.isTrigger = true;
-            isShot = GetComponent<Projectile>() != null;
             filter = ContactFilter2D.noFilter;   // Everything, on every layer...
             filter.useTriggers = true;           // ...including trigger colliders.
             if (activeOnStart) Activate();
@@ -90,7 +92,7 @@ namespace BloomBeyond.Combat
                     if (!continuous && alreadyHit.Contains(hurtbox.Health)) continue;
                     if (hurtbox.Armored && !MarksReflected && heavy && hurtbox.BreakableByHeavy)
                         hurtbox.BreakArmor();   // Crack! The armor is gone and this hit goes through.
-                    bool tough = hurtbox.OnlyHeavyOrShots && !heavy && !isShot;   // Cracked walls: J clanks off.
+                    bool tough = hurtbox.OnlyHeavyOrShots && !heavy && !IsShot;   // Cracked walls: J clanks off.
                     if ((hurtbox.Armored || tough) && !MarksReflected)
                     {
                         // Clank! No damage, but the attacker reacts (and a down-strike bounces).

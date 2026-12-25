@@ -84,6 +84,8 @@ namespace BloomBeyond.Core
             yield return new WaitForSecondsRealtime(0.5f);
             yield return Capture("02_galaxy");
 
+            yield return TestColdOpen();
+
             foreach (LevelInfo level in Levels.All)
             {
                 yield return TestPlanet(level);
@@ -264,6 +266,13 @@ namespace BloomBeyond.Core
             combat.DevPerform(Skill.KiBlast);
             yield return new WaitForSecondsRealtime(0.5f);
             Log($"test room: K shot at slime: HP {slimeHp} -> {slime.Health.Current}");
+            // K is a skill: a second press during the cooldown does nothing.
+            float kLeft = PlayerSkills.CooldownLeft(Skill.KiBlast);
+            int shotsBefore = CountShots();
+            combat.DevPerform(Skill.KiBlast, ignoreCooldown: false);
+            yield return null;
+            Log($"test room: K cooldown {kLeft:0.0}s of {PlayerSkills.CooldownLength(Skill.KiBlast):0.0}s, second K during it fired {CountShots() > shotsBefore} (should be False)");
+            yield return Capture("tr_c_cooldown");
             gauge.SpendAll();
             Log($"test room: beam with empty gauge fired {combat.DevBeam()} (should be False)");
             gauge.Add(40f);
@@ -297,6 +306,24 @@ namespace BloomBeyond.Core
             yield return Capture("tr_e_burst");
             yield return new WaitForSecondsRealtime(0.4f);
             Log($"test room: I burst: gauge {gauge.Value:0}, hearts {heartsBefore} -> {player.Health.Current}, dummy HP {hp} -> {plain.Health.Current}");
+
+            // ; : the ultimate. Hits far away, then goes on a long cooldown.
+            yield return new WaitForSecondsRealtime(1.6f);   // (Let the dummy refill.)
+            PlaceAt(player, plain.transform.position.x - 6f);   // Too far for J, inside the blast.
+            yield return new WaitForSecondsRealtime(0.3f);
+            hp = plain.Health.Current;
+            float lLeft = PlayerSkills.CooldownLeft(Skill.Heavy);
+            combat.DevPerform(Skill.Ultimate, ignoreCooldown: false);
+            yield return new WaitForSecondsRealtime(0.25f);
+            Log($"test room: ; ultimate: winding up {combat.UsingUltimate}, player invincible {player.Health.Invincible}, rooted {player.Rooted}");
+            yield return new WaitForSecondsRealtime(0.35f);
+            yield return Capture("tr_f_ultimate");
+            yield return new WaitForSecondsRealtime(0.5f);
+            float uLeft = PlayerSkills.CooldownLeft(Skill.Ultimate);
+            combat.DevPerform(Skill.Ultimate, ignoreCooldown: false);
+            yield return null;
+            Log($"test room: ; ultimate hit the dummy from 6 away: HP {hp} -> {plain.Health.Current}, cooldown {uLeft:0}s of {PlayerSkills.CooldownLength(Skill.Ultimate):0}s, " +
+                $"again right away {combat.UsingUltimate} (should be False), rooted after {player.Rooted}; L cooldown length {PlayerSkills.CooldownLength(Skill.Heavy):0.0}s (left {lLeft:0.0})");
 
             // The Spit-Frog: wait for its bubbles; the bot hits one back, which should stun it.
             reflects = 0;
@@ -429,6 +456,294 @@ namespace BloomBeyond.Core
             yield return new WaitForSecondsRealtime(0.5f);
             Log($"course: exit completed {exit.IsCompleted}, objective '{Hud.CurrentObjective}'");
             yield return Capture("tr_i_exit");
+
+            yield return TestSunkenDojo(player);
+        }
+
+        /// <summary>The Sunken Dojo side quest, end to end: boulder, door, hermit, fight, a loss, the win, reward, way back.</summary>
+        private IEnumerator TestSunkenDojo(PlayerController2D coursePlayer)
+        {
+            Level.Smashable boulder = null;
+            foreach (var s in FindObjectsByType<Level.Smashable>()) if (s.name.StartsWith("Mossy")) boulder = s;
+            if (boulder == null) { Log("dojo: MISSING the mossy boulder!"); yield break; }
+            boulder.GetComponent<Health>().ForceDamage(99, Team.Player);
+            yield return new WaitForSecondsRealtime(0.5f);
+            var door = FindAnyObjectByType<Level.Door2D>();
+            Log($"dojo: boulder broken {boulder.IsBroken}, door showing {door != null && door.gameObject.activeInHierarchy}, quest {SideQuests.Status(SideQuests.SunkenDojo)}");
+            if (door == null) yield break;
+            PlaceAt(coursePlayer, door.transform.position.x);
+            yield return new WaitForSecondsRealtime(0.3f);
+            door.Enter();
+            yield return new WaitForSecondsRealtime(2.5f);
+
+            var room = FindAnyObjectByType<Level.SideQuestRoom>();
+            var player = FindAnyObjectByType<PlayerController2D>();
+            var hermit = FindAnyObjectByType<Level.QuestNpc2D>();
+            var gate = FindAnyObjectByType<Level.BossArenaGate>();
+            var phantom = FindAnyObjectByType<Combat.Bosses.MirePhantom>();
+            if (room == null || player == null || hermit == null || gate == null || phantom == null) { Log("dojo: MISSING a piece of the dojo!"); yield break; }
+            player.Health.Invincible = true;
+            Log($"dojo: arrived at x {player.transform.position.x:0.0} (spawn -18.5), objective '{Hud.CurrentObjective}', gate armed {gate.Armed}");
+            yield return Capture("dq_a_arrive");
+
+            // Walking into the arena before talking: nothing happens.
+            PlaceAt(player, gate.transform.position.x);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Log($"dojo: arena before the quest: gate {gate.State} (should be Waiting)");
+
+            // Talk to the hermit.
+            PlaceAt(player, hermit.transform.position.x - 0.5f);
+            yield return new WaitForSecondsRealtime(0.4f);
+            hermit.Talk();
+            yield return new WaitForSecondsRealtime(0.3f);
+            yield return Capture("dq_b_hermit");
+            Dialogue.Finish();
+            yield return new WaitForSecondsRealtime(0.3f);
+            Log($"dojo: after hermit: quest {SideQuests.Status(SideQuests.SunkenDojo)}, gate armed {gate.Armed}, objective '{Hud.CurrentObjective}'");
+
+            // Fight, phase 1.
+            PlaceAt(player, gate.transform.position.x);
+            yield return new WaitForSecondsRealtime(4f);
+            int bubbles = FindObjectsByType<Projectile>().Length;
+            Log($"dojo: fight: gate {gate.State}, phantom HP {phantom.Health.Current}/{phantom.Health.Max}, bubbles in the air {bubbles}");
+            yield return Capture("dq_c_phase1");
+            yield return new WaitForSecondsRealtime(3f);
+
+            // Phase 2: clones.
+            phantom.Health.ForceDamage(phantom.Health.Max / 2 + 1, Team.Player);
+            int clonesSeen = 0;
+            for (float t = 0f; t < 4f; t += 0.1f)
+            {
+                yield return new WaitForSecondsRealtime(0.1f);
+                clonesSeen = Mathf.Max(clonesSeen, FindObjectsByType<Combat.Bosses.PhantomClone>().Length);
+                if (clonesSeen == 2 && t > 1.2f) break;
+            }
+            Log($"dojo: phase 2 {phantom.Phase2}, clones seen {clonesSeen}");
+            yield return Capture("dq_d_clones");
+            var clones = FindObjectsByType<Combat.Bosses.PhantomClone>();
+            if (clones.Length > 0)
+            {
+                clones[0].Health.ForceDamage(1, Team.Player);
+                yield return new WaitForSecondsRealtime(0.3f);
+                Log($"dojo: hit a clone: popped {!clones[0].Alive}, phantom HP still {phantom.Health.Current}");
+            }
+
+            // Lose: the fight resets and the player stands outside the gate.
+            player.Health.Invincible = false;
+            player.Health.ForceDamage(99, Team.Enemy);
+            yield return new WaitForSecondsRealtime(3.5f);
+            Log($"dojo: after a loss: player x {player.transform.position.x:0.0} (respawn -13.5), HP {player.Health.Current}/{player.Health.Max}, " +
+                $"gate {gate.State}, phantom HP {phantom.Health.Current}/{phantom.Health.Max}, phase 2 {phantom.Phase2}, losses {room.Losses}");
+            player.Health.Invincible = true;
+
+            // Retry and win.
+            PlaceAt(player, gate.transform.position.x);
+            yield return new WaitForSecondsRealtime(2f);
+            Log($"dojo: retry: gate {gate.State}");
+            phantom.Health.ForceDamage(999, Team.Player);
+            yield return new WaitForSecondsRealtime(1.2f);
+            var orb = FindAnyObjectByType<Level.UpgradeOrb>();
+            Log($"dojo: win: quest {SideQuests.Status(SideQuests.SunkenDojo)}, twin-petal {PlayerUpgrades.HasTwinPetalCharge}, gate {gate.State}, " +
+                $"orb out {orb != null}, coins on the floor {FindObjectsByType<Level.Coin2D>().Length}");
+            yield return Capture("dq_e_win");
+            yield return new WaitForSecondsRealtime(3f);
+            Log($"dojo: orb collected {orb != null && orb.Collected}, charge rate {player.GetComponent<PlayerCombat>().ChargeRate:0} per second (base 40)");
+            yield return Capture("dq_f_reward");
+
+            hermit.Talk();
+            yield return new WaitForSecondsRealtime(0.3f);
+            Dialogue.Finish();
+            yield return new WaitForSecondsRealtime(0.3f);
+            Log($"dojo: hermit thanked {StoryFlags.Has(SideQuests.SunkenDojo + ":thanked")}, objective '{Hud.CurrentObjective}'");
+
+            // Back out to the course.
+            Level.Door2D exitDoor = null;
+            foreach (var d in FindObjectsByType<Level.Door2D>()) exitDoor = d;
+            PlaceAt(player, exitDoor.transform.position.x);
+            yield return new WaitForSecondsRealtime(0.3f);
+            exitDoor.Enter();
+            yield return new WaitForSecondsRealtime(2.5f);
+            var back = FindAnyObjectByType<PlayerController2D>();
+            Log($"dojo: back in {UnityEngine.SceneManagement.SceneManager.GetActiveScene().name} at x {back?.transform.position.x:0.0} (door at 12), " +
+                $"boulder stays broken {FindAnyObjectByType<Level.Door2D>() != null}");
+            yield return Capture("dq_g_back");
+        }
+
+        // ---------------- The cold open: no attacks, a scripted loss, Corvus, training, two real fights ----------------
+
+        private IEnumerator TestColdOpen()
+        {
+            Galaxy.PlanetNode node = null;
+            foreach (var p in FindObjectsByType<Galaxy.PlanetNode>()) if (p.LevelId == "1-1") node = p;
+            if (node == null) { Log("cold open: NO 1-1 planet on the galaxy map!"); yield break; }
+            node.Interact(null);   // Land on Glimmermarsh the normal way.
+            yield return null;
+            while (SceneLoader.Busy) yield return null;
+            yield return new WaitForSecondsRealtime(1.5f);
+            var co = FindAnyObjectByType<Level.ColdOpen>();
+            var player = FindAnyObjectByType<PlayerController2D>();
+            Log($"cold open: landed in {SceneManager.GetActiveScene().name} (wanted {Levels.ColdOpenScene}), director {co != null}, " +
+                $"J {PlayerSkills.Has(Skill.Rush)}, K {PlayerSkills.Has(Skill.KiBlast)} (both should be False)");
+            if (co == null || player == null) yield break;
+            yield return Capture("co_a_land");
+            yield return Advance(() => !Dialogue.Active, 4f);
+
+            // 2. The ambush: walk in, and DON'T fight (can't). The loss must come by itself, quickly.
+            PlaceAt(player, 12f);
+            yield return new WaitForSecondsRealtime(1.2f);
+            yield return Capture("co_b_mudjaw");
+            yield return Advance(() => co.AmbushSeconds > 0f, 6f);
+            float fightStart = Time.time;
+            Log($"cold open: ambush: phase {co.Current}, gate {FindGate("Ambush")?.State}, brute unbeatable {co.AmbushBrute.Unbeatable}, invincible {co.AmbushBrute.Health.Invincible}");
+            yield return new WaitForSecondsRealtime(3f);
+            yield return Capture("co_c_fight");
+            while (co.Current == Level.ColdOpen.Phase.Ambush && Time.time - fightStart < 30f) yield return null;
+            Log($"cold open: knocked out after {Time.time - fightStart:0.0}s of fighting (should be 20 at most), phase {co.Current}, " +
+                $"brute enraged {co.AmbushBrute.Enraged}, brute HP {co.AmbushBrute.Health.Current}/{co.AmbushBrute.Health.Max}");
+
+            // 3. The rescue.
+            yield return Advance(() => Dialogue.Active, 5f);
+            Dialogue.Finish();   // "...That's enough."
+            yield return Advance(() => Dialogue.Active, 3f);
+            yield return new WaitForSecondsRealtime(0.4f);
+            yield return Capture("co_d_rescue");
+            yield return Advance(() => co.MudjawLaunched, 12f);
+            yield return new WaitForSecondsRealtime(0.3f);
+            yield return Capture("co_d2_launch");
+            Log($"cold open: Corvus knocked Mudjaw flying {co.MudjawLaunched}");
+            yield return Advance(() => Hud.PointerCaption == "Your hearts", 15f);
+            yield return new WaitForSecondsRealtime(0.6f);
+            yield return Capture("co_e0_hearts");
+            Log($"cold open: HUD tour arrow '{Hud.PointerCaption}' (Your hearts)");
+            yield return Advance(() => Hud.PointerCaption == "Your moves", 8f);
+            yield return new WaitForSecondsRealtime(0.4f);
+            yield return Capture("co_e0_moves");
+            yield return Advance(() => co.Demoing, 10f);
+            yield return new WaitForSecondsRealtime(0.9f);
+            yield return Capture("co_e1_demo");
+            Log($"cold open: Corvus demonstrating J {co.Demoing}, J usable during the demo {PlayerSkills.Has(Skill.Rush)} (False)");
+            yield return Advance(() => co.Current == Level.ColdOpen.Phase.LessonRush && !co.Busy, 20f);
+            Log($"cold open: training: player x {player.transform.position.x:0.0} (clearing 36), HP {player.Health.Current}/{player.Health.Max}, " +
+                $"flags met {StoryFlags.Has(StoryFlags.CorvusMet)}, J {PlayerSkills.Has(Skill.Rush)}, K {PlayerSkills.Has(Skill.KiBlast)} (J only)");
+            yield return Capture("co_e_clearing");
+
+            // 4a. J on the dummy.
+            PlaceAt(player, 41f);
+            for (int i = 0; i < Level.ColdOpen.DummyHitsNeeded; i++) { co.Dummy.ForceDamage(1, Team.Player); yield return new WaitForSecondsRealtime(0.15f); }
+            yield return Advance(() => co.Current == Level.ColdOpen.Phase.LessonReflect, 8f);
+            Log($"cold open: dummy hits {co.DummyHits}, phase {co.Current}");
+
+            // 4b. Reflect a bubble (the bot hits close bubbles back).
+            reflects = 0;
+            PlaceAt(player, 46f);
+            float waited = 0f;
+            while (!co.Reflected && waited < 12f) { waited += 0.2f; yield return new WaitForSecondsRealtime(0.2f); }
+            yield return Capture("co_f_reflect");
+            Log($"cold open: reflected a frog bubble {co.Reflected} (after {waited:0.0}s)");
+            if (!co.Reflected) co.LessonFrog.Health.ForceDamage(99, Team.Player);
+
+            // 4c. Shift: Corvus shows it, then three flash-steps.
+            var combat = player.GetComponent<PlayerCombat>();
+            yield return Advance(() => co.Demoing, 15f);
+            yield return new WaitForSecondsRealtime(0.55f);
+            yield return Capture("co_f1_dashdemo");
+            yield return Advance(() => co.Current == Level.ColdOpen.Phase.LessonDash && !co.Busy, 15f);
+            Log($"cold open: lesson dash: Shift {PlayerSkills.Has(Skill.Dash)}, K {PlayerSkills.Has(Skill.KiBlast)} (True, False)");
+            for (int i = 0; i < Level.ColdOpen.DashesNeeded; i++) { player.DevDash(); yield return new WaitForSecondsRealtime(0.5f); }
+
+            // 4d. Bloom Energy: the arrow at the bar, Corvus's aura, then hold I.
+            yield return Advance(() => Hud.PointerCaption == "Bloom Energy", 10f);
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return Capture("co_f2_gauge");
+            yield return Advance(() => co.Current == Level.ColdOpen.Phase.LessonCharge && !co.Busy, 15f);
+            Log($"cold open: dashes {co.Dashes}/{Level.ColdOpen.DashesNeeded}; lesson charge: gauge {combat.Gauge.Value:0}, can charge {PlayerSkills.CanCharge}, burst {PlayerSkills.Has(Skill.Burst)} (True, False)");
+            StartCoroutine(combat.DevCharge(1.2f));
+            yield return new WaitForSecondsRealtime(0.6f);
+            yield return Capture("co_f3_charge");
+            yield return new WaitForSecondsRealtime(0.8f);
+            Log($"cold open: after holding I: gauge {combat.Gauge.Value:0} (25+)");
+
+            // 4e. K on the seed pods: REAL seed shots this time (they used to clank off).
+            yield return Advance(() => co.Current == Level.ColdOpen.Phase.LessonShot && !co.Busy, 15f);
+            Log($"cold open: lesson K: J {PlayerSkills.Has(Skill.Rush)}, K {PlayerSkills.Has(Skill.KiBlast)}, pods {co.PodsLeft}, arrow '{Hud.PointerCaption}'");
+            player.Teleport(new Vector3(51f, 0.05f, 0f), 1);
+            yield return new WaitForSecondsRealtime(0.3f);
+            int shots = 0;
+            for (float t = 0f; t < 12f && co.PodsLeft > 0; t += 0.3f)
+            {
+                if (PlayerSkills.CooldownLeft(Skill.KiBlast) <= 0f) { combat.DevPerform(Skill.KiBlast, ignoreCooldown: false); shots++; }
+                if (shots == 1 && t < 0.35f) { yield return new WaitForSecondsRealtime(0.15f); yield return Capture("co_g_pods"); }
+                yield return new WaitForSecondsRealtime(0.3f);
+            }
+            Log($"cold open: {shots} seed shots burst the pods: left {co.PodsLeft} (should be 0)");
+            foreach (Health pod in co.SeedPods) if (!pod.IsDead) { pod.ForceDamage(99, Team.Player); yield return new WaitForSecondsRealtime(0.2f); }
+            yield return Advance(() => co.Current == Level.ColdOpen.Phase.Waves && !co.Busy, 10f);
+            Log($"cold open: pods left {co.PodsLeft}, phase {co.Current}, wave gate armed {co.WaveGate.Armed}");
+
+            // 5a. The critters.
+            player.Health.Invincible = true;
+            PlaceAt(player, 70f);
+            yield return new WaitForSecondsRealtime(1.6f);
+            Log($"cold open: waves: gate {co.WaveGate.State}, mobs left {co.WaveGate.MobsLeft}");
+            yield return Capture("co_h_waves");
+            foreach (var m in FindObjectsByType<Combat.Mobs.Mob>())
+                if (m.gameObject.activeInHierarchy && !(m is Combat.Mobs.BogBrute)) { m.Health.ForceDamage(99, Team.Player); yield return new WaitForSecondsRealtime(0.2f); }
+            yield return new WaitForSecondsRealtime(2.5f);
+            Log($"cold open: waves: gate {co.WaveGate.State} (should be Cleared), phase {co.Current}, rematch armed {co.RematchGate.Armed}");
+
+            // 5b. Rematch: lose once (it resets), then win.
+            PlaceAt(player, 86f);
+            yield return Advance(() => co.RematchBrute.gameObject.activeInHierarchy && !co.Busy, 6f);
+            yield return Capture("co_i_rematch");
+            if (co.RematchBrute.Health == null) { Log("cold open: ERROR the rematch never started"); yield break; }
+            Log($"cold open: rematch: gate {co.RematchGate.State}, Mudjaw HP {co.RematchBrute.Health.Current}/{co.RematchBrute.Health.Max}, beatable {!co.RematchBrute.Health.Invincible}");
+            player.Health.Invincible = false;
+            player.Health.ForceDamage(99, Team.Enemy);
+            yield return new WaitForSecondsRealtime(3f);
+            Log($"cold open: after a loss: player x {player.transform.position.x:0.0} (76.5), HP {player.Health.Current}/{player.Health.Max}, " +
+                $"gate {co.RematchGate.State}, Mudjaw active {co.RematchBrute.gameObject.activeSelf}");
+            player.Health.Invincible = true;
+            PlaceAt(player, 86f);
+            yield return Advance(() => co.RematchBrute.gameObject.activeInHierarchy && !co.Busy, 6f);
+            co.RematchBrute.Health.ForceDamage(99, Team.Player);
+            yield return Advance(() => co.Current == Level.ColdOpen.Phase.Done, 12f);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Log($"cold open: done: training saved {StoryFlags.Has(StoryFlags.TrainingDone)}, moves [{string.Join(", ", GameFlow.Instance.Data.unlockedMoves)}], " +
+                $"door open {co.ExitDoor != null && co.ExitDoor.gameObject.activeInHierarchy}, feather out {co.Feather.activeSelf}");
+            yield return Capture("co_j_farewell");
+            PlaceAt(player, co.Feather.transform.position.x);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Log($"cold open: feather seen {StoryFlags.Has(StoryFlags.FeatherSeen)}");
+            player.Health.Invincible = false;
+
+            co.ExitDoor.Enter();
+            yield return null;
+            while (SceneLoader.Busy) yield return null;
+            yield return new WaitForSecondsRealtime(1f);
+            Log($"cold open: door -> {SceneManager.GetActiveScene().name}");
+        }
+
+        private static int CountShots()
+        {
+            int n = 0;
+            foreach (Projectile p in FindObjectsByType<Projectile>()) if (p.name.StartsWith("Seed Shot")) n++;
+            return n;
+        }
+
+        private static Level.AmbushGate FindGate(string nameStart)
+        {
+            foreach (var g in FindObjectsByType<Level.AmbushGate>()) if (g.name.StartsWith(nameStart)) return g;
+            return null;
+        }
+
+        /// <summary>Clicks through any dialogue until the condition holds (or time runs out).</summary>
+        private static IEnumerator Advance(Func<bool> until, float timeout)
+        {
+            for (float t = 0f; t < timeout && !until(); t += 0.15f)
+            {
+                if (Dialogue.Active) Dialogue.Finish();
+                yield return new WaitForSecondsRealtime(0.15f);
+            }
         }
 
         private static void PlaceAt(PlayerController2D player, float x)

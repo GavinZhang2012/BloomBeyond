@@ -38,6 +38,8 @@ namespace BloomBeyond.Level
 
         private string previousObjective;
         private Vector3[] barrierBase;
+        private bool[] beaten;                 // Mobs already beaten stay beaten through a retry.
+        private Action[] mobHandlers;
 
         protected override void Awake()
         {
@@ -51,14 +53,28 @@ namespace BloomBeyond.Level
                 barriers[i].SetActive(false);
             }
             foreach (Mob m in mobs) if (m != null) m.gameObject.SetActive(false);
+            beaten = new bool[mobs.Length];
+            mobHandlers = new Action[mobs.Length];
         }
 
         /// <summary>Lets the gate trigger (an exit challenger arms once the goal is done).</summary>
         public void Arm() => Armed = true;
 
+        /// <summary>Stops the gate triggering again (a scripted ambush that's over).</summary>
+        public void Disarm() => Armed = false;
+
+        [Tooltip("PIP says this if you walk in before the gate is armed (empty = nothing).")]
+        [SerializeField] private string pipWhenDisarmed = "";
+        private float nextDisarmedPipAt;
+
         protected override void OnPlayerEnter()
         {
             if (Armed && State == GateState.Waiting) Trigger();
+            else if (!Armed && !string.IsNullOrEmpty(pipWhenDisarmed) && Time.time >= nextDisarmedPipAt)
+            {
+                nextDisarmedPipAt = Time.time + 6f;
+                Hud.Pip(pipWhenDisarmed, 3.5f);
+            }
         }
 
         public void Trigger()
@@ -77,11 +93,18 @@ namespace BloomBeyond.Level
             ArenaCamera.Shake(0.2f, 0.25f);
 
             MobsLeft = 0;
-            foreach (Mob m in mobs)
+            for (int i = 0; i < mobs.Length; i++)
             {
-                if (m == null) continue;
+                if (mobs[i] == null || beaten[i]) continue;
                 MobsLeft++;
-                m.GetComponent<Health>().Died += OnMobDied;   // (Mob.Health isn't set until it wakes up.)
+                int k = i;
+                mobHandlers[i] = () => { beaten[k] = true; OnMobDied(); };
+                mobs[i].GetComponent<Health>().Died += mobHandlers[i];   // (Mob.Health isn't set until it wakes up.)
+            }
+            foreach (Health h in ExtraFoes())
+            {
+                MobsLeft++;
+                h.Died += OnMobDied;
             }
             StartCoroutine(SpawnMobs());
             UpdateObjective();
@@ -89,12 +112,42 @@ namespace BloomBeyond.Level
 
         protected virtual void OnTriggered() { }
 
+        /// <summary>Other things that must be beaten to open the gate (a mini-boss). Counted with the mobs.</summary>
+        protected virtual Health[] ExtraFoes() => new Health[0];
+
+        /// <summary>
+        /// The player lost inside: barriers drop away at once, the camera frees up, and the gate can be
+        /// triggered again. (Mobs that were beaten stay beaten; a subclass resets its boss itself.)
+        /// </summary>
+        public virtual void ResetGate()
+        {
+            StopAllCoroutines();
+            for (int i = 0; i < mobs.Length; i++)
+            {
+                if (mobs[i] == null || mobHandlers[i] == null) continue;
+                mobs[i].GetComponent<Health>().Died -= mobHandlers[i];
+                mobHandlers[i] = null;
+            }
+            foreach (Health h in ExtraFoes()) h.Died -= OnMobDied;
+            for (int i = 0; i < barriers.Length; i++)
+            {
+                if (barriers[i] == null) continue;
+                barriers[i].transform.localPosition = barrierBase[i];
+                barriers[i].SetActive(false);
+            }
+            if (lockCamera) ArenaCamera.Unlock();
+            if (State == GateState.Fighting) Hud.SetObjective(previousObjective);
+            State = GateState.Waiting;
+            MobsLeft = 0;
+        }
+
         private IEnumerator SpawnMobs()
         {
             yield return new WaitForSeconds(0.25f);
-            foreach (Mob m in mobs)
+            for (int i = 0; i < mobs.Length; i++)
             {
-                if (m == null) continue;
+                Mob m = mobs[i];
+                if (m == null || beaten[i] || m.gameObject.activeSelf) continue;
                 m.gameObject.SetActive(true);
                 Puff(m.transform.position + Vector3.up * 0.5f);
                 Sfx.Play(SfxType.Pickup, 0.4f, 0.7f);

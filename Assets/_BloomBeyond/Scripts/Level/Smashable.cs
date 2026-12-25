@@ -23,6 +23,8 @@ namespace BloomBeyond.Level
         [SerializeField] private Material chunkMaterial;
         [Tooltip("PIP says this when it breaks (empty = nothing).")]
         [SerializeField] private string pipOnBreak;
+        [Tooltip("If set, stays broken for good once broken (saved), e.g. a wall hiding a side-quest door.")]
+        [SerializeField] private string saveId;
 
         public event Action Broken;
         public bool IsBroken { get; private set; }
@@ -49,6 +51,15 @@ namespace BloomBeyond.Level
                 };
         }
 
+        private void Start()
+        {
+            if (string.IsNullOrEmpty(saveId) || !StoryFlags.Has("broken:" + saveId)) return;
+            IsBroken = true;   // Already broken on an earlier visit: just gone.
+            foreach (Collider2D c in GetComponentsInChildren<Collider2D>()) c.enabled = false;
+            if (visual != null) visual.gameObject.SetActive(false);
+            foreach (GameObject r in reveal) if (r != null) r.SetActive(true);
+        }
+
         private void Update()
         {
             if (visual == null || IsBroken) return;
@@ -67,6 +78,7 @@ namespace BloomBeyond.Level
             ArenaCamera.Shake(0.25f, 0.2f);
             foreach (GameObject r in reveal) if (r != null) r.SetActive(true);
             if (!string.IsNullOrEmpty(pipOnBreak)) Hud.Pip(pipOnBreak);
+            if (!string.IsNullOrEmpty(saveId)) StoryFlags.Set("broken:" + saveId);
             Broken?.Invoke();
             StartCoroutine(Crumble());
         }

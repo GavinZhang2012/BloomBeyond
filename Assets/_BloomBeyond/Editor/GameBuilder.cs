@@ -30,6 +30,7 @@ namespace BloomBeyond.EditorTools
         {
             new Entry(MenuScenes.TitlePath, MenuScenes.BuildTitle),
             new Entry(MenuScenes.GalaxyPath, MenuScenes.BuildGalaxy),
+            new Entry(ColdOpenBuilder.ScenePath, ColdOpenBuilder.Build),   // First landing on 1-1: ambush, Corvus, training.
             new Entry(PlanetBuilders.Path11, PlanetBuilders.BuildGlimmermarsh),
             new Entry(PlanetBuilders.Path12, PlanetBuilders.BuildCinder4),
             new Entry(PlanetBuilders.Path13, PlanetBuilders.BuildWhisperRing),
@@ -39,6 +40,7 @@ namespace BloomBeyond.EditorTools
             new Entry(BossArenas.Path13, BossArenas.BuildStormCrow),
             new Entry(BossArenas.PathF, BossArenas.BuildHollowWarden),
             new Entry(MenuScenes.EndingPath, MenuScenes.BuildEnding),
+            new Entry(SunkenDojoBuilder.ScenePath, SunkenDojoBuilder.Build),   // Side quest (Glimmermarsh).
             new Entry(TestRoomBuilder.ScenePath, TestRoomBuilder.Build),   // Dev sandbox (last, so the game never starts there).
         };
 
@@ -92,6 +94,25 @@ namespace BloomBeyond.EditorTools
         }
 
         [MenuItem("Bloom Beyond/Rebuild One Scene/Test Room", priority = 41)] private static void R11() => Build(true, "TestRoom_Phase1");
+        [MenuItem("Bloom Beyond/Rebuild One Scene/Side Quest: Sunken Dojo", priority = 42)] private static void R12() => Build(true, "SideQuest_SunkenDojo");
+
+        /// <summary>Opens the Sunken Dojo side quest (building it first if needed). Then press Play.</summary>
+        [MenuItem("Bloom Beyond/Open Side Quest: Sunken Dojo", priority = 22)]
+        private static void OpenSunkenDojo()
+        {
+            if (!File.Exists(SunkenDojoBuilder.ScenePath) && !Build(false, "SideQuest_SunkenDojo")) return;
+            if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) EditorSceneManager.OpenScene(SunkenDojoBuilder.ScenePath);
+        }
+
+        [MenuItem("Bloom Beyond/Rebuild One Scene/Story: 1-1 Cold Open", priority = 43)] private static void R13() => Build(true, "Story_1-1_ColdOpen");
+
+        /// <summary>Opens the cold open (building it first if needed). Then press Play.</summary>
+        [MenuItem("Bloom Beyond/Open Story: 1-1 Cold Open", priority = 23)]
+        private static void OpenColdOpen()
+        {
+            if (!File.Exists(ColdOpenBuilder.ScenePath) && !Build(false, "Story_1-1_ColdOpen")) return;
+            if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) EditorSceneManager.OpenScene(ColdOpenBuilder.ScenePath);
+        }
 
         [MenuItem("Bloom Beyond/Rebuild One Scene/Title", priority = 30)] private static void R0() => Build(true, "Title");
         [MenuItem("Bloom Beyond/Rebuild One Scene/Galaxy Map", priority = 31)] private static void R1() => Build(true, "GalaxyMap");

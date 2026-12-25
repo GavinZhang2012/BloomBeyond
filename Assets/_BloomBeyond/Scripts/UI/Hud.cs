@@ -80,6 +80,44 @@ namespace BloomBeyond.UI
 
         // ================= Public API =================
 
+        /// <summary>Parts of the HUD a tutorial can point at.</summary>
+        public enum Part { Hearts, Gauge, Skills }
+
+        private bool pointing, pointAtSkill;
+        private Part pointPart;
+        private Skill pointSkill;
+        private string pointCaption;
+        private Rect heartsRect, gaugeRect, skillsRect;
+        private readonly Dictionary<Skill, Rect> skillRects = new Dictionary<Skill, Rect>();
+
+        /// <summary>A bouncing arrow (and a glowing outline) pointing at part of the HUD, until ClearPointer().</summary>
+        public static void PointAt(Part part, string caption)
+        {
+            if (Instance == null) return;
+            Instance.pointing = true;
+            Instance.pointAtSkill = false;
+            Instance.pointPart = part;
+            Instance.pointCaption = caption;
+        }
+
+        /// <summary>Points at one move's box on the skill bar.</summary>
+        public static void PointAtSkill(Skill skill, string caption)
+        {
+            if (Instance == null) return;
+            Instance.pointing = true;
+            Instance.pointAtSkill = true;
+            Instance.pointSkill = skill;
+            Instance.pointCaption = caption;
+        }
+
+        public static void ClearPointer()
+        {
+            if (Instance != null) Instance.pointing = false;
+        }
+
+        /// <summary>What the arrow points at right now (null = nothing), for the automated test.</summary>
+        public static string PointerCaption => Instance != null && Instance.pointing ? Instance.pointCaption : null;
+
         public static void Toast(string message) => Toast(message, Color.white);
 
         public static void Toast(string message, Color color)
@@ -249,6 +287,7 @@ namespace BloomBeyond.UI
             Instance.dialogueLine = null;
             Instance.menu = null;
             Instance.labels = new WorldLabel[0];
+            Instance.pointing = false;
         }
 
         // ================= Lifecycle =================
@@ -341,6 +380,7 @@ namespace BloomBeyond.UI
             DrawDialogue();
             DrawBanner();
             DrawMenu();
+            DrawPointer();
 
             if (fadeAlpha > 0.001f)
             {
@@ -360,6 +400,8 @@ namespace BloomBeyond.UI
             if (player == null) return;
             float size = 40f * s, gap = 8f * s, pad = 14f * s;
             var panel = new Rect(24f * s, 22f * s, pad * 2 + player.Max * size + (player.Max - 1) * gap, size + pad * 2);
+            heartsRect = panel;
+            gaugeRect = skillsRect = Rect.zero;
             Box(panel, Panel);
             for (int i = 0; i < player.Max; i++)
             {
@@ -384,6 +426,7 @@ namespace BloomBeyond.UI
         /// <summary>The Bloom Gauge: a bar under the hearts. Dim below 25 (not enough for a K beam), pink above, gold and pulsing when full (I bursts).</summary>
         private void DrawGauge(Rect r)
         {
+            gaugeRect = r;
             Box(r, Panel);
             var bar = new Rect(r.x + 12f * s, r.y + 9f * s, r.width - 24f * s, r.height - 18f * s);
             Box(bar, new Color(1f, 1f, 1f, 0.08f));
@@ -397,28 +440,108 @@ namespace BloomBeyond.UI
             heartsBottom = r.yMax + 8f * s;
         }
 
-        /// <summary>One small box per move: its key, bright if unlocked, faded if locked.</summary>
+        private readonly System.Collections.Generic.Dictionary<Skill, float> readyFlashUntil = new System.Collections.Generic.Dictionary<Skill, float>();
+        private readonly System.Collections.Generic.Dictionary<Skill, bool> wasCooling = new System.Collections.Generic.Dictionary<Skill, bool>();
+
+        /// <summary>
+        /// One small box per move: its key, bright if unlocked, faded and crossed out if locked.
+        /// Skills (K, L, ;) also show their cooldown: a dark curtain that shrinks as it recharges, the seconds
+        /// left, and a quick flash when it's ready again. The ultimate (;) is gold and pulses while ready.
+        /// </summary>
         private void DrawSkills(float x)
         {
             float y = heartsBottom;
             float h = 46f * s, gap = 6f * s;
+            float now = Time.unscaledTime;
             for (int i = 0; i < PlayerSkills.All.Length; i++)
             {
                 Skill skill = PlayerSkills.All[i];
-                bool on = PlayerSkills.Has(skill);
-                float w = Mathf.Max(56f * s, smallCenter.CalcSize(new GUIContent(PlayerSkills.Key(skill))).x + 24f * s);
+                bool on = skill == Skill.Burst ? PlayerSkills.CanCharge : PlayerSkills.Has(skill);   // I lights up once you can charge.
+                bool ult = skill == Skill.Ultimate;
+                string key = PlayerSkills.Key(skill);
+                float w = Mathf.Max((ult ? 64f : 56f) * s, smallCenter.CalcSize(new GUIContent(key)).x + 24f * s);
                 var r = new Rect(x, y, w, h);
                 x += w + gap;
+                skillRects[skill] = r;
+                skillsRect = i == 0 ? r : Rect.MinMaxRect(skillsRect.xMin, skillsRect.yMin, r.xMax, r.yMax);
+
+                float left = on ? PlayerSkills.CooldownLeft(skill) : 0f;
+                float length = PlayerSkills.CooldownLength(skill);
+                bool cooling = left > 0.01f && length > 0f;
+                wasCooling.TryGetValue(skill, out bool before);
+                if (before && !cooling) readyFlashUntil[skill] = now + 0.35f;   // Just came off cooldown.
+                wasCooling[skill] = cooling;
+
                 Color bg = Panel;
-                if (on && skill == Skill.Burst && gauge != null && gauge.Full)   // I is ready to burst.
-                    bg = Color.Lerp(new Color(0.45f, 0.15f, 0.35f, 0.85f), new Color(0.6f, 0.45f, 0.1f, 0.9f), 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 8f));
+                if (PlayerSkills.Has(Skill.Burst) && skill == Skill.Burst && gauge != null && gauge.Full)   // I is ready to burst.
+                    bg = Color.Lerp(new Color(0.45f, 0.15f, 0.35f, 0.85f), new Color(0.6f, 0.45f, 0.1f, 0.9f), 0.5f + 0.5f * Mathf.Sin(now * 8f));
+                if (on && ult && !cooling)   // The ultimate is ready: a slow golden pulse.
+                    bg = Color.Lerp(new Color(0.35f, 0.25f, 0.05f, 0.85f), new Color(0.65f, 0.48f, 0.1f, 0.92f), 0.5f + 0.5f * Mathf.Sin(now * 4f));
                 if (!on) bg.a *= 0.45f;
                 Box(r, bg);
-                Color c = on ? Mint : new Color(1f, 1f, 1f, 0.25f);
-                Shadowed(r, PlayerSkills.Key(skill), smallCenter, c);
+
+                Color c = !on ? new Color(1f, 1f, 1f, 0.25f) : ult ? Gold : Mint;
+                if (cooling)
+                {
+                    // The curtain covers the part still recharging (full when just used, gone when ready).
+                    float k = Mathf.Clamp01(left / length);
+                    Box(new Rect(r.x, r.y, r.width, r.height * k), new Color(0f, 0f, 0f, 0.6f));
+                    c.a *= 0.35f;
+                }
+                if (cooling)
+                {
+                    // Key on top (faded), seconds left underneath.
+                    string secs = left >= 10f ? Mathf.CeilToInt(left).ToString() : left.ToString("0.0");
+                    Shadowed(new Rect(r.x, r.y - r.height * 0.18f, r.width, r.height * 0.7f), key, smallCenter, c);
+                    Shadowed(new Rect(r.x, r.y + r.height * 0.42f, r.width, r.height * 0.58f), secs, smallCenter, Color.white);
+                }
+                else Shadowed(r, key, smallCenter, c);
+                if (readyFlashUntil.TryGetValue(skill, out float flash) && now < flash)
+                    Box(Grow(r, 3f * s * (flash - now) / 0.35f), new Color(1f, 1f, 1f, 0.5f * (flash - now) / 0.35f));
                 if (!on) Box(new Rect(r.x + 10f * s, r.center.y - 1f * s, r.width - 20f * s, 2f * s), new Color(1f, 1f, 1f, 0.35f));   // Crossed out = locked.
             }
             heartsBottom = y + h + 10f * s;
+        }
+
+        /// <summary>The tutorial arrow: a glowing outline around the target and an arrow bobbing beside it, with a caption.</summary>
+        private void DrawPointer()
+        {
+            if (!pointing || menu != null) return;
+            Rect target;
+            if (pointAtSkill) { if (!skillRects.TryGetValue(pointSkill, out target)) return; }
+            else target = pointPart == Part.Hearts ? heartsRect : pointPart == Part.Gauge ? gaugeRect : skillsRect;
+            if (target.width <= 0f || player == null) return;
+
+            float now = Time.unscaledTime;
+            float pulse = 0.5f + 0.5f * Mathf.Sin(now * 6f);
+            Color glow = new Color(Gold.r, Gold.g, Gold.b, 0.55f + 0.45f * pulse);
+            Rect o = Grow(target, 5f * s);
+            float t = 3f * s;
+            GUI.color = glow;
+            GUI.DrawTexture(new Rect(o.x, o.y, o.width, t), pixel);
+            GUI.DrawTexture(new Rect(o.x, o.yMax - t, o.width, t), pixel);
+            GUI.DrawTexture(new Rect(o.x, o.y, t, o.height), pixel);
+            GUI.DrawTexture(new Rect(o.xMax - t, o.y, t, o.height), pixel);
+
+            // The arrow sits to the right of the target and points left at it.
+            float tipX = o.xMax + 10f * s + 10f * s * (0.5f + 0.5f * Mathf.Sin(now * 5f));
+            float cy = target.center.y, thick = 9f * s, shaft = 56f * s, head = 26f * s;
+            GUI.color = Gold;
+            GUI.DrawTexture(new Rect(tipX + 6f * s, cy - thick / 2f, shaft, thick), pixel);
+            Matrix4x4 m = GUI.matrix;
+            GUIUtility.RotateAroundPivot(-40f, new Vector2(tipX, cy));
+            GUI.DrawTexture(new Rect(tipX, cy - thick / 2f, head, thick), pixel);
+            GUI.matrix = m;
+            GUIUtility.RotateAroundPivot(40f, new Vector2(tipX, cy));
+            GUI.DrawTexture(new Rect(tipX, cy - thick / 2f, head, thick), pixel);
+            GUI.matrix = m;
+            GUI.color = Color.white;
+
+            if (string.IsNullOrEmpty(pointCaption)) return;
+            Vector2 size = small.CalcSize(new GUIContent(pointCaption));
+            var cap = new Rect(tipX + shaft + 16f * s, cy - 20f * s, size.x + 32f * s, 40f * s);
+            Box(cap, new Color(0.1f, 0.08f, 0.02f, 0.92f));
+            Shadowed(new Rect(cap.x + 16f * s, cap.y, cap.width, cap.height), pointCaption, small, Gold);
         }
 
         private void DrawObjective()
@@ -445,7 +568,7 @@ namespace BloomBeyond.UI
 
         private void DrawInfo()
         {
-            if (string.IsNullOrEmpty(info)) return;
+            if (string.IsNullOrEmpty(info) || dialogueLine != null) return;   // The dialogue box covers that corner.
             float w = 520f * s;
             float h = wrap.CalcHeight(new GUIContent(info), w - 40f * s) + 30f * s;
             var r = new Rect(24f * s, Screen.height - h - 24f * s, w, h);
@@ -613,8 +736,16 @@ namespace BloomBeyond.UI
                 if (Vector3.Distance(cam.transform.position, p) > label.MaxDistance) continue;
                 Vector3 sp = cam.WorldToScreenPoint(p);
                 if (sp.z < 0f) continue;
-                var r = new Rect(sp.x - 300f * s, Screen.height - sp.y - 16f * s, 600f * s, 32f * s);
-                Shadowed(r, label.Text, smallCenter, label.Color);
+                // Fade out as it nears a screen edge, so no label is ever drawn cut in half ("IP", "ORLD 1-1").
+                float half = smallCenter.CalcSize(new GUIContent(label.Text)).x / 2f;
+                float room = Mathf.Min(Mathf.Min(sp.x - half, Screen.width - sp.x - half), Mathf.Min(sp.y - 16f * s, Screen.height - sp.y - 16f * s));
+                float alpha = Mathf.Clamp01(room / (30f * s));
+                if (alpha <= 0f) continue;
+                float bw = Mathf.Max(600f * s, half * 2f + 24f);   // Wide enough that long labels never wrap onto themselves.
+                var r = new Rect(sp.x - bw / 2f, Screen.height - sp.y - 16f * s, bw, 32f * s);
+                Color c = label.Color;
+                c.a *= alpha;
+                Shadowed(r, label.Text, smallCenter, c);
             }
         }
 

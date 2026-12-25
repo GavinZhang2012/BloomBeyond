@@ -49,6 +49,18 @@ The full spec and the phased plan are in [`Docs/GameDesignDocument.md`](Docs/Gam
   - Then a **cracked wall** (K or L), an **ambush gate** (brambles drop, 2 mobs) and the **Star-Seed**.
   - On the way back to the ship, an **exit challenger** (a big Bramble Brute) springs. **PIP** comments along
     the way.
+- **Side quest: The Sunken Dojo.**
+  - **How to get there:**
+    - In the test course, break the mossy boulder at x = 12 with K or L, then press E at the shrine
+      doorway.
+    - Or use the menu **Bloom Beyond ▸ Open Side Quest: Sunken Dojo**.
+  - **What happens:** talk to the Old Bullfrog Hermit (E), then beat the **Mire Phantom** in the sunken
+    arena. Losing just resets the fight.
+  - **Reward:** **Twin-Petal Charge** (holding I charges 40% faster).
+  - **Code:**
+    - Saved quest and upgrade flags: `Core/SideQuests.cs`, `Core/PlayerUpgrades.cs`, `Core/StoryFlags.cs`.
+    - The boss: `Combat/Bosses/MirePhantom.cs`, `PhantomBody.cs`, `PhantomClone.cs`.
+    - The scene: `Editor/SunkenDojoBuilder.cs`.
 - **Level pieces** (`Scripts/Level/`): `AmbushGate`, `ExitChallenger`, `BouncyMushroom`, `Smashable`,
   `PipZone`, `LevelGoal`, `LevelExit`, `Coin2D`. They're built from code by the helpers in
   `Editor/TestRoomBuilder.cs`, ready to reuse on the planets.

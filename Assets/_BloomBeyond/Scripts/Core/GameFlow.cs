@@ -162,6 +162,10 @@ namespace BloomBeyond.Core
             Data.collected ??= new System.Collections.Generic.List<string>();
             Data.clearedLevels ??= new System.Collections.Generic.List<string>();
             Data.unlockedMoves ??= new System.Collections.Generic.List<string>();
+            Data.questsStarted ??= new System.Collections.Generic.List<string>();
+            Data.questsCompleted ??= new System.Collections.Generic.List<string>();
+            Data.upgrades ??= new System.Collections.Generic.List<string>();
+            Data.storyFlags ??= new System.Collections.Generic.List<string>();
             PlayerSkills.SyncWithProgress(this);   // Older saves get the moves their progress has earned.
         }
 

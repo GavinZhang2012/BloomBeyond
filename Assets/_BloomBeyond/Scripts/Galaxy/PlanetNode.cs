@@ -64,7 +64,9 @@ namespace BloomBeyond.Galaxy
             if (!Unlocked) { Sfx.Play(SfxType.Error, 0.4f); return; }
             GameFlow.Instance.Data.lastLevel = levelId;
             Sfx.Play(SfxType.Confirm, 0.5f);
-            SceneLoader.Load(info.PlanetScene);
+            // The very first landing on Glimmermarsh is the cold open (no attacks yet; Corvus trains you).
+            bool coldOpen = levelId == "1-1" && !StoryFlags.Has(StoryFlags.TrainingDone);
+            SceneLoader.Load(coldOpen ? Levels.ColdOpenScene : info.PlanetScene);
         }
     }
 }

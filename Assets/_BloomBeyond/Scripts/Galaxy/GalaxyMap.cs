@@ -53,8 +53,12 @@ namespace BloomBeyond.Galaxy
                 : next.IsFinale ? "Fly to the Hollow Core and rekindle it!"
                 : $"Next: {next.Title} ({next.Label}). Beat the {next.BossName}.";
             Hud.SetObjective(goal);
-            Hud.SetInfo($"Power Cores: {flow.PowerCores}/{Levels.MainLevelCount}     Hearts: {flow.MaxHearts}" +
-                        (flow.HasMove("dash") ? "     Move: Dash" : "") +
+            var moves = new System.Collections.Generic.List<string>();
+            foreach (Skill sk in PlayerSkills.All) if (PlayerSkills.Has(sk)) moves.Add(PlayerSkills.Key(sk));
+            string upgrades = "";
+            foreach (Upgrade u in PlayerUpgrades.All) if (PlayerUpgrades.Has(u)) upgrades += (upgrades.Length > 0 ? ", " : "") + PlayerUpgrades.Name(u);
+            Hud.SetInfo($"Power Cores: {flow.PowerCores}/{Levels.MainLevelCount}     Hearts: {flow.MaxHearts}     Moves: {string.Join(" ", moves)}" +
+                        (upgrades.Length > 0 ? $"\nUpgrades: {upgrades}" : "") +
                         "\nCoins buy extra hearts at the Bloom Station.");
         }
 
@@ -93,12 +97,14 @@ namespace BloomBeyond.Galaxy
                     },
                     2 => new[]
                     {
-                        "Two Power Cores! And those Magma Boots you found let you FLASH-STEP: press Shift.",
-                        "Dashing makes you untouchable for a moment. You'll need it on Whisper-Ring, the cloud world. Its Storm-Crow sings shockwaves.",
+                        "Two Power Cores! Next: Whisper-Ring, the cloud world. Its Storm-Crow sings shockwaves too tall to jump.",
+                        "Remember Corvus's Flash-Step? Shift makes you untouchable for a moment. Dash right through those waves!",
+                        "And with two cores aboard, your bloom is stronger: hold I to charge the Bloom Gauge, then tap I to burst!",
                     },
                     _ => new[]
                     {
                         "All three Power Cores! The sector is humming!",
+                        "And three cores means your bloom can go SUPERNOVA: press ; for your ultimate. It hits everything around you, but it needs a long rest after.",
                         "The Hollow Core is open now. Whatever has been drinking its light is waiting inside.",
                         "Bring the cores home, Botanist. I'll keep the engine warm.",
                     },

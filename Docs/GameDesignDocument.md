@@ -38,18 +38,35 @@ reuniting all three at the Hollow Core can save every planet.
 ### Story flow
 1. **Title Screen → 4-slide intro:** (1) the Bloom Sector, (2) the Dimming and the Star-Seeds, (3) PIP wakes
    the botanist, (4) the Galaxy Map.
-2. **Cold open (Glimmermarsh):** the player arrives with **no combat moves** (only Move and Jump). They run
-   straight into the Marsh-Toad Bandit, are beaten within 10–15 seconds, and the screen fades to black. This
-   loss is scripted and can't be avoided.
-3. **Rescue and training:** a cloaked figure (Corvus) scares the Toad off and carries the player to safety in
-   the Glimmermarsh training clearing. He teaches the **`J` Rush Combo** (with Reflect) and the **`K` Seed Shot**, then sends the player to
-   reclaim the Star-Seeds "for safekeeping".
+2. **Cold open (Glimmermarsh, scene `Story_1-1_ColdOpen`):** the player lands with **no combat moves** (only
+   Move and Jump; pressing J or K says "You don't know how to fight yet!"). Brambles spring up and **Mudjaw**,
+   the Marsh-Toad Bandit's enforcer (a hulking mud brute in the gang's red bandana), attacks. He can't be beaten.
+   He gets angrier after 6 s and belly-flops onto the player from 12 s on, so the scripted loss always comes
+   within about 12–20 seconds. (The Toad himself is saved for the real boss fight.)
+3. **Rescue and training:** a cloaked stranger (Corvus, shown as "???") lands between the botanist and Mudjaw.
+   Mudjaw charges at him, and Corvus answers with **one blow** that knocks Mudjaw spinning off-screen. Then he takes
+   the botanist to the **Training Clearing**. First a **HUD tour**: a bouncing arrow points at the **hearts**, then at
+   the **move boxes** (all crossed out). After that, for every move, **Corvus shows it first, then the player copies it**:
+   - **`J` Rush Combo:** Corvus rushes the dummy; the player lands 6 hits.
+   - **`J` Reflect:** hit a Spit-Frog's bubble back (smacking the frog also passes, with a different line).
+   - **`Shift` Flash-Step:** Corvus dashes through the dummy and back (afterimages); the player flash-steps 3 times.
+   - **Bloom Energy (hold `I`):** the arrow points at the energy bar. Corvus explains that hits fill it and big moves
+     spend it, then gathers an aura; the player holds `I` until the bar passes the 25 line.
+   - **`K` Seed Shot:** Corvus fires a shot, then a beam, at the dummy. The arrow points at the K box to show its
+     cooldown. The player bursts 3 seed pods (only K or L can break them).
+   Then come two real fights: a wave of swamp critters (2 Moss Slimes, 1 Spit-Frog), and a **rematch with
+   Mudjaw** (14 HP, with a boss bar; he charges after a red glow, then pants: that's the opening). Corvus sends
+   the botanist after the Toad's Power Core "for safekeeping", vanishes, and leaves a **dark feather** (the
+   first hint). The path into the frog village (the Glimmermarsh planet stage) opens.
+   - J, K, Shift and the I charge are saved only at the very end (`trainingDone`). If the player quits midway, the scene resumes at
+     the clearing.
+   - Losing after the rescue is never a game over: the player respawns before the current fight.
 4. **Progression:** the player clears Glimmermarsh (Marsh-Toad Bandit, Star-Seed #1) and Cinder-4 (Magma
    Beetle, Star-Seed #2).
 5. **The reveal (Whisper-Ring):** in the Storm-Crow's arena, Corvus throws off his cloak: he *is* the
    Storm-Crow Rival. He admits he couldn't beat the other two bosses alone, so he only ever taught the player
-   the basics. What he never expected is that the player would earn the **`Shift` Flash-Step** from the Magma Beetle
-   and the **`I` Charge Aura / Star-Bloom Burst** from the Star-Seeds, and those two skills are how the player beats him.
+   the basics. What he never expected is that the player would earn the **`L` Vanish Strike** from the Rock Nomads
+   and the **`I` Star-Bloom Burst** from the Star-Seeds, and those, with the Flash-Step he taught, are how the player beats him.
 6. **Finale (the Hollow Core):** humbled, Corvus hands over the last Star-Seed. The player places all three
    on their pedestals, which wakes the **Hollow Warden**, and calms it using every skill (`J`, `K`, `L`, `Shift`, `I`).
    The Bloom Sector is restored. In the ending the Warden is revealed to be a lonely seed waiting for enough
@@ -78,7 +95,18 @@ A fast, arcade / DBZ-style layout: **WASD + Space + J / K / L / Shift / I**.
 | `K` | **Seed Shot**: a quick energy shot. Hold `K` (or Down + `K`) for a **Bloom Beam** (costs 25 Bloom Energy) |
 | `L` | **Vanish Strike**: heavy knockback / guard break |
 | `Shift` | **Flash-Step**: instant dash with i-frames and afterimages. Right after an `L` hit: **chase** |
-| `I` (or `U`) | Hold: **Charge Aura** (fills the Bloom Gauge). Tap when full: **Star-Bloom Burst** |
+| `I` (or `U`) | Hold: **Charge Aura** (fills the Bloom Gauge). Tap when full: **Star-Bloom Burst** (unlocked later) |
+| `;` | **Bloom Supernova**: the ultimate skill (long cooldown) |
+
+**Basic moves vs skills.** `J`, `Shift` and `I` are basic moves. `K`, `L` and `;` are **skills**: each one
+has a cooldown, and the HUD's skill bar shows it. A dark curtain on the key's box shrinks as it recharges, the
+seconds left appear under the key, and the box flashes when it's ready.
+
+| Skill | Cooldown |
+|---|---|
+| `K` Seed Shot (a Bloom Beam restarts it too) | 1.2 s |
+| `L` Vanish Strike | 2.5 s |
+| `;` Bloom Supernova (ultimate) | 40 s |
 | E | Talk / interact / continue |
 | R | Retry after a knock-out |
 | Esc | Pause |
@@ -100,8 +128,10 @@ shapes, with no animation trees yet.
 | **Rush Combo** | `J` | After the cold-open defeat: Corvus teaches it in the training clearing | Tap for up to **4 quick hits**: hit, hit, hit, then a finisher with bigger knockback. Each tap must come within about 0.35 s of the last. Every hit **reflects** enemy shots. Down + `J` in the air is the **Pogo Bounce**. Hits landed in the air make you **hang** briefly, which is how air combos work. |
 | **Seed Shot / Bloom Beam** | `K` | With `J`, in Corvus's training | Tap: a quick green seed shot (1 damage). Keep holding `K` for about 0.35 s, or press Down + `K`: a **Bloom Beam** that costs **25 Bloom Energy**. It does 3 damage, goes through enemies and cancels their shots (a "beam clash"). |
 | **Vanish Strike** | `L` | Start of Cinder-4: taught by the Rock Nomads | A short wind-up, then a heavy lunging blow: 2 damage and big knockback. It **breaks armor** (cracked boulders, Cinder Crab shells, crystal shields) and briefly stuns. Press `Shift` right after it lands to **chase**. |
-| **Flash-Step** | `Shift` | Defeating the Magma Beetle (end of Cinder-4) | An almost instant dash (about 3 units in 0.09 s) with **i-frames** and **3 glowing afterimages**. It goes through sound waves and attacks, which is crucial against Corvus / Storm-Crow. |
-| **Charge Aura / Star-Bloom Burst** | `I` (or `U`) | Holding 2 Star-Seeds (on entering Whisper-Ring) | **Hold** to charge: a golden aura appears and the gauge fills (about 2.5 s from empty), but you can't move. **Tap when the gauge is full**: a ring of petals that damages and stuns everything nearby (3 damage) and restores 1 heart. |
+| **Flash-Step** | `Shift` | In Corvus's training (he shows it first) | An almost instant dash (about 3 units in 0.09 s) with **i-frames** and **3 glowing afterimages**. It goes through sound waves and attacks, which is crucial against Corvus / Storm-Crow. |
+| **Charge Aura** | `I` (or `U`) held | In Corvus's training | **Hold** to fill the Bloom Gauge (about 2.5 s from empty); you can't move. Landing hits fills it too. |
+| **Star-Bloom Burst** | `I` tapped when full | Holding 2 Star-Seeds (on entering Whisper-Ring) | **Hold** to charge: a golden aura appears and the gauge fills (about 2.5 s from empty), but you can't move. **Tap when the gauge is full**: a ring of petals that damages and stuns everything nearby (3 damage) and restores 1 heart. |
+| **Bloom Supernova** (ultimate) | `;` | All 3 Star-Seeds (beating Corvus / the Storm-Crow), in time for the Hollow Warden | A 0.5 s wind-up (rooted, but untouchable), then a huge flower blast with a radius of 13: **4 damage** and a 2 s stun to every enemy, **ignoring armor**, and every enemy shot pops. Then a **40 s** cooldown. |
 
 **Combos (kept simple for the placeholder stage):**
 - **Rush chain:** `J` `J` `J` `J`. Getting hit, or waiting too long, resets it.
@@ -113,10 +143,11 @@ shapes, with no animation trees yet.
 **Unlock timeline:**
 ```
 Cold open      Move, Jump only
-Training       + J Rush Combo (Reflect, Pogo), + K Seed Shot
+Training       + J Rush Combo (Reflect, Pogo), + Shift Flash-Step, + hold I Charge Aura, + K Seed Shot
 Cinder-4 start + L Vanish Strike
-Beetle beaten  + Shift Flash-Step          (Star-Seed #2)
-Whisper-Ring   + I Charge Aura / Burst     (2 Star-Seeds held)
+Beetle beaten  (Star-Seed #2)
+Whisper-Ring   + tap I Star-Bloom Burst    (2 Star-Seeds held)
+Storm-Crow     + ; Bloom Supernova         (all 3 Star-Seeds)
 Finale         everything required
 ```
 
@@ -161,8 +192,7 @@ Each planet follows the same shape: **NPC hub → 2–3 short combat rooms → b
   2. **Ember Imp:** floats overhead and drops a small fireball. It teaches the player to time jumps over hazards.
 - **Boss: Magma Beetle.** Rolls across the arena; jump over (or pogo off) its charge. When it crashes into a
   wall it's dizzy and its glowing tail is the target.
-- **Reward:** the **`Shift` Flash-Step** and **Star-Seed #2**. Whisper-Ring unlocks, and having 2 seeds grants
-  `I` (Charge Aura / Burst) on arrival.
+- **Reward:** **Star-Seed #2**. Whisper-Ring unlocks, and having 2 seeds grants the `I` Star-Bloom Burst on arrival.
 
 ### World 1-3: Whisper-Ring (floating cloud islands)
 - **Quest:** help the **Bird Musicians** ring **3 giant wind chimes**, which patrolling cloud mobs guard.
@@ -193,6 +223,78 @@ Each planet follows the same shape: **NPC hub → 2–3 short combat rooms → b
 | 1-2 | Cinder Crab | Ember Imp | Magma Beetle | `L` guard break, jump timing |
 | 1-3 | Chime Sprite | Mini-Crow | Storm-Crow / Corvus | `Shift` flash-step, `J` reflect, `I` |
 | F | none | none | Hollow Warden | everything |
+
+## 7b. Side quests and upgrades (optional, hard)
+There is one per planet. They **never block the main story**: nothing on the main path checks them. Each one
+gives a combat upgrade.
+
+| Planet | Side quest | Giver | Boss | Reward (`PlayerUpgrades`) | Status |
+|---|---|---|---|---|---|
+| Glimmermarsh | **The Sunken Dojo** | Old Bullfrog Hermit | Mire Phantom | **Twin-Petal Charge**: holding `I` charges 40% faster | ✅ built |
+| Cinder-4 | The Iron Duel | TBD | TBD | Ember Knuckles: stronger `L`, and a shockwave on guard-break | flag only |
+| Whisper-Ring | The Sky Gauntlet | TBD | TBD | Golden Seed Core: a bigger Bloom Gauge (2 bursts / longer beam) | flag only |
+
+**System.**
+- `SideQuests`: status goes NotStarted → Active → Completed, saved in `questsStarted` / `questsCompleted`.
+- `PlayerUpgrades`: saved in `upgrades`. The test room's "all moves" sandbox does not grant upgrades.
+- The reusable level pieces are `QuestNpc2D`, `BossArenaGate` (an `AmbushGate` for a boss), `SideQuestRoom`,
+  `UpgradeOrb`, `Door2D` and `SpawnPoint2D`.
+
+**The Sunken Dojo, step by step:**
+1. A mossy boulder (`K` or `L`) hides a shrine doorway. Once broken, it stays broken.
+2. The Hermit's 3 lines start the quest.
+3. Walking into the sunken arena raises brambles on both sides and starts the fight.
+4. **Losing never ends the game:** fade out, the fight resets, and you stand just outside the gate with full
+   hearts.
+5. **Winning** completes the quest and grants the upgrade straight away, so nothing is lost if you leave. It
+   also drops 8 one-time coins and the Twin-Petal orb, which drifts to you and shows "REWARD UNLOCKED".
+6. The Hermit then thanks you once, and has a short line after that.
+7. The arena stays open for rematches, with no second reward.
+
+**The Mire Phantom** (40 HP).
+- **Phase 1:**
+  - It teleports between 3 lily-pad spots, glowing cyan first.
+  - It spits a slow bubble, then a fast one, glowing cyan and swelling first.
+  - Every other cycle it lunges along the floor, glowing red and crouching first. Jump over it or pogo off it.
+- **Phase 2 (below 50%):**
+  - It splits into itself plus 2 see-through clones.
+  - The real one is brighter, has a pulsing core and casts a ground shadow.
+  - All of them spit in turn (slow, fast, ...), then one of them lunges.
+  - A clone pops in one hit, with a small hitstop.
+  - The clones fade at the end of each cycle.
+- **Reflected bubble** on the real one: a stagger with dizzy stars and 1.5× damage for about 2 s.
+- **`L` or a burst:** only a short flinch.
+- **Not hurtable before the fight starts.**
+
+## 7c. Story flow and flags (continuity audit)
+Story beats are saved in `StoryFlags` (`SaveData.storyFlags`). Every NPC and PIP line that depends on the
+story checks a flag or the Star-Seed count, so nothing repeats or comes early.
+
+| # | Beat | Sets / needs | Unlocks | In the build today? |
+|---|---|---|---|---|
+| 1 | Title → 4-slide intro | sets `introSlidesSeen` | | ❌ (today: Title → Galaxy Map with PIP's intro, `introSeen`) |
+| 2 | Cold open: scripted loss to Mudjaw (the Toad's enforcer), all skills locked | sets `coldOpenDone` | | ✅ `Story_1-1_ColdOpen` (first landing on 1-1) |
+| 3 | Rescue → Corvus's training clearing → critter wave → Mudjaw rematch | sets `corvusMet`, `trainingDone` | `J`, `K` | ✅ (a new game has no attacks until here) |
+| 4 | Glimmermarsh: 3 lanterns → Marsh-Toad Bandit → Star-Seed #1 | foreshadowing: dark feather (`featherSeen`), dropped by Corvus at the end of the cold open | | ✅ (3D v2 planet; feather ✅) |
+| 4b | *Sunken Dojo (optional)*, any time after `J` / `K` | quest status | Twin-Petal Charge | ✅ (entrance is in the test course for now) |
+| 5 | Cinder-4: Rock Nomads → 3 boulders → Magma Beetle → Star-Seed #2 | silhouette only when Star-Seeds == 1 (`corvusSilhouetteSeen`) | `L` (Nomads), `Shift` (Beetle) | ✅ as the 3D v2 planet (`L` comes on clearing 1-1) |
+| 6 | Whisper-Ring: 3 chimes → Storm-Crow → **Corvus reveal** → Star-Seed #3 | 2 seeds give `I`; sets `corvusRevealed` | `I` | ✅ planet and Crow; reveal ❌ |
+| 7 | Hollow Core: 3 pedestals → Lumen's warning → Hollow Warden → ending | sets `lumenWarned` | | ✅ (v2); Lumen's warning ❌ |
+
+**Audit results (on the current build).**
+- **No dead ends.** Title → Galaxy → 1-1 → 1-2 → 1-3 → F → Ending runs start to finish, and the `-bbtest` bot
+  plays all of it.
+- **The Sunken Dojo can't be reached from the real Glimmermarsh yet.** That planet is still the 3D v2 level.
+  The doorway goes into the 2.5D Glimmermarsh in Phase 2. Until then, no main-game NPC or PIP line mentions the
+  dojo, so nothing points players at a place they can't get to.
+- **No Corvus spoilers are possible today:** no script or line mentions him yet. When he's added:
+  - Lines from before the reveal must check `StoryFlags.CorvusStillSecret`.
+  - The Cinder-4 silhouette must check `StoryFlags.StarSeeds == 1`.
+  - The Hermit's lines deliberately never mention Corvus, so the side quest can be done before or after the
+    reveal.
+- **Fixed:** PIP's 2-core line didn't mention the `I` charge/burst that unlocks at the same moment. It does now.
+- **Still to do in Phase 2:** rename "Power Cores" to Star-Seeds; add the cold open, Corvus and the slides.
+  Their flags are already defined.
 
 ## 8. Progression and HUD
 - **Star-Seeds** (renamed from v2's "Power Cores"): one per world. Each unlocks the next planet, two grant

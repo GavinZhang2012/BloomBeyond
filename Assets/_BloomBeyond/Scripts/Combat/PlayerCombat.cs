@@ -18,13 +18,16 @@ namespace BloomBeyond.Combat
     ///                 Press Shift right after it lands to chase the enemy (PlayerController2D).
     ///   I / U         Hold to charge the Bloom Gauge with an aura (you can't move). Tap when full for
     ///                 Star-Bloom Burst: a ring of petals, damage + stun around you, +1 heart.
+    ///   ;             Bloom Supernova (ULTIMATE): a short wind-up (untouchable), then a huge flower blast
+    ///                 that hits every enemy around you, ignores armor and pops every enemy shot.
+    ///   K, L and ; are SKILLS with cooldowns (K short, L short, ; long), shown on the HUD's skill bar.
     ///   Shift         Flash-Step lives in PlayerController2D.
     ///
     /// Which moves are unlocked comes from PlayerSkills. Melee hits fill the BloomGauge.
     /// Older arena scenes only have the side / down hitboxes; the L hitbox is made here in code.
     /// </summary>
     [RequireComponent(typeof(PlayerController2D))]
-    public class PlayerCombat : MonoBehaviour
+    public class PlayerCombat : MonoBehaviour, ISkillCooldowns
     {
         [Header("J: Rush combo (uses the side swing; Down + J in the air = down-strike pogo)")]
         [SerializeField] private Hitbox sideHitbox;
@@ -48,7 +51,8 @@ namespace BloomBeyond.Combat
 
         [Header("K: Seed Shot / Bloom Beam")]
         [SerializeField] private float shotSpeed = 17f;
-        [SerializeField] private float shotCooldown = 0.22f;
+        [Tooltip("K is a skill: seconds before it can be used again (a beam restarts it too).")]
+        [SerializeField] private float kiSkillCooldown = 1.2f;
         [SerializeField] private float beamSpeed = 24f;
         [SerializeField] private float beamHoldTime = 0.35f;
         [SerializeField] private float beamCost = 25f;
@@ -60,7 +64,8 @@ namespace BloomBeyond.Combat
         [SerializeField] private int heavyDamage = 2;
         [SerializeField] private float heavyWindup = 0.1f;
         [SerializeField] private float heavyActive = 0.12f;
-        [SerializeField] private float heavyCooldown = 0.5f;
+        [Tooltip("L is a skill: seconds before it can be used again.")]
+        [SerializeField] private float heavySkillCooldown = 2.5f;
         [SerializeField] private float heavyKnockback = 14f;
         [SerializeField] private float heavyStun = 0.9f;
 
@@ -70,12 +75,19 @@ namespace BloomBeyond.Combat
         [SerializeField] private int burstDamage = 3;
         [SerializeField] private float burstStun = 1.2f;
 
+        [Header("; : Bloom Supernova (ultimate skill)")]
+        [SerializeField] private float ultimateCooldown = 40f;
+        [SerializeField] private float ultimateWindup = 0.5f;
+        [SerializeField] private float ultimateRadius = 13f;
+        [SerializeField] private int ultimateDamage = 4;
+        [SerializeField] private float ultimateStun = 2f;
+
         [Header("Bloom Gauge gained per landed melee hit")]
         [SerializeField] private float gainRush = 7f;
         [SerializeField] private float gainHeavy = 15f;
         [SerializeField] private float gainReflect = 10f;
 
-        private enum Move { None, Rush, Heavy }
+        private enum Move { None, Rush, Heavy, Ultimate }
 
         private PlayerController2D controller;
         private Health health;
@@ -87,7 +99,8 @@ namespace BloomBeyond.Combat
 
         private Move current;
         private Coroutine running;
-        private float nextRush, nextShot, nextHeavy;
+        private float nextRush, nextShot, nextHeavy, nextUltimate;
+        private bool ultWasInvincible;
         private int chainStep, airRushes;
         private float chainExpires;
         private bool swingingDown, finisherSwing;
@@ -100,6 +113,33 @@ namespace BloomBeyond.Combat
         /// <summary>Where the J combo is (1-4), 0 when not in a combo.</summary>
         public int ComboStep => Time.time <= chainExpires ? chainStep : 0;
         public bool Charging => charging;
+        public bool UsingUltimate => current == Move.Ultimate;
+
+        // ---- Skill cooldowns (the HUD reads these through PlayerSkills.Cooldowns) ----
+        public float CooldownLeft(Skill skill)
+        {
+            switch (skill)
+            {
+                case Skill.KiBlast: return Mathf.Max(0f, nextShot - Time.time);
+                case Skill.Heavy: return Mathf.Max(0f, nextHeavy - Time.time);
+                case Skill.Ultimate: return Mathf.Max(0f, nextUltimate - Time.time);
+                default: return 0f;
+            }
+        }
+
+        public float CooldownLength(Skill skill)
+        {
+            switch (skill)
+            {
+                case Skill.KiBlast: return kiSkillCooldown;
+                case Skill.Heavy: return heavySkillCooldown;
+                case Skill.Ultimate: return ultimateCooldown;
+                default: return 0f;
+            }
+        }
+
+        private void OnEnable() => PlayerSkills.Cooldowns = this;
+        private void OnDisable() { if (ReferenceEquals(PlayerSkills.Cooldowns, this)) PlayerSkills.Cooldowns = null; }
 
         private void Awake()
         {
@@ -152,10 +192,11 @@ namespace BloomBeyond.Combat
 
             UpdateCharging();
             UpdateBeamHold();
-            if (controller.IsDashing) return;
+            if (controller.IsDashing || current == Move.Ultimate) return;   // Nothing cancels the ultimate.
 
-            // L, K and I can cancel a J rush (that's how combos flow); nothing cancels L.
-            if (InputHelper.AuraPressed) TryAura();
+            // L, K, I and ; can cancel a J rush (that's how combos flow); nothing cancels L or the ultimate.
+            if (InputHelper.UltimatePressed) TryUltimate();
+            else if (InputHelper.AuraPressed) TryAura();
             else if (InputHelper.HeavyPressed) { StopCharging(); TryHeavy(); }
             else if (InputHelper.KiPressed) { StopCharging(); TryKi(); }
             else if (InputHelper.AttackPressed) { StopCharging(); TryRush(); }
@@ -168,15 +209,26 @@ namespace BloomBeyond.Combat
             chainStep = 0;
         }
 
-        /// <summary>Acts as if the move's key was pressed (used by the automated test, -bbtest).</summary>
-        public void DevPerform(Skill skill)
+        /// <summary>
+        /// Acts as if the move's key was pressed (used by the automated test, -bbtest). By default it skips
+        /// the skill's cooldown first, so tests of what a move DOES aren't slowed down by when it's ready.
+        /// </summary>
+        public void DevPerform(Skill skill, bool ignoreCooldown = true)
         {
+            if (ignoreCooldown)
+            {
+                if (skill == Skill.KiBlast) nextShot = 0f;
+                if (skill == Skill.Heavy) nextHeavy = 0f;
+                if (skill == Skill.Ultimate) nextUltimate = 0f;
+            }
             switch (skill)
             {
                 case Skill.Rush: TryRush(); break;
                 case Skill.KiBlast: TryKi(); kiHeld = false; break;
                 case Skill.Heavy: TryHeavy(); break;
                 case Skill.Burst: TryAura(); break;
+                case Skill.Charge: TryAura(); break;
+                case Skill.Ultimate: TryUltimate(); break;
             }
         }
 
@@ -195,6 +247,7 @@ namespace BloomBeyond.Combat
         /// <summary>Stops whatever attack is running (a cancel, or getting hit).</summary>
         private void Interrupt()
         {
+            if (current == Move.Ultimate) EndUltimate();
             if (running != null) StopCoroutine(running);
             running = null;
             current = Move.None;
@@ -209,7 +262,8 @@ namespace BloomBeyond.Combat
         private bool Unlocked(Skill skill)
         {
             if (PlayerSkills.Has(skill)) return true;
-            Toast($"{PlayerSkills.Name(skill)} ({PlayerSkills.Key(skill)}) is still locked");
+            Toast(PlayerSkills.NoMovesYet ? "You don't know how to fight yet!"
+                                          : $"{PlayerSkills.Name(skill)} ({PlayerSkills.Key(skill)}) is still locked");
             return false;
         }
 
@@ -312,15 +366,15 @@ namespace BloomBeyond.Combat
         private void TryKi()
         {
             if (!CanStart || !Unlocked(Skill.KiBlast)) return;
+            if (Time.time < nextShot) return;   // K is a skill: wait for the cooldown (the HUD shows it).
             if (InputHelper.Move.y < -0.5f && gauge.Value >= beamCost)
             {
                 Interrupt();
                 TryBeam();
                 return;
             }
-            if (Time.time < nextShot) return;
             Interrupt();
-            nextShot = Time.time + shotCooldown;
+            nextShot = Time.time + kiSkillCooldown;
             FireShot(false);
             kiHeld = true;   // Keep holding for a beam.
             beamCharged = false;
@@ -348,7 +402,9 @@ namespace BloomBeyond.Combat
                 else
                 {
                     kiHeld = false;
-                    Toast($"Not enough Bloom Energy for a beam ({beamCost:0} needed): land hits or charge with I");
+                    Toast(PlayerSkills.CanCharge
+                        ? $"Not enough Bloom Energy for a beam ({beamCost:0} needed): hold I to charge, or land hits"
+                        : $"Not enough Bloom Energy for a beam ({beamCost:0} needed): land hits with J to fill it");
                 }
             }
         }
@@ -357,6 +413,7 @@ namespace BloomBeyond.Combat
         {
             if (gauge.Value < beamCost) return false;
             gauge.Add(-beamCost);
+            nextShot = Time.time + kiSkillCooldown;   // A beam restarts K's cooldown.
             FireShot(true);
             if (!charging) aura.gameObject.SetActive(false);
             return true;
@@ -413,7 +470,7 @@ namespace BloomBeyond.Combat
         private void TryHeavy()
         {
             if (!CanStart || Time.time < nextHeavy || !Unlocked(Skill.Heavy)) return;
-            nextHeavy = Time.time + heavyCooldown;
+            nextHeavy = Time.time + heavySkillCooldown;
             chainStep = 0;
             StartMove(Move.Heavy, Heavy());
         }
@@ -458,12 +515,13 @@ namespace BloomBeyond.Combat
 
         private void TryAura()
         {
-            if (!Unlocked(Skill.Burst)) return;
-            if (gauge.Full)
+            if (gauge.Full && PlayerSkills.Has(Skill.Burst))
             {
                 if (CanStart) Burst();
                 return;
             }
+            if (!PlayerSkills.CanCharge) { Unlocked(Skill.Charge); return; }   // (Shows the "locked" toast.)
+            if (gauge.Full) { Toast("Bloom Energy is full! Spend it on a Bloom Beam (hold K)"); return; }
             Interrupt();
             charging = true;
             toldFull = false;
@@ -476,13 +534,21 @@ namespace BloomBeyond.Combat
         {
             if (!charging) return;
             if (!InputHelper.AuraHeld && !devCharging) { StopCharging(); return; }
-            gauge.Add(chargePerSecond * Time.deltaTime);
+            gauge.Add(ChargeRate * Time.deltaTime);
             if (gauge.Full)
             {
-                if (!toldFull) { toldFull = true; Hud.Toast($"Bloom Gauge full! Tap {PlayerSkills.Key(Skill.Burst)} to burst!", Hud.Gold); Sfx.Play(SfxType.Chime, 0.5f); }
+                if (!toldFull)
+                {
+                    toldFull = true;
+                    Hud.Toast(PlayerSkills.Has(Skill.Burst) ? $"Bloom Gauge full! Tap {PlayerSkills.Key(Skill.Burst)} to burst!" : "Bloom Energy full!", Hud.Gold);
+                    Sfx.Play(SfxType.Chime, 0.5f);
+                }
                 StopCharging();
             }
         }
+
+        /// <summary>Bloom per second while holding I (40% more with the Twin-Petal Charge upgrade).</summary>
+        public float ChargeRate => chargePerSecond * (PlayerUpgrades.HasTwinPetalCharge ? PlayerUpgrades.TwinPetalChargeBonus : 1f);
 
         private bool devCharging;
 
@@ -513,38 +579,7 @@ namespace BloomBeyond.Combat
             chainStep = 0;
             gauge.SpendAll();
             Vector2 center = (Vector2)transform.position + Vector2.up * 0.8f;
-
-            var filter = ContactFilter2D.noFilter;
-            filter.useTriggers = true;
-            burstHits.Clear();
-            burstDone.Clear();
-            Physics2D.SyncTransforms();
-            Physics2D.OverlapCircle(center, burstRadius, filter, burstHits);
-
-            foreach (Collider2D col in burstHits)
-            {
-                if (col == null) continue;
-                var hurtbox = col.GetComponent<Hurtbox>();
-                if (hurtbox != null && hurtbox.Health != null && hurtbox.Team != Team.Player)
-                {
-                    if (!burstDone.Add(hurtbox.Health)) continue;
-                    if (hurtbox.Armored) { hurtbox.NotifyBlocked(); continue; }
-                    Vector2 away = (Vector2)col.bounds.center - center;
-                    hurtbox.Health.TakeDamage(new DamageInfo
-                    {
-                        Amount = burstDamage,
-                        Direction = new Vector2(Mathf.Sign(away.x == 0f ? 1f : away.x), 0.7f).normalized,
-                        Knockback = 10f,
-                        Source = Team.Player,
-                        Instigator = gameObject,
-                        Heavy = true,
-                    });
-                    hurtbox.Health.GetComponent<IStunnable>()?.Stun(burstStun);
-                    continue;
-                }
-                var projectile = col.GetComponentInParent<Projectile>();
-                if (projectile != null && projectile.Team != Team.Player) projectile.Pop();
-            }
+            AreaHit(center, burstRadius, burstDamage, burstStun, false);
 
             if (health.Current < health.Max)
             {
@@ -557,6 +592,108 @@ namespace BloomBeyond.Combat
             Sfx.Play(SfxType.Wave, 0.4f);
             TimeControl.HitStop(TimeControl.StopHeavy);
             ArenaCamera.Shake(0.5f, 0.3f);
+        }
+
+        /// <summary>
+        /// Hits every enemy hurtbox in a circle once (damage, knockback away from the center, stun) and pops enemy
+        /// shots. Armor blocks it unless ignoreArmor (the ultimate), which also cracks breakable armor off.
+        /// </summary>
+        private void AreaHit(Vector2 center, float radius, int damage, float stun, bool ignoreArmor)
+        {
+            var filter = ContactFilter2D.noFilter;
+            filter.useTriggers = true;
+            burstHits.Clear();
+            burstDone.Clear();
+            Physics2D.SyncTransforms();
+            Physics2D.OverlapCircle(center, radius, filter, burstHits);
+
+            foreach (Collider2D col in burstHits)
+            {
+                if (col == null) continue;
+                var hurtbox = col.GetComponent<Hurtbox>();
+                if (hurtbox != null && hurtbox.Health != null && hurtbox.Team != Team.Player)
+                {
+                    if (!burstDone.Add(hurtbox.Health)) continue;
+                    if (hurtbox.Armored)
+                    {
+                        if (!ignoreArmor) { hurtbox.NotifyBlocked(); continue; }
+                        if (hurtbox.BreakableByHeavy) hurtbox.BreakArmor();
+                    }
+                    Vector2 away = (Vector2)col.bounds.center - center;
+                    hurtbox.Health.TakeDamage(new DamageInfo
+                    {
+                        Amount = damage,
+                        Direction = new Vector2(Mathf.Sign(away.x == 0f ? 1f : away.x), 0.7f).normalized,
+                        Knockback = 10f,
+                        Source = Team.Player,
+                        Instigator = gameObject,
+                        Heavy = true,
+                    });
+                    hurtbox.Health.GetComponent<IStunnable>()?.Stun(stun);
+                    continue;
+                }
+                var projectile = col.GetComponentInParent<Projectile>();
+                if (projectile != null && projectile.Team != Team.Player) projectile.Pop();
+            }
+        }
+
+        // =====================================================================
+        // ; : Bloom Supernova (ultimate skill)
+        // =====================================================================
+
+        private void TryUltimate()
+        {
+            if (!Unlocked(Skill.Ultimate)) return;
+            if (Time.time < nextUltimate)
+            {
+                Toast($"Bloom Supernova is recharging ({Mathf.CeilToInt(nextUltimate - Time.time)}s)");
+                return;
+            }
+            if (!CanStart) return;
+            StopCharging();
+            kiHeld = false;
+            chainStep = 0;
+            nextUltimate = Time.time + ultimateCooldown;
+            StartMove(Move.Ultimate, Ultimate());
+        }
+
+        private IEnumerator Ultimate()
+        {
+            // Wind-up: rooted and untouchable while the bloom gathers.
+            ultWasInvincible = health.Invincible;
+            health.Invincible = true;
+            controller.Rooted = true;
+            aura.gameObject.SetActive(true);
+            Hud.Toast("BLOOM SUPERNOVA!", Hud.Gold);
+            Sfx.Play(SfxType.Rumble, 0.6f);
+            Sfx.Play(SfxType.Roar, 0.4f, 1.4f);
+            for (float t = 0f; t < ultimateWindup; t += Time.deltaTime)
+            {
+                aura.localScale = Vector3.one * Mathf.Lerp(2.2f, 5f, t / ultimateWindup);
+                ArenaCamera.Shake(0.06f + 0.2f * t / ultimateWindup, 0.05f);
+                yield return null;
+            }
+
+            Vector2 center = (Vector2)transform.position + Vector2.up * 0.8f;
+            AreaHit(center, ultimateRadius, ultimateDamage, ultimateStun, true);
+            BloomBurstFx.Spawn(center, ultimateRadius * 0.6f, petalMaterial, flashMaterial);
+            BloomBurstFx.Spawn(center, ultimateRadius, flashMaterial, petalMaterial);
+            Sfx.Play(SfxType.Wave, 0.7f, 0.8f);
+            Sfx.Play(SfxType.Chime, 0.6f, 0.7f);
+            TimeControl.HitStop(TimeControl.StopHeavy * 1.6f);
+            ArenaCamera.Shake(0.9f, 0.45f);
+
+            yield return new WaitForSeconds(0.35f);   // A breath after the blast, still safe.
+            EndUltimate();
+            current = Move.None;
+            running = null;
+        }
+
+        private void EndUltimate()
+        {
+            health.Invincible = ultWasInvincible;
+            controller.Rooted = false;
+            if (!charging && !beamCharged) aura.gameObject.SetActive(false);
         }
 
         // =====================================================================

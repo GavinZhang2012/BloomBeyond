@@ -21,6 +21,7 @@ namespace BloomBeyond.Core
     ///   L           Vanish Strike (heavy, breaks armor)
     ///   Shift       Flash-Step dash (right after an L hit: chase the enemy)
     ///   I / U       hold = charge the Bloom Gauge, tap when full = Star-Bloom Burst
+    ///   ;           Bloom Supernova, the ultimate skill (K, L and ; have cooldowns, shown on the HUD)
     ///   Interact    E          Retry  R      Confirm  E / Enter      Pause  Esc
     ///   Look (planets)  mouse
     /// Locked moves are checked by PlayerSkills, not here.
@@ -49,6 +50,7 @@ namespace BloomBeyond.Core
         public static bool HeavyPressed => Down(Key.L);
         public static bool AuraPressed => Down(Key.I) || Down(Key.U);
         public static bool AuraHeld => Held(Key.I, Key.U);
+        public static bool UltimatePressed => Down(Key.Semicolon);
         public static bool DashPressed => Down(Key.LeftShift) || Down(Key.RightShift);
         public static bool InteractPressed => Down(Key.E);
         public static bool ConfirmPressed => Down(Key.E) || Down(Key.Enter) || Down(Key.NumpadEnter);
@@ -81,6 +83,7 @@ namespace BloomBeyond.Core
         public static bool HeavyPressed => Input.GetKeyDown(KeyCode.L);
         public static bool AuraPressed => Input.GetKeyDown(KeyCode.I) || Input.GetKeyDown(KeyCode.U);
         public static bool AuraHeld => Input.GetKey(KeyCode.I) || Input.GetKey(KeyCode.U);
+        public static bool UltimatePressed => Input.GetKeyDown(KeyCode.Semicolon);
         public static bool DashPressed => Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift);
         public static bool InteractPressed => Input.GetKeyDown(KeyCode.E);
         public static bool ConfirmPressed => Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
@@ -108,6 +111,7 @@ namespace BloomBeyond.Core
         public static bool HeavyPressed => false;
         public static bool AuraPressed => false;
         public static bool AuraHeld => false;
+        public static bool UltimatePressed => false;
         public static bool DashPressed => false;
         public static bool InteractPressed => false;
         public static bool ConfirmPressed => false;

@@ -68,15 +68,19 @@ namespace BloomBeyond.Combat.Mobs
 
             bool stunned = Stunned;
             if (dizzyStars != null && dizzyStars.activeSelf != stunned) dizzyStars.SetActive(stunned);
-            if (contactHitbox != null && contactHitbox.Active == stunned)
+            bool touchHurts = !stunned && ContactHurts;
+            if (contactHitbox != null && contactHitbox.Active != touchHurts)
             {
-                if (stunned) contactHitbox.Deactivate();
-                else contactHitbox.Activate();
+                if (touchHurts) contactHitbox.Activate();
+                else contactHitbox.Deactivate();
             }
             if (stunned || player == null) return;
             if (Mathf.Abs(player.position.x - transform.position.x) > wakeRange) return;
             Think();
         }
+
+        /// <summary>False while touching it shouldn't hurt (a cutscene froze it, it's running away).</summary>
+        protected virtual bool ContactHurts => true;
 
         /// <summary>The mob's brain, called every frame while it's active.</summary>
         protected abstract void Think();

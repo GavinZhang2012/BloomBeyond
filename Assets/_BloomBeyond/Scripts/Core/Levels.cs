@@ -32,6 +32,8 @@ namespace BloomBeyond.Core
         public const string TitleScene = "Title";
         public const string GalaxyScene = "GalaxyMap";
         public const string EndingScene = "Ending";
+        /// <summary>The first landing on Glimmermarsh: ambushed with no attacks, rescued and trained by Corvus.</summary>
+        public const string ColdOpenScene = "Story_1-1_ColdOpen";
 
         public const int ShardsPerLevel = 3;
         public const int HeartUpgradeCost = 25;
@@ -51,7 +53,7 @@ namespace BloomBeyond.Core
             {
                 Id = "1-2", Title = "Cinder-4", Kind = "volcanic canyon world",
                 PlanetScene = "Planet_1-2_Cinder4", ArenaScene = "Arena_1-2_MagmaBeetle",
-                BossName = "Magma Beetle", Requires = "1-1", RewardMove = "dash", RewardText = "POWER CORE #2",
+                BossName = "Magma Beetle", Requires = "1-1", RewardMove = null, RewardText = "POWER CORE #2",
                 Color = new Color(1f, 0.55f, 0.3f),
             },
             new LevelInfo

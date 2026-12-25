@@ -32,5 +32,15 @@ namespace BloomBeyond.Core
 
         public bool introSeen;
         public bool endingSeen;
+
+        /// <summary>Side quests the player has accepted, and ones they've finished (ids from SideQuests).</summary>
+        public List<string> questsStarted = new List<string>();
+        public List<string> questsCompleted = new List<string>();
+
+        /// <summary>Optional combat upgrades earned from side quests (ids from PlayerUpgrades).</summary>
+        public List<string> upgrades = new List<string>();
+
+        /// <summary>One-off story beats already played ("corvusMet", "corvusRevealed"...; see StoryFlags).</summary>
+        public List<string> storyFlags = new List<string>();
     }
 }

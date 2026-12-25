@@ -91,6 +91,24 @@ namespace BloomBeyond.EditorTools
             SpitFrog frog = BuildSpitFrog(new Vector3(8.5f, 2.2f, 0f));
             Label(new Vector3(8.5f, 4.4f, 0f), "Spit-Frog: hit its bubble back with J!", Hud.Coral);
 
+            // ---- Side quest entrance: a mossy boulder (K or L) hides the doorway to the Sunken Dojo ----
+            // (Stands in for the Glimmermarsh 2.5D level until that exists.)
+            Material shrineStone = Mat("Dojo_Stone", new Color(0.3f, 0.33f, 0.3f), 0.15f);
+            var shrineDoor = Empty("Mossy Shrine Doorway", null, new Vector3(12f, 0f, 0f));
+            Box2D(shrineDoor, new Vector2(0f, 1.5f), new Vector2(1.6f, 3f), true);
+            Add<Door2D>(shrineDoor, so =>
+            {
+                Prop(so, "targetScene").stringValue = SunkenDojoBuilder.SceneName;
+                Prop(so, "targetSpawn").stringValue = "dojo-entrance";
+                Prop(so, "prompt").stringValue = "[E] Enter the mossy shrine";
+            });
+            var shrineArch = Empty("Shrine Arch (visual)", null, new Vector3(12f, 0f, 0.6f));
+            SunkenDojoBuilder.Arch(shrineArch.transform, shrineStone, Glow("Dojo_Rune", new Color(0.4f, 2.2f, 1.8f)));
+            Smash("Mossy Boulder (secret)", new Vector3(12f, 0f, -0.2f), 2.2f, 2.8f, moss, Glow("Test_MossCrack", new Color(0.6f, 2.4f, 1.2f)), 3,
+                  new[] { shrineDoor }, "A hidden shrine behind the boulder! Press E to go in.", blocksPath: false, saveId: "test:dojo-boulder");
+            var dojoReturn = Empty("Spawn: dojo-return", null, new Vector3(12f, 0.05f, 0f));
+            Add<SpawnPoint2D>(dojoReturn, so => Prop(so, "id").stringValue = "dojo-return");
+
             // ---- 2: bouncy mushroom up to a ledge, with a secret crystal stash; a cracked wall below ----
             Pip(14f, "A bouncy mushroom! Jump on it to reach that ledge.");
             Mushroom(new Vector3(17f, 0f, 0f), moss);
@@ -168,7 +186,7 @@ namespace BloomBeyond.EditorTools
         // Shared mob body
         // =====================================================================
 
-        private struct Body
+        internal struct Body
         {
             public GameObject Root;
             public Transform Visual;
@@ -178,7 +196,7 @@ namespace BloomBeyond.EditorTools
             public GameObject Stars;
         }
 
-        private static Body MobBody(string name, Vector3 position, int hp, Vector2 hurtOffset, Vector2 hurtSize, bool contactDamage,
+        internal static Body MobBody(string name, Vector3 position, int hp, Vector2 hurtOffset, Vector2 hurtSize, bool contactDamage,
                                     bool armored = false)
         {
             var go = new GameObject(name);
@@ -224,7 +242,7 @@ namespace BloomBeyond.EditorTools
             return new Body { Root = go, Visual = visual.transform, Hurt = hurt, Hurtbox = hurtbox, Contact = contact, Stars = stars };
         }
 
-        private static void SetMobParts(UnityEditor.SerializedObject so, Body body, float halfWidth)
+        internal static void SetMobParts(UnityEditor.SerializedObject so, Body body, float halfWidth)
         {
             Ref(so, "visual", body.Visual);
             if (body.Contact != null) Ref(so, "contactHitbox", body.Contact);
@@ -277,7 +295,7 @@ namespace BloomBeyond.EditorTools
             return slime;
         }
 
-        private static TrainingDummy Dummy(string name, Vector3 position, bool shelled, Material wood)
+        internal static TrainingDummy Dummy(string name, Vector3 position, bool shelled, Material wood)
         {
             Body body = MobBody(name, position, 6, new Vector2(0f, 0.9f), new Vector2(0.9f, 1.8f), false, shelled);
             Material sack = Mat("Test_DummySack", new Color(0.8f, 0.7f, 0.5f), 0.1f);
@@ -314,7 +332,7 @@ namespace BloomBeyond.EditorTools
         // Level pieces (reusable: the planet rooms will use the same helpers)
         // =====================================================================
 
-        private static void Set(Component c, System.Action<UnityEditor.SerializedObject> setup)
+        internal static void Set(Component c, System.Action<UnityEditor.SerializedObject> setup)
         {
             var so = new UnityEditor.SerializedObject(c);
             setup(so);
@@ -322,7 +340,7 @@ namespace BloomBeyond.EditorTools
         }
 
         /// <summary>A PIP one-liner zone: a tall thin box at x (or a band from y0 up 'height').</summary>
-        private static PipZone Pip(float x, string line, float y = 6f, float height = 12f)
+        internal static PipZone Pip(float x, string line, float y = 6f, float height = 12f)
         {
             var go = Empty("PIP: " + line, null, new Vector3(x, y, 0f));
             Box2D(go, Vector2.zero, new Vector2(1f, height), true);
@@ -346,21 +364,21 @@ namespace BloomBeyond.EditorTools
             });
         }
 
-        private static void Coin(Transform parent, Vector3 position)
+        internal static void Coin(Transform parent, Vector3 position, string id = null)
         {
             var go = Empty("Coin", parent, position);
             Box2D(go, Vector2.zero, new Vector2(0.7f, 0.7f), true);
             var v = Empty("Visual", go.transform, Vector3.zero);
             NoShadow(Rot(Prim(PrimitiveType.Cylinder, "Coin", v.transform, Vector3.zero, new Vector3(0.45f, 0.04f, 0.45f), Glow("Test_Coin", new Color(2.6f, 2f, 0.5f))), 90f, 0f, 0f));
-            Add<Coin2D>(go, so => Ref(so, "visual", v.transform));
+            Add<Coin2D>(go, so => { Ref(so, "visual", v.transform); if (id != null) Prop(so, "id").stringValue = id; });
         }
 
         /// <summary>
         /// A cracked wall / crystal: blocks the way until K shots or the L heavy break it (J clanks off).
         /// 'position' is its bottom center.
         /// </summary>
-        private static Smashable Smash(string name, Vector3 position, float width, float height, Material body, Material crack, int hp,
-                                       GameObject[] reveal, string pip)
+        internal static Smashable Smash(string name, Vector3 position, float width, float height, Material body, Material crack, int hp,
+                                       GameObject[] reveal, string pip, bool blocksPath = true, string saveId = null)
         {
             var go = new GameObject(name);
             go.transform.position = position;
@@ -381,17 +399,22 @@ namespace BloomBeyond.EditorTools
             go.AddComponent<HitFlash>();
             SetLayerRecursive(go, Layer("Enemy"));
 
-            var solid = Empty("Solid", go.transform, Vector3.zero);
-            solid.layer = Layer("Ground");
-            var solidBox = Box2D(solid, new Vector2(0f, height / 2f), new Vector2(width, height));
+            BoxCollider2D solidBox = null;
+            if (blocksPath)   // Off for things in the background (a boulder in front of a doorway).
+            {
+                var solid = Empty("Solid", go.transform, Vector3.zero);
+                solid.layer = Layer("Ground");
+                solidBox = Box2D(solid, new Vector2(0f, height / 2f), new Vector2(width, height));
+            }
 
             return Add<Smashable>(go, so =>
             {
-                Ref(so, "solid", solidBox);
+                if (solidBox != null) Ref(so, "solid", solidBox);
                 Ref(so, "visual", visual.transform);
                 Ref(so, "chunkMaterial", body);
                 if (reveal != null) Refs(so, "reveal", reveal);
                 Prop(so, "pipOnBreak").stringValue = pip ?? "";
+                if (saveId != null) Prop(so, "saveId").stringValue = saveId;
             });
         }
 
@@ -399,7 +422,7 @@ namespace BloomBeyond.EditorTools
         /// An ambush (or exit challenger): a trigger box at x, bramble barriers at the given x offsets that
         /// shoot up when it springs, and the mobs it releases.
         /// </summary>
-        private static T Gate<T>(string name, float x, float zoneWidth, float[] barrierOffsets, Mob[] mobs,
+        internal static T Gate<T>(string name, float x, float zoneWidth, float[] barrierOffsets, Mob[] mobs,
                                  Material bramble, Material thorn, Material puff, System.Action<UnityEditor.SerializedObject> extra) where T : AmbushGate
         {
             var go = Empty(name, null, new Vector3(x, 0f, 0f));
@@ -428,7 +451,7 @@ namespace BloomBeyond.EditorTools
             });
         }
 
-        private static void Label(Vector3 position, string text, Color color)
+        internal static void Label(Vector3 position, string text, Color color)
         {
             var go = Empty("Label: " + text, null, position);
             Add<WorldLabel>(go, so =>

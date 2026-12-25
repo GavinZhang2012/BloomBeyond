@@ -34,7 +34,7 @@ namespace BloomBeyond.Combat
         [SerializeField] private float coyoteTime = 0.1f;
         [SerializeField] private float jumpBuffer = 0.12f;
 
-        [Header("Flash-Step (Shift; unlocked after the Magma Beetle)")]
+        [Header("Flash-Step (Shift; Corvus teaches it in the cold open)")]
         [SerializeField] private bool canDash;
         [SerializeField] private float flashStepSpeed = 32f;
         [SerializeField] private float flashStepTime = 0.09f;
@@ -263,6 +263,19 @@ namespace BloomBeyond.Combat
         {
             chaseTarget = target;
             chaseUntil = Time.time + chaseWindow;
+        }
+
+        /// <summary>Moves the player instantly (doors, respawns), stopping all motion.</summary>
+        public void Teleport(Vector3 position, int face = 0)
+        {
+            position.z = 0f;
+            rb.position = position;
+            transform.position = position;
+            rb.linearVelocity = Vector2.zero;
+            IsDashing = false;
+            hangUntil = 0f;
+            chaseTarget = null;
+            if (face != 0) Facing = face > 0 ? 1 : -1;
         }
 
         /// <summary>Acts as if Shift was pressed (automated test).</summary>

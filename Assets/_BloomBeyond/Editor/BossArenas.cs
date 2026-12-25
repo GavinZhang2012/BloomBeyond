@@ -63,10 +63,13 @@ namespace BloomBeyond.EditorTools
             for (int i = 0; i < 12; i++)
             {
                 float x = -48f + i * 8.5f + (float)rng.NextDouble() * 3f;
-                if (Mathf.Abs(x) < 6f) continue;   // Keep the middle open so the volcano shows.
+                float w = 7f + (float)rng.NextDouble() * 4f;
                 float h = 8f + (float)rng.NextDouble() * 10f;
                 float z = 14f + (float)rng.NextDouble() * 14f;
-                NoShadow(Prim(PrimitiveType.Cube, "Canyon Wall", b, new Vector3(x, h / 2f - 0.5f, z), new Vector3(7f + (float)rng.NextDouble() * 4f, h, 6f), cliffs[i % 2]));
+                // Keep the middle open so the volcano shows (test the wall's inner EDGE, not its center:
+                // a wide wall just off-center used to cover the whole view in a flat dark slab).
+                if (Mathf.Abs(x) - w / 2f < 9f) continue;
+                NoShadow(Prim(PrimitiveType.Cube, "Canyon Wall", b, new Vector3(x, h / 2f - 0.5f, z), new Vector3(w, h, 6f), cliffs[i % 2]));
                 if (i % 3 == 0) NoShadow(Prim(PrimitiveType.Cube, "Lava Fall", b, new Vector3(x + 1f, h / 2f - 0.5f, z - 3.05f), new Vector3(0.6f, h, 0.05f), lava));
             }
             // The volcano: stacked, narrowing cylinders with a glowing crater.

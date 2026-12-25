@@ -12,6 +12,9 @@ EditorBuildSettings:
     path: Assets/_BloomBeyond/Scenes/Menus/GalaxyMap.unity
     guid: ecb1a14899108e34c80418889c0895b9
   - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Story/Story_1-1_ColdOpen.unity
+    guid: 97c271bdc41727a458bc504c2834a197
+  - enabled: 1
     path: Assets/_BloomBeyond/Scenes/Planets/Planet_1-1_Glimmermarsh.unity
     guid: b3358f1dab5fe97408533130f8086911
   - enabled: 1
@@ -38,6 +41,9 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/_BloomBeyond/Scenes/Menus/Ending.unity
     guid: 331cfd5e1a5735f4584fdb9f38607fc0
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/SideQuests/SideQuest_SunkenDojo.unity
+    guid: ba5376ae7b1a30a4cb48142846f04585
   - enabled: 1
     path: Assets/_BloomBeyond/Scenes/Test/TestRoom_Phase1.unity
     guid: 417888822b4b2634a87ca3cf68084709

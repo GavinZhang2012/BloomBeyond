@@ -193,7 +193,9 @@ namespace BloomBeyond.Combat
             if (PlayerSkills.Has(Skill.KiBlast)) moves += "K shot (hold = beam)   ";
             if (PlayerSkills.Has(Skill.Heavy)) moves += "L heavy   ";
             if (PlayerSkills.Has(Skill.Dash)) moves += "Shift flash-step (after L = chase)   ";
-            if (PlayerSkills.Has(Skill.Burst)) moves += "Hold I charge, tap I burst";
+            if (PlayerSkills.Has(Skill.Burst)) moves += "Hold I charge, tap I burst   ";
+            else if (PlayerSkills.Has(Skill.Charge)) moves += "Hold I charge energy   ";
+            if (PlayerSkills.Has(Skill.Ultimate)) moves += "; ultimate";
             return "A/D move   Space/W jump   Esc pause" + (moves.Length > 0 ? "\n" + moves.TrimEnd() : "");
         }
 

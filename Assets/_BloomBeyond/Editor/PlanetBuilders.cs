@@ -211,8 +211,8 @@ namespace BloomBeyond.EditorTools
             P.Stage("1-1", "Find the stolen lanterns", 3, "Elder Ribbit lifts the brambles. The Bandit's den is open, north over the bridges!",
                     player, new[] { brambles }, new[] { litLanterns }, new[]
                     {
-                        "Glimmermarsh, the glowing swamp. Well... it's supposed to glow.",
-                        "Talk to the frogs with E and find out what happened. Your leaf-blade swings with J.",
+                        "The frog village! Glimmermarsh is supposed to glow... the Bandit's gang must have done this.",
+                        "Talk to the frogs with E and find out what happened. And remember Corvus's lesson: J to swing!",
                     });
             _ = new[] { lantern1, lantern2, lantern3 };
             P.Volume("Volume_Planet_1-1", new Look { Bloom = 0.9f, BloomThreshold = 0.95f, Saturation = 12f, Contrast = 8f, PostExposure = 0.25f, Vignette = 0.25f });

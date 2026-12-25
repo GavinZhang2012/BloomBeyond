@@ -22,5 +22,11 @@ namespace BloomBeyond.Combat
 
         /// <summary>Called by the ArenaManager when the intro ends.</summary>
         public abstract void BeginFight();
+
+        /// <summary>
+        /// Puts the boss back to its starting state for a retry without reloading the scene
+        /// (side-quest arenas). Bosses fought in a normal arena reload the scene instead.
+        /// </summary>
+        public virtual void ResetFight() { }
     }
 }
