@@ -157,6 +157,14 @@ namespace BloomBeyond.Combat.Rigs
                     return rig;
                 }
             }
+            else if (FolkToon.WantedFighter(style))
+            {
+                // Story fighters and rivals: the Mixamo body, dressed in their own head, wings, armor and weapon.
+                go.transform.localScale = Vector3.one * style.Size;
+                rig.toon = FolkToon.BuildFighter(go.transform, style);
+                if (rig.toon != null && rig.DressToon()) return rig;
+                if (rig.toon != null) { Destroy(rig.toon.Anim.gameObject); rig.toon = null; }
+            }
             rig.Assemble();
             return rig;
         }
@@ -270,15 +278,62 @@ namespace BloomBeyond.Combat.Rigs
             }
 
             neck = RigKit.Joint("Neck", chest, new Vector3(0f, neckY, critter ? 0.04f : 0f));
+            Dress(look, skin, cloth, trim, dark, rim);
+        }
+
+        /// <summary>Head, extras (wings, cape, shield...), weapon and the attack-tell glow, on whatever joints the body has.</summary>
+        private void Dress(FolkLook look, Material skin, Material cloth, Material trim, Material dark, bool rim)
+        {
             BuildHead(look, skin, cloth, trim, dark, rim);
             BuildExtras(look, skin, cloth, trim, dark, rim);
             BuildGear(Style.Gear, trim, dark);
 
             // The "about to attack" glow (hidden until the driver's tell lights).
             Transform tellAt = GearTip != null ? GearTip : handR;
-            tellGlow = RigKit.GlowPart("Tell Glow", tellAt, S, Vector3.zero, Vector3.one * 0.5f, new Color(3f, 0.45f, 0.3f));
+            tellGlow = RigKit.GlowPart("Tell Glow", tellAt, PrimitiveType.Sphere, Vector3.zero, Vector3.one * 0.5f, new Color(3f, 0.45f, 0.3f));
             tellGlow.gameObject.SetActive(false);
             blinkAt = Time.time + 1f + seed % 3f;
+        }
+
+        /// <summary>
+        /// The Mixamo fighter body (FolkToon.BuildFighter): paints it in the style's colors and puts this rig's joints on
+        /// its bones at the heights the code-built body had them, so BuildHead / BuildExtras / BuildGear dress it exactly
+        /// as before (helmets, beaks, mohawks, wings, capes, shields, weapons) and everything follows the animation.
+        /// </summary>
+        private bool DressToon()
+        {
+            FolkLook look = Style.Look;
+            bool armored = look == FolkLook.Knight || look == FolkLook.Echo || look == FolkLook.Android || look == FolkLook.Forge;
+            bool brute = look == FolkLook.Mudjaw || look == FolkLook.Golem || look == FolkLook.Toad;
+            Material skin = RigKit.Lit(Style.Skin, armored ? 0.5f : 0.05f, look == FolkLook.Knight || look == FolkLook.Echo ? 0.85f : 0.4f);
+            Material cloth = RigKit.Lit(Style.Cloth, 0.05f, 0.3f);
+            Material trim = RigKit.Lit(Style.Trim, 0.5f, 0.6f);
+            Material dark = RigKit.Lit(new Color(0.04f, 0.04f, 0.06f), 0.2f, 0.7f);
+            bool rim = Style.Rim > 0f;
+            ToonCharacter.Paint(toon.Anim, armored ? trim : brute ? skin : cloth, brute ? RigKit.Lit(Color.Lerp(Style.Skin, Color.black, 0.35f), 0.05f, 0.4f) : dark);
+
+            // Joint heights match the code body (hips 0.8, chest 0.88, shoulders +0.5, neck +0.58 in rig units).
+            hips = toon.At(HumanBodyBones.Hips, 0.8f, "Hips");
+            chest = toon.At(HumanBodyBones.Chest, 0.88f, "Chest");
+            spine = chest;
+            neck = toon.At(HumanBodyBones.Neck, 1.46f, "Neck");
+            // The heads were sized for the chunky code bodies: on the slimmer Mixamo body they need to be smaller.
+            if (neck != null) neck.localScale *= look == FolkLook.Forge || look == FolkLook.Golem || look == FolkLook.Mudjaw ? 0.6f : 0.74f;
+            shL = toon.Along(HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, "Shoulder L");
+            shR = toon.Along(HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, "Shoulder R");
+            elL = toon.Along(HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, "Elbow L");
+            elR = toon.Along(HumanBodyBones.RightLowerArm, HumanBodyBones.RightHand, "Elbow R");
+            handL = toon.Along(HumanBodyBones.LeftHand, HumanBodyBones.LeftLowerArm, "Hand L", true);
+            handR = toon.Along(HumanBodyBones.RightHand, HumanBodyBones.RightLowerArm, "Hand R", true);
+            hipL = toon.Along(HumanBodyBones.LeftUpperLeg, HumanBodyBones.LeftLowerLeg, "Hip L");
+            hipR = toon.Along(HumanBodyBones.RightUpperLeg, HumanBodyBones.RightLowerLeg, "Hip R");
+            knL = toon.Along(HumanBodyBones.LeftLowerLeg, HumanBodyBones.LeftFoot, "Knee L");
+            knR = toon.Along(HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, "Knee R");
+            if (hips == null || chest == null || neck == null || handR == null || handL == null || elL == null) return false;
+            hipsBase = hips.localPosition;
+            toon.HideHead();
+            Dress(look, skin, cloth, trim, dark, rim);
+            return true;
         }
 
         private void Eye(Transform p, Vector3 pos, float size, Color hdrOrDark, bool glow)
@@ -524,7 +579,9 @@ namespace BloomBeyond.Combat.Rigs
                 case FolkLook.Forge:
                 {
                     Glow("Forge Core", chest, Y, new Vector3(0f, 0.4f, 0.19f), new Vector3(0.14f, 0.015f, 0.14f), g, new Vector3(90f, 0f, 0f));
-                    for (int s = -1; s <= 1; s += 2) Part("Anvil Pauldron", chest, B, new Vector3(0.33f * s, 0.66f, 0f), new Vector3(0.24f, 0.12f, 0.3f), dark, new Vector3(0f, 0f, -15f * s), rim);
+                    // On the slimmer Mixamo body the shoulders sit lower and closer in.
+                    float padX = toon != null ? 0.22f : 0.33f, padY = toon != null ? 0.5f : 0.66f, padK = toon != null ? 0.8f : 1f;
+                    for (int s = -1; s <= 1; s += 2) Part("Anvil Pauldron", chest, B, new Vector3(padX * s, padY, 0f), new Vector3(0.24f, 0.12f, 0.3f) * padK, dark, new Vector3(0f, 0f, -15f * s), rim);
                     break;
                 }
                 case FolkLook.Android:
@@ -540,11 +597,12 @@ namespace BloomBeyond.Combat.Rigs
             {
                 Material capeMat = look == FolkLook.Corvus ? cloth : RigKit.Lit(Color.Lerp(Style.Cloth, Style.Glow * 0.25f, 0.35f), 0f, 0.3f);
                 Transform parent = chest;
-                Vector3 at = new Vector3(0f, critter ? 0.5f : 0.54f, critter ? -0.3f : -0.16f);
+                Vector3 at = new Vector3(0f, critter ? 0.5f : toon != null ? 0.48f : 0.54f, critter ? -0.3f : toon != null ? -0.13f : -0.16f);
+                float capeW = toon != null ? 0.75f : 1f;   // The Mixamo back is narrower.
                 for (int i = 0; i < 3; i++)
                 {
                     Transform seg = RigKit.Joint("Cape " + i, parent, at);
-                    Part("Cloth", seg, B, new Vector3(0f, -0.13f, 0f), new Vector3(0.42f + i * 0.04f, 0.27f, 0.025f), capeMat);
+                    Part("Cloth", seg, B, new Vector3(0f, -0.13f, 0f), new Vector3((0.42f + i * 0.04f) * capeW, 0.27f, 0.025f), capeMat);
                     cape.Add(seg);
                     parent = seg;
                     at = new Vector3(0f, -0.26f, 0f);
@@ -634,11 +692,33 @@ namespace BloomBeyond.Combat.Rigs
 
         // ---------------------------------------------------------------- Animate
 
+        private Vector3 parentRest;
+        private bool hasParentRest;
+
+        /// <summary>
+        /// Gameplay scripts squash and stretch their "visual" (this rig's parent) for juice. On a skinned body that reads
+        /// as rubbery wobbling, so the rig cancels the uneven part and keeps only the overall size (a death shrink still works).
+        /// </summary>
+        private void KeepProportions()
+        {
+            Transform p = transform.parent;
+            if (p == null) return;
+            Vector3 now = p.localScale;
+            if (!hasParentRest) { parentRest = now; hasParentRest = true; }
+            float sx = Mathf.Abs(now.x / (parentRest.x == 0f ? 1f : parentRest.x));
+            float sy = Mathf.Abs(now.y / (parentRest.y == 0f ? 1f : parentRest.y));
+            float sz = Mathf.Abs(now.z / (parentRest.z == 0f ? 1f : parentRest.z));
+            if (sx < 1e-4f || sy < 1e-4f || sz < 1e-4f) return;
+            float mean = Mathf.Pow(sx * sy * sz, 1f / 3f);
+            transform.localScale = Style.Size * new Vector3(mean / sx, mean / sy, mean / sz);
+        }
+
         private void LateUpdate()
         {
             float dt = Time.deltaTime;
             float t = Time.time + seed;
             if (dt <= 0f) return;
+            KeepProportions();
 
             // Inputs.
             float speed;
@@ -658,6 +738,10 @@ namespace BloomBeyond.Combat.Rigs
             {
                 toon.Tick(speed, state, act, actAge, actHold);
                 if (act != FolkAct.Idle) { actAge += dt; if (actAge > actHold + 0.3f) act = FolkAct.Idle; }
+                // Wings spread in the air and on attacks; capes stream when running.
+                airSmooth = Mathf.Lerp(airSmooth, air ? 1f : 0f, 1f - Mathf.Exp(-12f * dt));
+                bool attacking = state == FolkAct.Windup || state == FolkAct.Slash || state == FolkAct.Charge || state == FolkAct.Cast || state == FolkAct.Spin || state == FolkAct.Slam;
+                ApplyFx(new Pose { Wing = Mathf.Max(airSmooth, attacking ? 0.85f : 0f) }, t, dt, Mathf.Clamp01(speed / 3.5f));
                 return;
             }
 
@@ -727,7 +811,12 @@ namespace BloomBeyond.Combat.Rigs
 
             float breath = Mathf.Sin(t * 2.2f);
             chest.localScale = new Vector3(1f + breath * 0.015f, 1f + breath * 0.025f, 1f + breath * 0.02f);
+            ApplyFx(p, t, dt, run01);
+        }
 
+        /// <summary>Everything that isn't the body pose: wings, tail, cape, blinking, glow pulse, the attack tell, shield and armor.</summary>
+        private void ApplyFx(in Pose p, float t, float dt, float run01)
+        {
             // Wings: folded at rest, flapping when spread.
             if (wingL != null)
             {

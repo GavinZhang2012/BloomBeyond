@@ -12,6 +12,7 @@ namespace BloomBeyond.Explore
         public void Interact(PlayerInteractor player)
         {
             Sfx.Play(SfxType.Confirm, 0.5f);
+            Sfx.Play(SfxType.Warp, 0.5f);
             SceneLoader.Load(Levels.GalaxyScene);
         }
     }

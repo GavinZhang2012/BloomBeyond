@@ -24,6 +24,7 @@ namespace BloomBeyond.EditorTools
         public const string FightPath = Out + "/HeroFightAnimator.controller";
         public const string SenseiPath = Out + "/SenseiAnimator.controller";
         public const string FolkPath = Out + "/FolkAnimator.controller";
+        public const string FighterPath = Out + "/FighterAnimator.controller";
         public const string ToonPath = Out + "/Toon.mat";
         private const string ToonShader = "BloomBeyond/Toon";
 
@@ -46,11 +47,12 @@ namespace BloomBeyond.EditorTools
             }
             BuildToon();
             BuildHero(HeroPath, Clip("Idle", CharacterImport.ModelPath));
-            BuildHero(FightPath, ClipOf("FightIdle"));   // Side-view fights: a fighting stance for the idle.
+            BuildHero(FightPath, Clip("Idle", CharacterImport.ModelPath));   // Side-view fights: a calm, still idle (the bouncing boxer stance read as fidgeting).
             BuildSensei();
             BuildFolk();
+            BuildFighter();
             AssetDatabase.SaveAssets();
-            Debug.Log("[Characters] Built HeroAnimator, HeroFightAnimator, SenseiAnimator, FolkAnimator and the toon material.");
+            Debug.Log("[Characters] Built HeroAnimator, HeroFightAnimator, SenseiAnimator, FolkAnimator, FighterAnimator and the toon material.");
         }
 
         // ------------------------------------------------------------------ Hero
@@ -107,7 +109,77 @@ namespace BloomBeyond.EditorTools
             Exit(wheel, loco, 0.92f, 0.12f);
             Exit(hit, loco, 0.8f, 0.15f);
             Exit(roll, loco, 0.88f, 0.15f);
+
+            if (path == FightPath)
+            {
+                // Fight moves. No transitions: HeroAvatar cross-fades in on the button press, holds the last frame
+                // (the strike) for the move's hold time, then cross-fades back. Timed to reach the strike fast.
+                (string state, string clip, float seconds)[] moves =
+                {
+                    ("Jab", "Jab", 0.07f), ("Cross", "Cross", 0.07f), ("Heavy", "Cross", 0.09f), ("RoundKick", "RoundKick", 0.14f),
+                    ("KiPush", "KiPush", 0.08f), ("UppercutRise", "UppercutRise", 0.1f), ("SmashRise", "SmashRise", 0.14f),
+                    ("SmashDive", "SmashDive", 0.12f), ("CometPunch", "CometPunch", 0.07f), ("AirKick", "AirKick", 0.09f),
+                };
+                for (int i = 0; i < moves.Length; i++) Timed(sm, moves[i].state, moves[i].clip, moves[i].seconds, new Vector3(850, -300 + i * 60));
+                if (ClipOf("CrouchIdle") != null) State(sm, "Crouch", ClipOf("CrouchIdle"), 1f, new Vector3(1100, -300));
+                if (ClipOf("PowerUp") != null) State(sm, "PowerUp", ClipOf("PowerUp"), 1.3f, new Vector3(1100, -240));
+            }
             EditorUtility.SetDirty(ac);
+        }
+
+        // ------------------------------------------------------------------ Enemy fighters
+
+        /// <summary>
+        /// Story-fight people and rivals (raiders, knights, crows, toad bandits, Brakka, Zephyra, Kestrel, Corvus):
+        /// an unarmed and an armed stance, each swing in three phases (wind-up / swing / recover) for blades and for
+        /// heavy weapons, aim and throw, shield block, charge, slam, spin, cast, stun, flinch, KO and a taunt.
+        /// No transitions: FolkToon cross-fades by name from the enemy AI's state, and each held state keeps its
+        /// last frame (a wind-up holds the weapon cocked until the swing).
+        /// </summary>
+        private static void BuildFighter()
+        {
+            AnimatorController ac = Fresh(FighterPath);
+            ac.AddParameter("Speed", AnimatorControllerParameterType.Float);
+            AnimatorStateMachine sm = ac.layers[0].stateMachine;
+            // A calm breathing idle: the boxer's bouncing footwork read as enemies fidgeting around.
+            AnimatorState loco = Loco(ac, sm, "Locomotion", Clip("Idle", CharacterImport.ModelPath), new Vector3(300, 0));
+            sm.defaultState = loco;
+            Loco(ac, sm, "LocoArmed", Clip("Idle", CharacterImport.ModelPath), new Vector3(300, 80));   // Armed fighters stand still too (SwordIdle swayed).
+            (string state, string clip, float seconds)[] timed =
+            {
+                ("SwordSwing", "SwordSwing", 0.12f), ("HeavySwing", "HeavySwing", 0.16f), ("ThrowRelease", "ThrowRelease", 0.3f),
+            };
+            for (int i = 0; i < timed.Length; i++) Timed(sm, timed[i].state, timed[i].clip, timed[i].seconds, new Vector3(600, -300 + i * 60));
+            (string state, string clip, float speed)[] plain =
+            {
+                ("SwordWindup", "SwordWindup", 1f), ("SwordRecover", "SwordRecover", 1.2f), ("HeavyWindup", "HeavyWindup", 1f),
+                ("HeavyRecover", "HeavyRecover", 1.2f), ("ThrowAim", "ThrowAim", 1.2f), ("Block", "SwordBlock", 1.5f),
+                ("Charge", "Run", 1.3f), ("Dizzy", "Dizzy", 1f), ("Hit", "Hit", 1.3f), ("Dying", "Dying", 1.2f),
+                ("Cast", "Cast", 1f), ("Slam", "Slam", 1.3f), ("Spin", "Spin", 1.4f), ("Taunt", "Taunt", 1f),
+                ("Talk", "Talk", 1f), ("Fall", "Fall", 1f),
+            };
+            for (int i = 0; i < plain.Length; i++)
+                if (ClipOf(plain[i].clip) != null) State(sm, plain[i].state, ClipOf(plain[i].clip), plain[i].speed, new Vector3(850, -300 + i * 50));
+            AnimatorState dance = State(sm, "Dance", ClipOf("Wave"), 1.5f, new Vector3(1100, 0));
+            dance.mirror = true;
+            Exit(dance, dance, 0.9f, 0.2f);
+            EditorUtility.SetDirty(ac);
+        }
+
+        private static AnimatorState Loco(AnimatorController ac, AnimatorStateMachine sm, string name, AnimationClip idle, Vector3 pos)
+        {
+            var tree = new BlendTree { name = name, blendParameter = "Speed", blendType = BlendTreeType.Simple1D, useAutomaticThresholds = false };
+            AssetDatabase.AddObjectToAsset(tree, ac);
+            tree.AddChild(idle, 0f);
+            tree.AddChild(ClipOf("Walk"), 2f);
+            tree.AddChild(ClipOf("Run"), 6f);
+            var kids = tree.children;
+            kids[1].timeScale = 1.3f;
+            kids[2].timeScale = 1.6f;
+            tree.children = kids;
+            AnimatorState s = sm.AddState(name, pos);
+            s.motion = tree;
+            return s;
         }
 
         // ------------------------------------------------------------------ Sensei
@@ -192,14 +264,39 @@ namespace BloomBeyond.EditorTools
             return AnimatorController.CreateAnimatorControllerAtPath(path);
         }
 
-        private static AnimationClip ClipOf(string name) => Clip(name, CharacterImport.ClipFolder + "/" + name + ".fbx");
+        /// <summary>The clip called 'name': from Name.fbx, or cut out of another file (CharacterImport's Cuts).</summary>
+        private static AnimationClip ClipOf(string name)
+        {
+            string fbx = CharacterImport.ClipFolder + "/" + name + ".fbx";
+            if (File.Exists(fbx)) return Clip(name, fbx);
+            foreach (string f in Directory.GetFiles(CharacterImport.ClipFolder, "*.fbx"))
+            {
+                AnimationClip c = AssetDatabase.LoadAllAssetsAtPath(f.Replace('\\', '/')).OfType<AnimationClip>().FirstOrDefault(x => x.name == name);
+                if (c != null) return c;
+            }
+            Debug.LogWarning($"[Characters] Missing clip {name}.");
+            return null;
+        }
 
         private static AnimationClip Clip(string name, string fbx)
         {
-            AnimationClip c = AssetDatabase.LoadAllAssetsAtPath(fbx).OfType<AnimationClip>()
-                .FirstOrDefault(x => !x.name.StartsWith("__preview__"));
+            var all = AssetDatabase.LoadAllAssetsAtPath(fbx).OfType<AnimationClip>().Where(x => !x.name.StartsWith("__preview__")).ToList();
+            AnimationClip c = all.FirstOrDefault(x => x.name == name) ?? all.FirstOrDefault();
             if (c == null) Debug.LogWarning($"[Characters] Missing clip {name} ({fbx}).");
             return c;
+        }
+
+        /// <summary>A state whose clip plays in 'seconds' (fight moves must hit their peak fast), holding its last frame after.</summary>
+        private static AnimatorState Timed(AnimatorStateMachine sm, string name, string clip, float seconds, Vector3 pos)
+        {
+            AnimationClip c = ClipOf(clip);
+            if (c == null)
+            {
+                // No state at all: the game falls back to the pose overlay instead of freezing on an empty state.
+                Debug.LogWarning($"[Characters] Clip '{clip}' is missing; '{name}' uses the pose overlay. (Reimport Art/Characters/Mixamo.)");
+                return null;
+            }
+            return State(sm, name, c, Mathf.Max(0.2f, c.length / seconds), pos);
         }
 
         private static AnimatorState State(AnimatorStateMachine sm, string name, Motion motion, float speed, Vector3 pos)

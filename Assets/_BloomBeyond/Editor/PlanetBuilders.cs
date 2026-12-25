@@ -134,7 +134,9 @@ namespace BloomBeyond.EditorTools
             GameObject banditCage = P.Cage(w, "Bandit Cage (until the hideout is won)", new Vector3(4.3f, 2.7f, 40f), 0.95f, 1.9f, cageBars, "Locked by the bandits");
             P.FightDoor(w, new Vector3(-3.6f, 0f, 35.5f), 0f, GauntletBuilder.Hideout.Scene, "Sneak into the Bandit Hideout", GauntletBuilder.HideoutFlag,
                         "THE BANDIT HIDEOUT", log, Glow("Marsh_HideoutGlow", new Color(1.2f, 2.2f, 0.8f)), banditCage);
-            P.ReturnSpawn(w, GauntletBuilder.Hideout.ReturnSpawn, new Vector3(-3.6f, 0.1f, 33.6f), 0f);
+            // Back out of the hideout: the middle of Den Isle, facing the log bridge home (the old spot by the door
+            // was 2 m from the water, and as the checkpoint it respawned you right back beside it).
+            P.ReturnSpawn(w, GauntletBuilder.Hideout.ReturnSpawn, new Vector3(0f, 0.1f, 33.6f), 180f);
             var den = P.Solid(PrimitiveType.Cylinder, "Hollow Log (den)", w, new Vector3(0f, 2.2f, 42.5f), new Vector3(5f, 3f, 5f), log, new Vector3(90f, 0f, 0f));
             Object.DestroyImmediate(den.GetComponent<MeshCollider>());
             P.Block("Den Back", w, new Vector3(0f, 4.5f, 43f), new Vector3(5.5f, 4.5f, 4f), log);

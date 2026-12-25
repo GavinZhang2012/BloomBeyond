@@ -76,6 +76,7 @@ namespace BloomBeyond.Core
 
             TimeControl.Reset();
             Sfx.Init(gameObject.AddComponent<AudioSource>());
+            Music.Init(this);
             gameObject.AddComponent<Hud>();
             gameObject.AddComponent<Dialogue>();
             gameObject.AddComponent<PauseMenu>();

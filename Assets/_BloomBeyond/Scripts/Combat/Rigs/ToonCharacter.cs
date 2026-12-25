@@ -172,11 +172,13 @@ namespace BloomBeyond.Combat.Rigs
         private EnergyScarf scarf;
         private MeshRenderer visor, core;
         private bool wasGrounded = true;
-        private float lastVy, airTime, fastestFall;
+        private float lastVy, airTime, fastestFall, takeoffY, stepTimer;
 
         // Fight-move overlay.
         private HeroRig.Act act;
         private float actAge, actIn, actHold, actOut, actW, powerW, dashW;
+        private string moveState;      // The Mixamo clip playing the current move (null = the pose overlay does it).
+        private bool powerClip;        // Powering up with the PowerUp clip.
         private Transform hips, spine, chest, neck, uaL, uaR, faL, faR, handL, handR, thL, thR, shinL, shinR, footL, footR;
 
         public Animator Animator => anim;
@@ -268,18 +270,36 @@ namespace BloomBeyond.Combat.Rigs
             Vector2 v = body.BodyVelocity;   // x = ground speed (sign ignored), y = vertical.
             bool grounded = body.BodyGrounded;
 
-            anim.SetFloat("Speed", body.BodyDashing ? 6.5f : Mathf.Abs(v.x), 0.06f, dt);
+            float ground = Mathf.Abs(v.x);
+            if (ground < 0.4f) ground = 0f;   // Hit nudges and tiny drifts don't start the run cycle.
+            anim.SetFloat("Speed", body.BodyDashing ? 6.5f : ground, 0.06f, dt);
+            // Footsteps: one per stride on the ground (quicker and louder running than walking).
+            if (grounded && ground > 0.4f && !body.BodyDashing && moveState == null)
+            {
+                stepTimer -= dt;
+                if (stepTimer <= 0f)
+                {
+                    bool run = ground > 4f;
+                    Sfx.Play(SfxType.Footstep, run ? 0.28f : 0.18f);
+                    stepTimer = run ? 0.28f : 0.44f;
+                }
+            }
+            else stepTimer = 0.06f;   // The first step lands right after you start moving.
             anim.SetBool("Grounded", grounded);
             anim.SetFloat("VSpeed", v.y);
 
             // A sudden push upward = a jump (or a bounce off a critter).
-            if (v.y > 4f && lastVy < 2f) anim.SetTrigger("Jump");
+            if (v.y > 4f && lastVy < 2f && moveState == null) anim.SetTrigger("Jump");   // Not when a move (an uppercut) launches you.
 
+            float y = body.BodyRoot.position.y;
+            if (grounded && wasGrounded) takeoffY = y;
             if (!grounded) { airTime += dt; fastestFall = Mathf.Min(fastestFall, v.y); }
             else if (!wasGrounded)
             {
-                // Planets: a long, fast drop ends in a dive roll instead of a plain landing.
-                if (!body.BodyPlanar && airTime > 0.85f && fastestFall < -15f) anim.SetTrigger("HardLand");
+                // Planets: dropping off anything about 1.4 m or higher (or a long, fast fall) ends in a dive roll.
+                bool drop = takeoffY - y > 1.4f && fastestFall < -5f;
+                if (!body.BodyPlanar && (drop || (airTime > 0.85f && fastestFall < -15f))) anim.SetTrigger("HardLand");
+                takeoffY = y;
                 airTime = 0f;
                 fastestFall = 0f;
             }
@@ -301,8 +321,14 @@ namespace BloomBeyond.Combat.Rigs
             float dt = Time.deltaTime;   // Game time: a hit-stop freezes the pose at its peak.
             bool fight = body.BodyPlanar;
             float k = 1f - Mathf.Exp(-14f * dt);
-            powerW = Mathf.Lerp(powerW, fight && body.BodyPowering ? 1f : 0f, k);
+            bool powering = fight && body.BodyPowering;
+            powerW = Mathf.Lerp(powerW, powering ? 1f : 0f, k);
             dashW = Mathf.Lerp(dashW, fight && body.BodyDashing ? 1f : 0f, 1f - Mathf.Exp(-30f * dt));
+            if (powering != powerClip && Has("PowerUp"))
+            {
+                powerClip = powering;
+                if (act == HeroRig.Act.None) Fade(powering ? "PowerUp" : Rest(), powering ? 0.12f : 0.2f);
+            }
 
             if (act != HeroRig.Act.None)
             {
@@ -310,12 +336,20 @@ namespace BloomBeyond.Combat.Rigs
                 if (actAge < actIn) actW = FxKit.EaseOut(actAge / actIn);
                 else if (actAge < actIn + actHold) actW = 1f;
                 else actW = 1f - FxKit.EaseOut((actAge - actIn - actHold) / actOut);
+                if (moveState != null && actAge >= actIn + actHold)
+                {
+                    // The move's clip has held its strike long enough: blend back to moving.
+                    Fade(powerClip ? "PowerUp" : Rest(), actOut);
+                    moveState = null;
+                    act = HeroRig.Act.None;
+                    actW = 0f;
+                }
                 if (actAge >= actIn + actHold + actOut) { act = HeroRig.Act.None; actW = 0f; }
             }
 
-            if (powerW > 0.01f) Lay(HeroRig.Power, powerW);
+            if (powerW > 0.01f && !powerClip) Lay(HeroRig.Power, powerW);
             if (dashW > 0.01f) Lay(HeroRig.Dash, dashW);
-            if (act != HeroRig.Act.None && actW > 0f) Lay(HeroRig.ActionPose(act), actW);
+            if (act != HeroRig.Act.None && actW > 0f && moveState == null) Lay(HeroRig.ActionPose(act), actW);
 
             scarf?.Tick(body.BodyBack, body.BodyPlanar, body.BodyDashing);
         }
@@ -365,6 +399,42 @@ namespace BloomBeyond.Combat.Rigs
         private void Play(HeroRig.Act a, float fadeIn, float hold, float fadeOut)
         {
             act = a; actAge = 0f; actIn = fadeIn; actHold = hold; actOut = fadeOut;
+            // A real Mixamo clip for the move when the controller has one (timed to reach its strike in about fadeIn).
+            string s = MoveClip(a);
+            moveState = s != null && Has(s) ? s : null;
+            if (moveState != null) Fade(moveState, 0.03f, true);
+        }
+
+        private static string MoveClip(HeroRig.Act a)
+        {
+            switch (a)
+            {
+                case HeroRig.Act.PunchL: return "Jab";
+                case HeroRig.Act.PunchR: return "Cross";
+                case HeroRig.Act.Heavy: return "Heavy";
+                case HeroRig.Act.Kick: return "RoundKick";
+                case HeroRig.Act.Down: return "AirKick";
+                case HeroRig.Act.Ki: case HeroRig.Act.Beam: return "KiPush";
+                case HeroRig.Act.Crouch: return "Crouch";
+                case HeroRig.Act.Uppercut: return "UppercutRise";
+                case HeroRig.Act.Overhead: return "SmashRise";
+                case HeroRig.Act.Dive: return "SmashDive";
+                case HeroRig.Act.Comet: return "CometPunch";
+                default: return null;   // Hurt, Tuck: the pose overlay.
+            }
+        }
+
+        private bool Has(string state) => anim != null && anim.HasState(0, Animator.StringToHash(state));
+
+        private string Rest() => body.BodyGrounded ? "Locomotion" : "Fall";
+
+        /// <summary>Cross-fades to 'state'; 'restart' replays it from the top when it's already playing (a second jab).</summary>
+        private void Fade(string state, float seconds, bool restart = false)
+        {
+            if (anim == null) return;
+            int hash = Animator.StringToHash(state);
+            if (restart && anim.GetCurrentAnimatorStateInfo(0).shortNameHash == hash) anim.Play(hash, 0, 0f);
+            else anim.CrossFadeInFixedTime(hash, seconds);
         }
 
         // ------------------------------------------------------------------ IHeroMoves (same timings as the code rig)

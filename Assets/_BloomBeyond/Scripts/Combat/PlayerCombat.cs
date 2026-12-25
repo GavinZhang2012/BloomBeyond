@@ -433,7 +433,8 @@ namespace BloomBeyond.Combat
                 controller.Pose(new Vector2(1.22f, 0.86f), 0.28f, high ? 12f : 8f);
                 controller.Rig?.Punch(chainStep);   // Alternating jabs.
             }
-            Sfx.Play(SfxType.Swing, finisher ? 0.35f : 0.22f);
+            if (finisher) Sfx.Play(SfxType.Whoosh, 0.45f);   // The finisher kick: a heavier swish.
+            else Sfx.Play(SfxType.Swing, 0.3f);
 
             yield return new WaitForSeconds(down ? activeTime : rushActive);
 
@@ -603,7 +604,7 @@ namespace BloomBeyond.Combat
             };
 
             shot.Launch(new Vector2(controller.Facing * (beam ? beamSpeed : Mathf.Max(shotSpeed, BeamShotSpeed)), 0f), Team.Player, transform);
-            Sfx.Play(beam ? SfxType.Wave : SfxType.Spit, beam ? 0.55f : 0.3f);
+            Sfx.Play(beam ? SfxType.Beam : SfxType.KiBlast, beam ? 0.55f : 0.35f);
             if (beam)
             {
                 controller.Recoil(-controller.Facing * 5f);   // Kickback.
@@ -689,7 +690,8 @@ namespace BloomBeyond.Combat
             toldFull = false;
             controller.Rooted = true;
             aura.gameObject.SetActive(true);
-            Sfx.Play(SfxType.Rumble, 0.35f);
+            Sfx.Play(SfxType.Rumble, 0.25f);
+            Sfx.Play(SfxType.PowerUp, 0.4f);   // Charging up.
             return true;
         }
 

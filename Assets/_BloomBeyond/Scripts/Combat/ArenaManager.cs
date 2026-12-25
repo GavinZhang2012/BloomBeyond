@@ -88,6 +88,7 @@ namespace BloomBeyond.Combat
             player.Health.Invincible = true;
             TimeControl.BaseScale = 0.25f;   // Slow-motion on the final hit.
             ArenaCamera.Shake(0.5f, 0.6f);
+            Sfx.Play(SfxType.Explosion, 0.7f);
             yield return new WaitForSecondsRealtime(1.2f);
             TimeControl.BaseScale = 1f;
             Sfx.Play(SfxType.Victory, 0.7f);

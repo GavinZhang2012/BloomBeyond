@@ -7,17 +7,28 @@ namespace BloomBeyond.Core
     {
         Jump, Land, Swing, Hit, Hurt, Reflect, BossHit, Stun, Spit, Dash, Coin, Victory, Defeat, Confirm, Error,
         Clank, Break, Shard, Chime, Gate, Talk, Select, Roar, Wave, Rumble, Pickup,
+        Footstep, KiBlast, Beam, Explosion, Splash, Hover, Warp, Whoosh, PowerUp, Bounce, Heal,
     }
 
     /// <summary>
-    /// Placeholder sound effects, generated in code (little sine-wave blips), so the game has
-    /// audio feedback before any real sounds exist. Swap for real AudioClips later.
+    /// Sound effects. Each SfxType plays one of its recorded variations from Resources/Audio/SFX
+    /// ("hit_1.ogg", "hit_2.ogg"...; made by Tools/Audio/make_audio.py), a random one each time and never the same
+    /// twice in a row, with a slight random pitch on gameplay sounds so repeats don't sound robotic.
+    /// If a type has no files, a little generated beep stands in.
     /// Usage from anywhere:  Sfx.Play(SfxType.Hit);   Sfx.Play(SfxType.Chime, 0.5f, 1.5f) = higher pitch.
     /// </summary>
     public static class Sfx
     {
+        /// <summary>Overall effects volume (0..1).</summary>
+        public static float Volume = 0.9f;
+
         private static AudioSource source;
         private static readonly Dictionary<SfxType, AudioClip> clips = new Dictionary<SfxType, AudioClip>();
+        private static readonly Dictionary<string, List<AudioClip>> bank = new Dictionary<string, List<AudioClip>>();
+        private static readonly Dictionary<SfxType, int> lastPick = new Dictionary<SfxType, int>();
+        private static readonly AudioSource[] pool = new AudioSource[10];
+        private static int poolNext;
+        private static bool loaded;
         private const int SampleRate = 44100;
 
         public static void Init(AudioSource audioSource)
@@ -25,6 +36,12 @@ namespace BloomBeyond.Core
             source = audioSource;
             source.playOnAwake = false;
             source.spatialBlend = 0f;   // 2D sound (not positioned in the world).
+            for (int i = 0; i < pool.Length; i++)
+            {
+                pool[i] = source.gameObject.AddComponent<AudioSource>();
+                pool[i].playOnAwake = false;
+                pool[i].spatialBlend = 0f;
+            }
         }
 
         public static void Play(SfxType type, float volume = 0.5f) => Play(type, volume, 1f);
@@ -33,23 +50,66 @@ namespace BloomBeyond.Core
         public static void Play(SfxType type, float volume, float pitch)
         {
             if (source == null) return;
-            if (!clips.TryGetValue(type, out AudioClip clip) || clip == null)
-            {
-                clip = Generate(type);
-                clips[type] = clip;
-            }
+            AudioClip clip = Pick(type);
+            if (clip == null) return;
+            volume *= Volume;
+            if (Jitters(type)) pitch *= Random.Range(0.95f, 1.05f);
             if (Mathf.Approximately(pitch, 1f))
             {
                 source.PlayOneShot(clip, volume);
                 return;
             }
-            // PlayOneShot shares the source's pitch, so pitched sounds get their own short-lived source.
-            var extra = source.gameObject.AddComponent<AudioSource>();
-            extra.playOnAwake = false;
-            extra.spatialBlend = 0f;
-            extra.pitch = pitch;
-            extra.PlayOneShot(clip, volume);
-            Object.Destroy(extra, clip.length / Mathf.Max(0.1f, pitch) + 0.1f);
+            // PlayOneShot shares the source's pitch, so pitched sounds take the next source from a small pool.
+            AudioSource s = pool[poolNext];
+            poolNext = (poolNext + 1) % pool.Length;
+            if (s == null) return;
+            s.pitch = pitch;
+            s.PlayOneShot(clip, volume);
+        }
+
+        /// <summary>The clip a looping sound (the ship's engine) can play on its own AudioSource.</summary>
+        public static AudioClip Loop(string name)
+        {
+            Load();
+            return bank.TryGetValue(name, out List<AudioClip> list) && list.Count > 0 ? list[0] : null;
+        }
+
+        /// <summary>Menu blips, jingles and voices keep their exact pitch; everything physical varies a little.</summary>
+        private static bool Jitters(SfxType t) =>
+            t != SfxType.Confirm && t != SfxType.Select && t != SfxType.Hover && t != SfxType.Error && t != SfxType.Victory &&
+            t != SfxType.Defeat && t != SfxType.Talk && t != SfxType.Chime && t != SfxType.Gate;
+
+        private static void Load()
+        {
+            if (loaded) return;
+            loaded = true;
+            foreach (AudioClip c in Resources.LoadAll<AudioClip>("Audio/SFX"))
+            {
+                int cut = c.name.LastIndexOf('_');
+                string key = (cut > 0 ? c.name.Substring(0, cut) : c.name).ToLowerInvariant();
+                if (!bank.TryGetValue(key, out List<AudioClip> list)) bank[key] = list = new List<AudioClip>();
+                list.Add(c);
+            }
+        }
+
+        private static AudioClip Pick(SfxType type)
+        {
+            Load();
+            if (bank.TryGetValue(type.ToString().ToLowerInvariant(), out List<AudioClip> list) && list.Count > 0)
+            {
+                int last = lastPick.TryGetValue(type, out int l) ? l : -1;
+                int i = Random.Range(0, list.Count);
+                if (list.Count > 1 && i == last) i = (i + 1) % list.Count;
+                lastPick[type] = i;
+                return list[i];
+            }
+            if (type >= SfxType.Footstep) return null;   // New sounds have no beep version: silent until their files exist.
+            if (!clips.TryGetValue(type, out AudioClip clip) || clip == null)
+            {
+                clip = Generate(type);
+                clips[type] = clip;
+            }
+            return clip;
         }
 
         // Each sound is a little melody: (frequency in Hz, length in seconds). 0 Hz = silence.

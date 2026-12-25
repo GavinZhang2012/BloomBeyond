@@ -24,12 +24,25 @@ namespace BloomBeyond.Galaxy
 
         private float yaw, bank;
         private PlanetNode[] planets;
+        private AudioSource engine;
 
         private void Start()
         {
             planets = FindObjectsByType<PlanetNode>();
             yaw = transform.eulerAngles.y;
             if (cameraTransform == null && Camera.main != null) cameraTransform = Camera.main.transform;
+
+            // The engine hum: a seamless loop that rises in pitch and volume with speed.
+            AudioClip hum = Sfx.Loop("engine");
+            if (hum != null)
+            {
+                engine = gameObject.AddComponent<AudioSource>();
+                engine.clip = hum;
+                engine.loop = true;
+                engine.spatialBlend = 0f;
+                engine.volume = 0.12f;
+                engine.Play();
+            }
         }
 
         public void Place(Vector3 position, float facing)
@@ -101,6 +114,12 @@ namespace BloomBeyond.Galaxy
             {
                 var emission = thruster.emission;
                 emission.rateOverTime = 6f + 60f * (v.magnitude / maxSpeed);
+            }
+            if (engine != null)
+            {
+                float s01 = v.magnitude / maxSpeed;
+                engine.pitch = Mathf.Lerp(engine.pitch, 0.8f + 0.55f * s01, 1f - Mathf.Exp(-4f * dt));
+                engine.volume = Mathf.Lerp(engine.volume, (0.12f + 0.28f * s01) * Sfx.Volume, 1f - Mathf.Exp(-4f * dt));
             }
         }
     }

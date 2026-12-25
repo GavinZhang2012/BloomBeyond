@@ -248,6 +248,7 @@ namespace BloomBeyond.Combat.Rigs
                 return;
             }
 
+            if (UI.Dialogue.Active || Time.timeScale < 0.01f) return;   // Everyone holds still while a scene plays.
             if (Time.time < waitUntil) return;
             Vector3 d = target - transform.position;
             d.y = 0f;

@@ -40,7 +40,7 @@ namespace BloomBeyond.Explore
                 cooldown = Time.time + 0.5f;
                 bounce = 1f;
                 p.Launch(upSpeed, push == Vector3.zero ? default : push);
-                Sfx.Play(SfxType.Jump, 0.6f, 0.7f);
+                Sfx.Play(SfxType.Bounce, 0.55f);
                 Fx3D.Ring(transform.position + Vector3.up * 0.2f, color, 1.2f, 0.3f);
             }
         }

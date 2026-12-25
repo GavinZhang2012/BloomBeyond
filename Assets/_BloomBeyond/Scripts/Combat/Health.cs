@@ -22,7 +22,13 @@ namespace BloomBeyond.Combat
 
         public Team Team => team;
         public int Max => maxHealth;
-        public int Current { get; private set; }
+        /// <summary>
+        /// Hit points left. Before Awake has run (an enemy a gate switched off before it ever woke up) this reads
+        /// as full, not 0, or the gate would think the enemy was already beaten and never spawn it.
+        /// </summary>
+        public int Current { get => started ? current : maxHealth; private set { current = value; started = true; } }
+        private int current;
+        private bool started;
         public bool IsDead => Current <= 0;
         public float Fraction => maxHealth > 0 ? (float)Current / maxHealth : 0f;
 
@@ -44,7 +50,7 @@ namespace BloomBeyond.Combat
 
         private float invulnerableUntil;
 
-        private void Awake() => Current = maxHealth;
+        private void Awake() { if (!started) Current = maxHealth; }
 
         /// <summary>Returns true if the hit landed.</summary>
         public bool TakeDamage(DamageInfo info)

@@ -1,6 +1,6 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
---- !u!114 &-4839997948572098771
+--- !u!114 &-6951690875343882635
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}
@@ -46,7 +46,7 @@ MonoBehaviour:
   maxNits:
     m_OverrideState: 1
     m_Value: 1000
---- !u!114 &-4430434212320347509
+--- !u!114 &-2575129569905432525
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}
@@ -87,11 +87,11 @@ MonoBehaviour:
   m_Name: Volume_SunkenDojo
   m_EditorClassIdentifier: Unity.RenderPipelines.Core.Runtime::UnityEngine.Rendering.VolumeProfile
   components:
-  - {fileID: 1814967831669908796}
-  - {fileID: -4839997948572098771}
-  - {fileID: -4430434212320347509}
-  - {fileID: 8410398692890378945}
---- !u!114 &1814967831669908796
+  - {fileID: 723026354641572341}
+  - {fileID: -6951690875343882635}
+  - {fileID: -2575129569905432525}
+  - {fileID: 8870565727670516602}
+--- !u!114 &723026354641572341
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}
@@ -141,7 +141,7 @@ MonoBehaviour:
   dirtIntensity:
     m_OverrideState: 1
     m_Value: 0
---- !u!114 &8410398692890378945
+--- !u!114 &8870565727670516602
 MonoBehaviour:
   m_ObjectHideFlags: 3
   m_CorrespondingSourceObject: {fileID: 0}

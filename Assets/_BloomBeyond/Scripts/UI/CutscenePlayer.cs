@@ -21,6 +21,7 @@ namespace BloomBeyond.UI
         private static CutscenePlayer current;
 
         private VideoPlayer video;
+        private AudioSource score;
         private RenderTexture target;
         private Action onDone;
         private float savedTimeScale = 1f;
@@ -54,6 +55,19 @@ namespace BloomBeyond.UI
             savedTimeScale = Time.timeScale;
             Time.timeScale = 0f;
             AudioListener.pause = true;
+            Music.Stop(0.4f);
+
+            // The score (Resources/Audio/Cutscenes/<name>.ogg) plays beside the video, through the game's audio pause.
+            AudioClip clip = Resources.Load<AudioClip>("Audio/Cutscenes/" + Path.GetFileNameWithoutExtension(path));
+            if (clip != null)
+            {
+                score = gameObject.AddComponent<AudioSource>();
+                score.clip = clip;
+                score.playOnAwake = false;
+                score.ignoreListenerPause = true;
+                score.spatialBlend = 0f;
+                score.volume = 0.9f;
+            }
 
             target = new RenderTexture(1280, 720, 0);
             video = gameObject.AddComponent<VideoPlayer>();
@@ -68,7 +82,7 @@ namespace BloomBeyond.UI
             video.skipOnDrop = true;
             video.loopPointReached += _ => Finish();
             video.errorReceived += (_, msg) => { Debug.LogWarning("[Cutscene] " + msg); Finish(); };
-            video.prepareCompleted += v => { started = true; v.Play(); };
+            video.prepareCompleted += v => { started = true; v.Play(); if (score != null) score.Play(); };
             video.Prepare();
         }
 
@@ -115,6 +129,7 @@ namespace BloomBeyond.UI
             finished = true;
             if (current == this) current = null;
             if (video != null) video.Stop();
+            if (score != null) score.Stop();
             Time.timeScale = savedTimeScale;
             AudioListener.pause = false;
             if (GameFlow.Instance != null) GameFlow.Instance.InputLocked = savedLock;

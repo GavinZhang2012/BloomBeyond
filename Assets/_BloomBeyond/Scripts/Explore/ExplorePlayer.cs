@@ -479,7 +479,8 @@ namespace BloomBeyond.Explore
         {
             respawning = true;
             slamming = false;
-            Sfx.Play(SfxType.Hurt, 0.5f);
+            if (message != null && message.Contains("Splash")) Sfx.Play(SfxType.Splash, 0.6f);
+            else Sfx.Play(SfxType.Hurt, 0.5f);
             Rig?.Stagger();
             Avatar?.Hurt();
             if (!string.IsNullOrEmpty(message)) Hud.Toast(message, Hud.Coral);

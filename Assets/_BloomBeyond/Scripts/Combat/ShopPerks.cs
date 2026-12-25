@@ -58,6 +58,7 @@ namespace BloomBeyond.Combat
             if (health.Current >= health.Max) { Hud.Toast("You're already at full health!", new Color(1f, 1f, 1f, 0.75f)); return false; }
             Shop.Use(Shop.Nectar);
             health.Heal(Shop.NectarHeal);
+            Sfx.Play(SfxType.Heal, 0.5f);
             Sfx.Play(SfxType.Shard, 0.5f, 1.3f);
             Hud.Toast($"Glug glug! +{Shop.NectarHeal} hearts  ({Shop.Count(Shop.Nectar)} nectar left)", Hud.Mint);
             return true;

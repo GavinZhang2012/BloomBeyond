@@ -484,6 +484,7 @@ namespace BloomBeyond.Combat
             visual.localPosition = visualBasePos + new Vector3(poseOffset.x * Facing, poseOffset.y, 0f);
 
             squash = Vector2.Lerp(squash, Vector2.one, 1f - Mathf.Exp(-12f * gdt));
+            if (Avatar != null) squash = Vector2.one;   // The skinned body's own clips carry the motion: squashing it looks rubbery.
             visual.localScale = new Vector3(visualBaseScale.x * squash.x, visualBaseScale.y * squash.y, visualBaseScale.z * squash.x);
 
             bool blink = Health.IsInvulnerable && !IsDashing && !Health.IsDead && !Health.Invincible;

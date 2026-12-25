@@ -22,6 +22,10 @@ Shader "BloomBeyond/Toon"
         [HDR] _EmissionColor ("Emission", Color) = (0, 0, 0, 1)
         _OutlineColor ("Outline Color", Color) = (0.03, 0.05, 0.08, 1)
         _OutlineWidth ("Outline Width", Range(0, 0.05)) = 0.005
+        _LightTint ("Scene Light Tint", Range(0, 1)) = 0.35
+        _PointInfluence ("Point Light Strength", Range(0, 1)) = 0.45
+        _KeyMin ("Key Brightness Min", Range(0, 2)) = 0.85
+        _KeyMax ("Key Brightness Max", Range(0, 3)) = 1.25
     }
 
     SubShader
@@ -44,6 +48,10 @@ Shader "BloomBeyond/Toon"
             half _RimPower;
             half _RimStrength;
             half _OutlineWidth;
+            half _LightTint;
+            half _PointInfluence;
+            half _KeyMin;
+            half _KeyMax;
         CBUFFER_END
         ENDHLSL
 
@@ -95,6 +103,15 @@ Shader "BloomBeyond/Toon"
                 return o;
             }
 
+            // Characters keep their true colors: scene light only tints them (_LightTint), and its brightness is held in
+            // a readable band (_KeyMin.._KeyMax), so a green marsh or a lava glow sets the mood without repainting them.
+            half3 Tame(half3 c)
+            {
+                half lum = max(dot(c, half3(0.299, 0.587, 0.114)), 1e-4);
+                half3 tinted = lerp(half3(lum, lum, lum), c, _LightTint);
+                return tinted / lum * clamp(lum, _KeyMin, _KeyMax);
+            }
+
             half Step(half ndl)
             {
                 return smoothstep(_ShadeStep - _ShadeSoft, _ShadeStep + _ShadeSoft, ndl);
@@ -112,18 +129,21 @@ Shader "BloomBeyond/Toon"
                 Light sun = GetMainLight(shadowCoord);
                 half lit = Step(dot(n, sun.direction));
                 lit = min(lit, smoothstep(0.35, 0.65, sun.shadowAttenuation));
-                half3 col = lerp(albedo * _ShadeColor.rgb, albedo, lit) * sun.color;
+                half3 key = Tame(sun.color);
+                half3 col = lerp(albedo * _ShadeColor.rgb, albedo, lit) * key;
 
                 // A small hard highlight (off by default).
                 if (_HighlightSize > 0.001)
                 {
                     float3 h = normalize(sun.direction + v);
                     half spec = smoothstep(1.0 - _HighlightSize, 1.0 - _HighlightSize + 0.02, dot(n, h)) * lit;
-                    col += _HighlightColor.rgb * spec * sun.color;
+                    col += _HighlightColor.rgb * spec * key;
                 }
 
                 // Sky ambient keeps the shade side colorful.
-                col += albedo * SampleSH(n) * _Ambient;
+                half3 sky = SampleSH(n);
+                half skyLum = max(dot(sky, half3(0.299, 0.587, 0.114)), 1e-4);
+                col += albedo * lerp(half3(skyLum, skyLum, skyLum), sky, _LightTint) * min(skyLum, 0.9) / skyLum * _Ambient;
 
                 // Point and spot lights, banded.
                 #if defined(_ADDITIONAL_LIGHTS) || defined(_CLUSTER_LIGHT_LOOP)
@@ -136,7 +156,11 @@ Shader "BloomBeyond/Toon"
                 LIGHT_LOOP_BEGIN(lightCount)
                     Light l = GetAdditionalLight(lightIndex, i.positionWS, half4(1, 1, 1, 1));
                     half b = Step(dot(n, l.direction));
-                    col += albedo * l.color * l.distanceAttenuation * lerp(0.2, 1.0, b);
+                    // A warm or cold accent from lava, crystals and torches, not a flood.
+                    half3 lc = l.color * min(l.distanceAttenuation, 1.5);
+                    half lcl = max(dot(lc, half3(0.299, 0.587, 0.114)), 1e-4);
+                    lc = lerp(half3(lcl, lcl, lcl), lc, 0.6) * (min(lcl, 1.2) / lcl);
+                    col += albedo * lc * lerp(0.15, 1.0, b) * _PointInfluence;
                 LIGHT_LOOP_END
                 #endif
 

@@ -188,29 +188,146 @@ namespace BloomBeyond.Combat.Rigs
             if (head != null) head.localScale = Vector3.one * 0.001f;
         }
 
+        // ------------------------------------------------------------------ Fighters
+
+        private bool fighter, armed, heavy;
+        private float travel;
+        private float hurtHeld;
+
+        /// <summary>
+        /// True for the story-fight people and rivals (any scene): raiders, toad bandits, crows, knights, echoes,
+        /// Mudjaw, the golem, Corvus, Brakka, Zephyra and Kestrel. They get the Mixamo body and FolkRig dresses it
+        /// in their own head, wings, cape, armor and weapon (FolkRig.DressToon).
+        /// </summary>
+        public static bool WantedFighter(FolkStyle style)
+        {
+            switch (style.Look)
+            {
+                case FolkLook.Toad: case FolkLook.Raider: case FolkLook.Crow: case FolkLook.Knight: case FolkLook.Echo:
+                case FolkLook.Mudjaw: case FolkLook.Golem: case FolkLook.Corvus: case FolkLook.Forge: case FolkLook.Gale: case FolkLook.Android:
+                    return ToonCharacter.Available && Resources.Load<RuntimeAnimatorController>("Characters/FighterAnimator") != null;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>Spawns a fighter body under 'rig' (already scaled to the style's Size), 1.75 rig units tall.</summary>
+        public static FolkToon BuildFighter(Transform rig, FolkStyle st)
+        {
+            Animator a = ToonCharacter.Spawn(rig, "Characters/FighterAnimator", 1.75f, st.Look + " (toon)");
+            if (a == null) return null;
+            FolkLook l = st.Look;
+            float bulk = Mathf.Max(st.Bulk, l == FolkLook.Mudjaw || l == FolkLook.Golem ? 1.7f : l == FolkLook.Forge ? 1.3f : 1f);
+            float wide = Mathf.Lerp(1f, bulk, 0.55f);
+            a.transform.localScale = Vector3.Scale(a.transform.localScale, new Vector3(wide, l == FolkLook.Mudjaw || l == FolkLook.Golem ? 0.92f : 1f, wide));
+            var t = new FolkToon
+            {
+                Anim = a, fighter = true,
+                armed = st.Gear == FolkGear.Sword || st.Gear == FolkGear.Hammer || st.Gear == FolkGear.Staff || st.Shield,
+                heavy = st.Gear == FolkGear.Hammer || l == FolkLook.Mudjaw || l == FolkLook.Golem || l == FolkLook.Forge,
+            };
+            t.HandR = a.GetBoneTransform(HumanBodyBones.RightHand);
+            a.Play(t.armed ? "LocoArmed" : "Locomotion", 0, Random.value);
+            return t;
+        }
+
+        /// <summary>A joint on 'bone' at height 'rigY' (rig units, feet = 0), lined up with the model: for the torso and head.</summary>
+        public Transform At(HumanBodyBones bone, float rigY, string name)
+        {
+            Transform b = Anim.GetBoneTransform(bone);
+            if (b == null) return null;
+            Transform rig = Anim.transform.parent;
+            float boneY = rig.InverseTransformPoint(b.position).y;
+            float modelPerRig = 1f / Mathf.Max(1e-4f, Anim.transform.localScale.y);
+            return ToonCharacter.Mount(Anim, bone, new Vector3(0f, (rigY - boneY) * modelPerRig, 0f), name);
+        }
+
+        /// <summary>
+        /// A joint on 'bone' whose -Y runs along the limb (toward 'toward', or along the forearm for a hand) and +Z is
+        /// the body's front, like the code rig's joints with the limb hanging down: gear and shields fit it unchanged.
+        /// </summary>
+        public Transform Along(HumanBodyBones bone, HumanBodyBones toward, string name, bool fromParent = false)
+        {
+            Transform b = Anim.GetBoneTransform(bone), c = Anim.GetBoneTransform(toward);
+            if (b == null || c == null) return null;
+            Vector3 dir = fromParent ? b.position - c.position : c.position - b.position;
+            Transform t = ToonCharacter.Mount(Anim, bone, Vector3.zero, name);
+            Vector3 fwd = Anim.transform.forward;
+            if (Mathf.Abs(Vector3.Dot(fwd, dir.normalized)) > 0.95f) fwd = Anim.transform.up;
+            t.rotation = Quaternion.LookRotation(fwd, -dir.normalized) ;
+            return t;
+        }
+
+        /// <summary>Collapses the human head (the people's own head is built over it). Animation never touches scale.</summary>
+        public void HideHead()
+        {
+            Transform head = Anim.GetBoneTransform(HumanBodyBones.Head);
+            if (head != null) head.localScale = Vector3.one * 0.001f;
+        }
+
         // ------------------------------------------------------------------ Driving
 
-        /// <summary>Called by FolkRig every frame with what the villager is doing.</summary>
+        /// <summary>Called by FolkRig every frame with what the character is doing.</summary>
         public void Tick(float speed, FolkAct state, FolkAct act, float actAge, float actHold)
         {
             if (Anim == null) return;
-            Anim.SetFloat("Speed", speed, 0.15f, Time.deltaTime);
-            // A fresh gesture (wave, point, bow, hurt) plays through once.
-            if (act != FolkAct.Idle && actAge <= Time.deltaTime * 1.5f)
+            float dt = Time.deltaTime;
+            // Legs only walk when the body really travels: knockback nudges and AI drift used to make them shuffle.
+            travel = Mathf.Lerp(travel, speed, 1f - Mathf.Exp(-6f * dt));
+            float legs = travel < (fighter ? 1.2f : 0.35f) ? 0f : travel;
+            Anim.SetFloat("Speed", legs, 0.15f, dt);
+            // A fresh gesture (wave, point, bow, hurt, throw) plays through once.
+            if (act != FolkAct.Idle && actAge <= dt * 1.5f)
             {
-                string g = StateFor(act);
-                if (g != null && g != "Locomotion")
+                string g = fighter ? FighterState(act, true) : StateFor(act);
+                if (g != null && g != Base)
                 {
                     actState = g;
-                    actUntil = Time.time + (g == "Hit" ? 0.7f : 2.2f);
-                    Go(g);
+                    actUntil = Time.time + (g == "Hit" ? 0.5f : g == "ThrowRelease" ? 0.45f : 2.2f);
+                    Go(g, Quick(g), true);
                     return;
                 }
             }
             if (actState != null && Time.time < actUntil) return;
             actState = null;
-            Go(StateFor(state) ?? "Locomotion");
+            if (fighter)
+            {
+                // The AI holds "Hurt" once the fighter is down for good: after a moment that's the KO fall.
+                hurtHeld = state == FolkAct.Hurt ? hurtHeld + dt : 0f;
+                string s = state == FolkAct.Hurt && hurtHeld > 0.3f ? "Dying" : FighterState(state, false);
+                Go(s, Quick(s));
+            }
+            else Go(StateFor(state) ?? "Locomotion", 0.25f);
         }
+
+        private string Base => fighter && armed ? "LocoArmed" : "Locomotion";
+
+        private string FighterState(FolkAct a, bool gesture)
+        {
+            switch (a)
+            {
+                case FolkAct.Windup: return heavy ? "HeavyWindup" : "SwordWindup";
+                case FolkAct.Slash: return heavy ? "HeavySwing" : "SwordSwing";
+                case FolkAct.Recover: return heavy ? "HeavyRecover" : "SwordRecover";
+                case FolkAct.Aim: return "ThrowAim";
+                case FolkAct.Throw: return "ThrowRelease";
+                case FolkAct.Brace: return "Block";
+                case FolkAct.Charge: return "Charge";
+                case FolkAct.Stunned: return "Dizzy";
+                case FolkAct.Hurt: return "Hit";
+                case FolkAct.Cast: return "Cast";
+                case FolkAct.Slam: return "Slam";
+                case FolkAct.Spin: return "Spin";
+                case FolkAct.Talk: return "Talk";
+                case FolkAct.Dance: return "Dance";
+                case FolkAct.Cheer: case FolkAct.Point: case FolkAct.Bow: return "Taunt";
+                default: return Base;   // Idle, Pant.
+            }
+        }
+
+        /// <summary>Attacks snap in; everything else blends.</summary>
+        private static float Quick(string s) =>
+            s == "SwordSwing" || s == "HeavySwing" || s == "ThrowRelease" || s == "Hit" ? 0.05f : s.EndsWith("Windup") || s == "Block" ? 0.1f : 0.22f;
 
         private static string StateFor(FolkAct a)
         {
@@ -224,11 +341,12 @@ namespace BloomBeyond.Combat.Rigs
             }
         }
 
-        private void Go(string state)
+        private void Go(string state, float blend, bool restart = false)
         {
-            if (state == shown) return;
+            if (state == shown && !restart) return;
             shown = state;
-            Anim.CrossFadeInFixedTime(state, 0.25f);
+            if (restart && Anim.GetCurrentAnimatorStateInfo(0).IsName(state)) Anim.Play(state, 0, 0f);
+            else Anim.CrossFadeInFixedTime(state, blend);
         }
     }
 }
