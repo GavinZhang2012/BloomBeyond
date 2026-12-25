@@ -1,0 +1,234 @@
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace BloomBeyond.Combat.Rigs
+{
+    /// <summary>
+    /// The planet villagers (frog folk, rock nomads, bird folk, moth folk) as Mixamo-animated toon characters.
+    ///
+    /// FolkRig.Build uses this instead of its code-built body when the scene is a 3D planet (it has an
+    /// ExplorePlayer) and the character assets are present. The FolkRig keeps its public API (State, Play,
+    /// Speed / TrackMotion, Head, HandR), so villager scripts don't change: FolkRig just forwards to Tick().
+    ///
+    /// Each people shares the humanoid body but gets its own proportions, toon colors (from its FolkStyle) and
+    /// head: frogs get the Blender-modeled frog head with big eyes, nomads a stone hood with ember eyes,
+    /// bird folk a beak and crest, moth folk antennae, fluffy collar and wings.
+    /// </summary>
+    public class FolkToon
+    {
+        public Animator Anim;
+        public Transform Head, HandR;
+        private string shown = "";
+        private float actUntil;
+        private string actState;
+
+        private static Scene lastScene;
+        private static bool planet;
+
+        /// <summary>True when 'style' should be a toon character here (a villager, in a 3D planet scene).</summary>
+        public static bool Wanted(FolkStyle style)
+        {
+            FolkLook l = style.Look;
+            if (l != FolkLook.Frog && l != FolkLook.Nomad && l != FolkLook.Bird && l != FolkLook.Moth) return false;
+            Scene s = SceneManager.GetActiveScene();
+            if (s != lastScene)
+            {
+                lastScene = s;
+                planet = Object.FindAnyObjectByType<Explore.ExplorePlayer>(FindObjectsInactive.Include) != null;
+            }
+            return planet && ToonCharacter.Available && Resources.Load<RuntimeAnimatorController>("Characters/FolkAnimator") != null;
+        }
+
+        public static FolkToon Build(Transform parent, FolkStyle st)
+        {
+            float height = 1.75f * Mathf.Max(0.3f, st.Size);
+            Animator a = ToonCharacter.Spawn(parent, "Characters/FolkAnimator", height, st.Look + " (toon)");
+            if (a == null) return null;
+            var t = new FolkToon { Anim = a };
+            switch (st.Look)
+            {
+                case FolkLook.Frog: t.Frog(st); break;
+                case FolkLook.Nomad: t.Nomad(st); break;
+                case FolkLook.Bird: t.Bird(st); break;
+                default: t.Moth(st); break;
+            }
+            t.HandR = a.GetBoneTransform(HumanBodyBones.RightHand);
+            if (t.Head == null) t.Head = a.GetBoneTransform(HumanBodyBones.Head);
+            // Start each villager at a different point in its idle so a crowd doesn't breathe in sync.
+            a.Play("Locomotion", 0, Random.value);
+            return t;
+        }
+
+        // ------------------------------------------------------------------ Looks
+
+        private static Material Skin(Color c) => ToonCharacter.Toon(c, new Color(0.55f, 0.6f, 0.78f), Color.black, 0.55f, 0.005f);
+
+        private void Frog(FolkStyle st)
+        {
+            // Short and stout, with the frog head from Blender in place of the human one.
+            Anim.transform.localScale = Vector3.Scale(Anim.transform.localScale, new Vector3(1.3f, 0.88f, 1.2f));
+            ToonCharacter.Paint(Anim, Skin(st.Skin), Skin(Color.Lerp(st.Trim, Color.white, 0.35f)));
+            HideHumanHead();
+            Material skin = Skin(st.Skin);
+            Material white = Skin(new Color(0.97f, 0.97f, 0.95f));
+            Material dark = ToonCharacter.Toon(new Color(0.04f, 0.05f, 0.06f), Color.white, Color.black, 0.2f, 0f);
+            Material cheek = Skin(new Color(1f, 0.55f, 0.55f));
+            Material cloth = Skin(st.Cloth);
+            Transform h = ToonCharacter.Mount(Anim, HumanBodyBones.Neck, new Vector3(0f, 0.12f, 0.02f), "Frog Head");
+            Head = h;
+            if (h == null) return;
+            RigKit.Part("Head", h, RigKit.Model("Frog_Head"), new Vector3(0f, 0f, 0f), new Vector3(0.42f, 0.26f, 0.4f), skin);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                RigKit.Part("Eye", h, PrimitiveType.Sphere, new Vector3(0.095f * s, 0.12f, 0.08f), Vector3.one * 0.12f, white);
+                RigKit.Part("Pupil", h, PrimitiveType.Sphere, new Vector3(0.1f * s, 0.13f, 0.133f), new Vector3(0.055f, 0.065f, 0.03f), dark);
+                RigKit.GlowPart("Shine", h, PrimitiveType.Sphere, new Vector3(0.11f * s, 0.15f, 0.146f), Vector3.one * 0.016f, new Color(2f, 2f, 2f));
+                RigKit.Part("Cheek", h, PrimitiveType.Sphere, new Vector3(0.13f * s, -0.02f, 0.12f), new Vector3(0.06f, 0.035f, 0.02f), cheek);
+            }
+            RigKit.Part("Smile", h, PrimitiveType.Cube, new Vector3(0f, -0.035f, 0.175f), new Vector3(0.16f, 0.012f, 0.012f), dark);
+            Transform chest = ToonCharacter.Mount(Anim, HumanBodyBones.Chest, Vector3.zero, "Frog Vest");
+            if (chest != null)
+            {
+                RigKit.Part("Scarf", chest, PrimitiveType.Sphere, new Vector3(0f, 0.13f, 0.01f), new Vector3(0.3f, 0.08f, 0.26f), cloth);
+                RigKit.Part("Scarf Tail", chest, PrimitiveType.Cube, new Vector3(0.06f, 0.04f, 0.13f), new Vector3(0.05f, 0.14f, 0.015f), cloth, new Vector3(0f, 0f, -12f));
+            }
+        }
+
+        private void Nomad(FolkStyle st)
+        {
+            // Rock nomads: stone bodies with ember joints, a heavy hood and a poncho.
+            Anim.transform.localScale = Vector3.Scale(Anim.transform.localScale, new Vector3(1.1f, 1f, 1.08f));
+            ToonCharacter.Paint(Anim, Skin(st.Skin),
+                ToonCharacter.Toon(new Color(0.22f, 0.08f, 0.03f), Color.white, st.Glow * 0.35f, 0.3f, 0.004f));
+            Material cloth = Skin(st.Cloth);
+            Material shadow = ToonCharacter.Toon(new Color(0.03f, 0.025f, 0.03f), Color.white, Color.black, 0f, 0f);
+            Transform h = ToonCharacter.Mount(Anim, HumanBodyBones.Head, new Vector3(0f, 0.1f, 0f), "Hood");
+            Head = h;
+            if (h != null)
+            {
+                RigKit.Part("Hood", h, PrimitiveType.Sphere, new Vector3(0f, 0.015f, -0.005f), new Vector3(0.23f, 0.32f, 0.3f), cloth);
+                RigKit.Part("Hood Peak", h, PrimitiveType.Sphere, new Vector3(0f, 0.12f, -0.07f), new Vector3(0.1f, 0.14f, 0.12f), cloth, new Vector3(-30f, 0f, 0f));
+                RigKit.Part("Face Shadow", h, PrimitiveType.Sphere, new Vector3(0f, -0.01f, 0.115f), new Vector3(0.15f, 0.17f, 0.06f), shadow);
+                for (int s = -1; s <= 1; s += 2)
+                    RigKit.GlowPart("Eye", h, PrimitiveType.Sphere, new Vector3(0.035f * s, 0.005f, 0.143f), new Vector3(0.028f, 0.018f, 0.01f), st.Glow);
+            }
+            Transform chest = ToonCharacter.Mount(Anim, HumanBodyBones.Chest, Vector3.zero, "Poncho");
+            if (chest != null)
+            {
+                RigKit.Part("Mantle", chest, PrimitiveType.Cylinder, new Vector3(0f, 0.17f, 0.0f), new Vector3(0.46f, 0.07f, 0.34f), cloth);
+                RigKit.Part("Mantle Trim", chest, PrimitiveType.Cylinder, new Vector3(0f, 0.105f, 0.0f), new Vector3(0.47f, 0.01f, 0.35f), Skin(st.Trim));
+                RigKit.Part("Tabard", chest, PrimitiveType.Cube, new Vector3(0f, -0.08f, 0.13f), new Vector3(0.2f, 0.4f, 0.025f), cloth, new Vector3(-6f, 0f, 0f));
+                RigKit.GlowPart("Tabard Rune", chest, PrimitiveType.Cube, new Vector3(0f, -0.05f, 0.145f), new Vector3(0.05f, 0.05f, 0.006f), st.Glow * 0.6f, new Vector3(-6f, 0f, 45f));
+            }
+        }
+
+        private void Bird(FolkStyle st)
+        {
+            // Bird folk: slim, with a beak, round eyes, a crest and tail feathers.
+            Anim.transform.localScale = Vector3.Scale(Anim.transform.localScale, new Vector3(0.95f, 1f, 1f));
+            ToonCharacter.Paint(Anim, Skin(st.Skin), Skin(st.Cloth));
+            Material beak = Skin(new Color(1f, 0.72f, 0.25f));
+            Material dark = ToonCharacter.Toon(new Color(0.04f, 0.05f, 0.08f), Color.white, Color.black, 0.2f, 0f);
+            Material trim = Skin(st.Trim);
+            Transform h = ToonCharacter.Mount(Anim, HumanBodyBones.Head, new Vector3(0f, 0.1f, 0f), "Bird Head");
+            Head = h;
+            if (h != null)
+            {
+                RigKit.Part("Beak Base", h, PrimitiveType.Sphere, new Vector3(0f, -0.03f, 0.13f), new Vector3(0.1f, 0.07f, 0.09f), beak);
+                RigKit.Part("Beak Tip", h, PrimitiveType.Cube, new Vector3(0f, -0.035f, 0.185f), new Vector3(0.065f, 0.045f, 0.065f), beak, new Vector3(0f, 45f, 0f));
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    RigKit.Part("Eye White", h, PrimitiveType.Sphere, new Vector3(0.05f * s, 0.035f, 0.1f), new Vector3(0.065f, 0.075f, 0.05f), Skin(new Color(0.97f, 0.97f, 0.97f)));
+                    RigKit.Part("Eye", h, PrimitiveType.Sphere, new Vector3(0.056f * s, 0.035f, 0.122f), new Vector3(0.035f, 0.045f, 0.02f), dark);
+                    RigKit.GlowPart("Shine", h, PrimitiveType.Sphere, new Vector3(0.062f * s, 0.048f, 0.132f), Vector3.one * 0.011f, new Color(2f, 2f, 2f));
+                }
+                for (int i = 0; i < 3; i++)
+                    RigKit.Part("Crest", h, PrimitiveType.Cube, new Vector3(0f, 0.13f - i * 0.01f, 0.02f - i * 0.05f), new Vector3(0.018f, 0.13f - i * 0.025f, 0.035f), trim, new Vector3(-35f - i * 12f, 0f, 0f));
+            }
+            Transform hips = ToonCharacter.Mount(Anim, HumanBodyBones.Hips, Vector3.zero, "Tail");
+            if (hips != null)
+                for (int s = -1; s <= 1; s++)
+                    RigKit.Part("Tail Feather", hips, PrimitiveType.Cube, new Vector3(0.04f * s, -0.04f, -0.15f), new Vector3(0.05f, 0.015f, 0.22f), trim, new Vector3(-25f, 14f * s, 0f));
+        }
+
+        private void Moth(FolkStyle st)
+        {
+            // Moth folk: pale and fluffy, big dark eyes, feathery antennae and soft wings.
+            ToonCharacter.Paint(Anim, Skin(st.Skin), Skin(st.Cloth));
+            Material fluff = Skin(Color.Lerp(st.Skin, Color.white, 0.5f));
+            Material dark = ToonCharacter.Toon(new Color(0.05f, 0.05f, 0.1f), Color.white, Color.black, 0.4f, 0f, 0.08f);
+            Material wing = ToonCharacter.Toon(st.Cloth, new Color(0.7f, 0.7f, 0.9f), st.Glow * 0.08f, 0.9f, 0.004f);
+            Transform h = ToonCharacter.Mount(Anim, HumanBodyBones.Head, new Vector3(0f, 0.1f, 0f), "Moth Head");
+            Head = h;
+            if (h != null)
+            {
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    RigKit.Part("Eye", h, PrimitiveType.Sphere, new Vector3(0.058f * s, 0.02f, 0.098f), new Vector3(0.07f, 0.085f, 0.06f), dark);
+                    RigKit.Part("Antenna", h, PrimitiveType.Cube, new Vector3(0.045f * s, 0.17f, 0.07f), new Vector3(0.012f, 0.14f, 0.012f), dark, new Vector3(30f, 0f, -18f * s));
+                    RigKit.GlowPart("Antenna Tip", h, PrimitiveType.Sphere, new Vector3(0.07f * s, 0.235f, 0.11f), new Vector3(0.04f, 0.025f, 0.04f), st.Glow);
+                }
+            }
+            Transform chest = ToonCharacter.Mount(Anim, HumanBodyBones.Chest, Vector3.zero, "Moth Chest");
+            if (chest != null)
+            {
+                RigKit.Part("Fluff Collar", chest, PrimitiveType.Sphere, new Vector3(0f, 0.15f, 0.01f), new Vector3(0.32f, 0.11f, 0.28f), fluff);
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    RigKit.Part("Wing", chest, PrimitiveType.Sphere, new Vector3(0.19f * s, 0.02f, -0.15f), new Vector3(0.36f, 0.48f, 0.02f), wing, new Vector3(0f, 25f * s, 18f * s));
+                    RigKit.Part("Wing Low", chest, PrimitiveType.Sphere, new Vector3(0.13f * s, -0.2f, -0.13f), new Vector3(0.2f, 0.26f, 0.018f), wing, new Vector3(0f, 20f * s, -10f * s));
+                }
+            }
+        }
+
+        /// <summary>Collapses the human head mesh (the people's own head replaces it). Animation never touches scale.</summary>
+        private void HideHumanHead()
+        {
+            Transform head = Anim.GetBoneTransform(HumanBodyBones.Head);
+            if (head != null) head.localScale = Vector3.one * 0.001f;
+        }
+
+        // ------------------------------------------------------------------ Driving
+
+        /// <summary>Called by FolkRig every frame with what the villager is doing.</summary>
+        public void Tick(float speed, FolkAct state, FolkAct act, float actAge, float actHold)
+        {
+            if (Anim == null) return;
+            Anim.SetFloat("Speed", speed, 0.15f, Time.deltaTime);
+            // A fresh gesture (wave, point, bow, hurt) plays through once.
+            if (act != FolkAct.Idle && actAge <= Time.deltaTime * 1.5f)
+            {
+                string g = StateFor(act);
+                if (g != null && g != "Locomotion")
+                {
+                    actState = g;
+                    actUntil = Time.time + (g == "Hit" ? 0.7f : 2.2f);
+                    Go(g);
+                    return;
+                }
+            }
+            if (actState != null && Time.time < actUntil) return;
+            actState = null;
+            Go(StateFor(state) ?? "Locomotion");
+        }
+
+        private static string StateFor(FolkAct a)
+        {
+            switch (a)
+            {
+                case FolkAct.Talk: return "Talk";
+                case FolkAct.Cheer: case FolkAct.Point: case FolkAct.Bow: return "Wave";
+                case FolkAct.Dance: return "Dance";
+                case FolkAct.Hurt: case FolkAct.Stunned: return "Hit";
+                default: return "Locomotion";
+            }
+        }
+
+        private void Go(string state)
+        {
+            if (state == shown) return;
+            shown = state;
+            Anim.CrossFadeInFixedTime(state, 0.25f);
+        }
+    }
+}

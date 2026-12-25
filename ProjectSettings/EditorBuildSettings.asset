@@ -21,6 +21,42 @@ EditorBuildSettings:
     path: Assets/_BloomBeyond/Scenes/Planets/Planet_1-2_Cinder4.unity
     guid: ebea0d2e2cb00234c9b63d4e2f7e5cba
   - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Story/Fight_1-2_EmberPass.unity
+    guid: ac748e3ea4340de47b9a17ac29d187c3
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Story/Fight_1-1_Hideout.unity
+    guid: 3fea83646509da94ebd0e0011517fbbf
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Story/Fight_1-2_ScorchCamp.unity
+    guid: e97b1d7d62f8c074e9f48799d300cf36
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Story/Fight_1-3_Belfry.unity
+    guid: bb790f5396fffd842b2f1fc1116eb01d
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Story/Fight_1-3_Gallery.unity
+    guid: 6a585074fb8f674469c278a8bab9eef1
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Story/Fight_1-3_Overture.unity
+    guid: a6b609c92ef70574eac2e3d3bb4e6c43
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Story/Fight_F_Barracks.unity
+    guid: 2401f594bdb418b4a9862a5e56583100
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Story/Fight_F_Echoes.unity
+    guid: 99ae92333c2adab41be5668201776575
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Story/Fight_F_Vanguard.unity
+    guid: b8a7864e39112c74e94477d8b7d81cae
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Arenas/Duel_1-2_Brakka.unity
+    guid: 63ade4300e02e6d4d8997eebfe2e62a3
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Arenas/Duel_1-3_Zephyra.unity
+    guid: dbce86bfb58442c448fa35ae233610ae
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Arenas/Duel_1-3_Kestrel.unity
+    guid: ce1bc911296e19349911b16eb29161f8
+  - enabled: 1
     path: Assets/_BloomBeyond/Scenes/Planets/Planet_1-3_WhisperRing.unity
     guid: ef6f70fee4c775c4db9d000d2e043ab8
   - enabled: 1

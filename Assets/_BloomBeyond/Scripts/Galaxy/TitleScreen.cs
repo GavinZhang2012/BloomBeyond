@@ -63,7 +63,8 @@ namespace BloomBeyond.Galaxy
         private static void StartNew()
         {
             GameFlow.Instance.NewGame();
-            SceneLoader.Load(Levels.GalaxyScene);
+            // Cutscene #1: the Hollow Core shatters into the three Star-Seeds. Skip returns straight to the game.
+            CutscenePlayer.Play("intro.mp4", () => SceneLoader.Load(Levels.GalaxyScene));
         }
     }
 }

@@ -59,7 +59,7 @@ namespace BloomBeyond.Galaxy
             foreach (Upgrade u in PlayerUpgrades.All) if (PlayerUpgrades.Has(u)) upgrades += (upgrades.Length > 0 ? ", " : "") + PlayerUpgrades.Name(u);
             Hud.SetInfo($"Power Cores: {flow.PowerCores}/{Levels.MainLevelCount}     Hearts: {flow.MaxHearts}     Moves: {string.Join(" ", moves)}" +
                         (upgrades.Length > 0 ? $"\nUpgrades: {upgrades}" : "") +
-                        "\nCoins buy extra hearts at the Bloom Station.");
+                        "\nSpend coins at the Bloom Station: hearts, upgrades, supplies and aura colors.");
         }
 
         private void Story()

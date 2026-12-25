@@ -17,6 +17,8 @@ namespace BloomBeyond.Combat.Mobs
         [SerializeField] private GameObject shell;
         [SerializeField] private Hurtbox hurtbox;
         [SerializeField] private float resetDelay = 1.2f;
+        [Tooltip("Swap the post-and-sack placeholder for the code-built training drone.")]
+        [SerializeField] private bool droneRig = true;
 
         private bool startArmored;
 
@@ -25,6 +27,15 @@ namespace BloomBeyond.Combat.Mobs
             base.Awake();
             if (hurtbox == null) hurtbox = GetComponentInChildren<Hurtbox>();
             startArmored = hurtbox != null && hurtbox.Armored;
+            if (droneRig)
+            {
+                Rigs.DummyRig rig = Rigs.DummyRig.Build(visual, Health, startArmored || shell != null);
+                if (rig != null)
+                {
+                    shell = rig.Shell;   // The drone's armor plates are the shell L cracks off now.
+                    GetComponent<HitFlash>()?.Refresh();
+                }
+            }
             if (hurtbox != null) hurtbox.ArmorBroken += OnShellBroken;
             Health.Died += () => StartCoroutine(Refill());
         }

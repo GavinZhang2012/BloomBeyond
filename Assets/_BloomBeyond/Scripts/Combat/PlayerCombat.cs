@@ -27,7 +27,7 @@ namespace BloomBeyond.Combat
     /// Older arena scenes only have the side / down hitboxes; the L hitbox is made here in code.
     /// </summary>
     [RequireComponent(typeof(PlayerController2D))]
-    public class PlayerCombat : MonoBehaviour, ISkillCooldowns
+    public partial class PlayerCombat : MonoBehaviour, ISkillCooldowns
     {
         [Header("J: Rush combo (uses the side swing; Down + J in the air = down-strike pogo)")]
         [SerializeField] private Hitbox sideHitbox;
@@ -50,7 +50,8 @@ namespace BloomBeyond.Combat
         [SerializeField] private float airHang = 0.28f;
 
         [Header("K: Seed Shot / Bloom Beam")]
-        [SerializeField] private float shotSpeed = 17f;
+        [SerializeField] private float shotSpeed = 17f;   // (Old ball speed; the tap beam uses BeamShotSpeed.)
+        private const float BeamShotSpeed = 42f;
         [Tooltip("K is a skill: seconds before it can be used again (a beam restarts it too).")]
         [SerializeField] private float kiSkillCooldown = 1.2f;
         [SerializeField] private float beamSpeed = 24f;
@@ -87,7 +88,21 @@ namespace BloomBeyond.Combat
         [SerializeField] private float gainHeavy = 15f;
         [SerializeField] private float gainReflect = 10f;
 
-        private enum Move { None, Rush, Heavy, Ultimate }
+        [Header("Look")]
+        [Tooltip("The energy color of the aura, slashes, sparks and ki: Gold (Super Saiyan) or Cyan (electric).")]
+        [SerializeField] private EnergyColor energyColor = EnergyColor.Gold;
+
+        [Header("Input buffer")]
+        [Tooltip("A press made while busy (mid-swing, hit-stop, dash, short cooldown) is kept this long and fires as soon as it can. " +
+                 "Game time, so a hit-stop freeze doesn't eat into it.")]
+        [SerializeField] private float bufferWindow = 0.16f;
+
+        private enum Move { None, Rush, Heavy, Ultimate, Combo }
+
+        // Buffered presses, in priority order (the earlier one wins when several are waiting).
+        // The combo versions (PlayerCombat.Combos.cs) are recorded instead of the plain press when their keys are held.
+        private enum Act { Ultimate, Aura, Meteor, Phantom, Barrage, Comet, Rising, Heavy, Ki, Rush, Count }
+        private readonly float[] pressedAt = { -1f, -1f, -1f, -1f, -1f, -1f, -1f, -1f, -1f, -1f };
 
         private PlayerController2D controller;
         private Health health;
@@ -95,6 +110,8 @@ namespace BloomBeyond.Combat
         private Hitbox heavyHitbox;
         private GameObject heavySlash;
         private Transform aura;
+        private DbzAura auraFx;
+        private readonly HashSet<Health> defeated = new HashSet<Health>();
         private Material petalMaterial, flashMaterial, seedMaterial, beamMaterial, auraMaterial;
 
         private Move current;
@@ -123,7 +140,7 @@ namespace BloomBeyond.Combat
                 case Skill.KiBlast: return Mathf.Max(0f, nextShot - Time.time);
                 case Skill.Heavy: return Mathf.Max(0f, nextHeavy - Time.time);
                 case Skill.Ultimate: return Mathf.Max(0f, nextUltimate - Time.time);
-                default: return 0f;
+                default: return PlayerSkills.IsCombo(skill) ? ComboCooldownLeft(skill) : 0f;
             }
         }
 
@@ -131,12 +148,16 @@ namespace BloomBeyond.Combat
         {
             switch (skill)
             {
-                case Skill.KiBlast: return kiSkillCooldown;
-                case Skill.Heavy: return heavySkillCooldown;
+                case Skill.KiBlast: return KiCooldown;
+                case Skill.Heavy: return HeavyCooldown;
                 case Skill.Ultimate: return ultimateCooldown;
-                default: return 0f;
+                default: return PlayerSkills.IsCombo(skill) ? ComboCooldownLength(skill) : 0f;
             }
         }
+
+        private static float SproutScale => Shop.Has(Shop.QuickSprout) ? Shop.QuickSproutCooldown : 1f;
+        private float KiCooldown => kiSkillCooldown * SproutScale;
+        private float HeavyCooldown => heavySkillCooldown * SproutScale;
 
         private void OnEnable() => PlayerSkills.Cooldowns = this;
         private void OnDisable() { if (ReferenceEquals(PlayerSkills.Cooldowns, this)) PlayerSkills.Cooldowns = null; }
@@ -150,57 +171,119 @@ namespace BloomBeyond.Combat
 
             sideHitbox.Team = Team.Player;
             downHitbox.Team = Team.Player;
-            sideHitbox.HitHurtbox += _ => OnRushHit(false);
-            downHitbox.HitHurtbox += _ => OnRushHit(true);
+            sideHitbox.HitHurtbox += h => OnRushHit(h, false);
+            downHitbox.HitHurtbox += h => OnRushHit(h, true);
             sideHitbox.HitProjectile += p => OnRushProjectile(p, false);
             downHitbox.HitProjectile += p => OnRushProjectile(p, true);
-            sideHitbox.HitBlocked += _ => OnBlocked(true, false);
-            downHitbox.HitBlocked += _ => OnBlocked(true, true);
+            sideHitbox.HitBlocked += h => OnBlocked(true, false, h, sideHitbox);
+            downHitbox.HitBlocked += h => OnBlocked(true, true, h, downHitbox);
             if (sideSlash != null) sideSlash.SetActive(false);
             if (downSlash != null) downSlash.SetActive(false);
 
             MakeMaterials();
+            _ = ImpactFx.GlowMaterial;   // Build the hit-spark materials now, not on the first hit.
+            if (GetComponent<ShopPerks>() == null) gameObject.AddComponent<ShopPerks>();   // Bloom Station upgrades and supplies.
 
             // The L hitbox is made in code, so the existing arena scenes work without a rebuild.
             heavyHitbox = MakeHitbox("Heavy Hitbox (L)", heavySize, heavyDamage, heavyKnockback, true, new Vector3(2.1f, 1.1f, 0.1f), out heavySlash);
             heavyHitbox.HitHurtbox += OnHeavyHit;
-            heavyHitbox.HitBlocked += _ => OnBlocked(false, false);
+            heavyHitbox.HitBlocked += h => OnBlocked(false, false, h, heavyHitbox);
             heavyHitbox.HitProjectile += p => p.Pop();
 
-            aura = MakeSphere("Charge Aura", transform, auraMaterial).transform;
-            aura.localPosition = new Vector3(0f, 0.8f, 1.8f);   // Behind the player (the camera looks down +Z), so it frames them.
-            aura.gameObject.SetActive(false);
+            // DBZ flame aura (replaces the old flat yellow disc). Lives at the feet; flames layer behind and in front.
+            ImpactFx.SetEnergy(energyColor);
+            var auraGo = new GameObject("DBZ Aura");
+            auraGo.transform.SetParent(transform, false);
+            auraGo.SetActive(false);   // Built inactive; switched on while charging / beam ready / ultimate.
+            auraFx = auraGo.AddComponent<DbzAura>();
+            aura = auraGo.transform;
 
             controller.GhostMaterial = beamMaterial;
-            controller.Chased += () => { airRushes = 0; chainStep = 0; };   // A chase starts a fresh air combo.
+            controller.Chased += () => { airRushes = 0; chainStep = 0; chasedAt = Time.time; };   // A chase starts a fresh air combo.
+            controller.Jumped += () => jumpedAt = Time.time;
             health.Damaged += _ => { Interrupt(); chainStep = 0; StopCharging(); kiHeld = false; };
         }
 
         private void Update()
         {
             if (controller.Grounded) airRushes = 0;
-            if (aura.gameObject.activeSelf)
-                aura.localScale = Vector3.one * (2.2f + Mathf.Sin(Time.time * 18f) * 0.12f + gauge.Fraction * 0.6f);
+            if (aura.gameObject.activeSelf && current != Move.Ultimate)
+                auraFx.Power = charging ? 0.8f + gauge.Fraction * 0.7f : 0.7f;   // Swells as the gauge fills.
 
             bool locked = health.IsDead || (GameFlow.Instance != null && GameFlow.Instance.InputLocked);
             if (locked)
             {
                 StopCharging();
                 kiHeld = false;
+                ClearBuffer();
                 return;
             }
 
+            RecordPresses();   // Always, even mid-dash or mid-move: that's what makes the buffer work.
             UpdateCharging();
             UpdateBeamHold();
-            if (controller.IsDashing || current == Move.Ultimate) return;   // Nothing cancels the ultimate.
+            if (current == Move.Ultimate) return;   // Nothing cancels the ultimate (presses stay buffered).
 
             // L, K, I and ; can cancel a J rush (that's how combos flow); nothing cancels L or the ultimate.
-            if (InputHelper.UltimatePressed) TryUltimate();
-            else if (InputHelper.AuraPressed) TryAura();
-            else if (InputHelper.HeavyPressed) { StopCharging(); TryHeavy(); }
-            else if (InputHelper.KiPressed) { StopCharging(); TryKi(); }
-            else if (InputHelper.AttackPressed) { StopCharging(); TryRush(); }
+            for (int i = 0; i < (int)Act.Count; i++)
+            {
+                if (pressedAt[i] < 0f) continue;
+                if (Time.time - pressedAt[i] > bufferWindow) { pressedAt[i] = -1f; continue; }   // Too old: dropped.
+                float at = pressedAt[i];
+                if (controller.IsDashing && !IsComboAct((Act)i)) continue;   // Mid-dash only a combo can cut in (it cancels the dash).
+                if (!Perform((Act)i)) continue;   // Not yet (busy / almost off cooldown): keep it buffered.
+                pressedAt[i] = -1f;
+                // Anything pressed BEFORE the move that just started is stale now; later presses chain after it.
+                for (int j = 0; j < (int)Act.Count; j++) if (pressedAt[j] >= 0f && pressedAt[j] <= at) pressedAt[j] = -1f;
+                break;
+            }
         }
+
+        private void RecordPresses()
+        {
+            float now = Time.time;
+            if (InputHelper.UltimatePressed) pressedAt[(int)Act.Ultimate] = now;
+            if (InputHelper.AuraPressed) pressedAt[(int)Act.Aura] = now;
+            if (InputHelper.DashPressed) shiftAt = now;
+            // Combo keys held: record the combo instead of the plain move (only once it's been learned).
+            if (InputHelper.HeavyPressed) pressedAt[(int)ComboOr(Act.Heavy)] = now;
+            if (InputHelper.KiPressed) pressedAt[(int)ComboOr(Act.Ki)] = now;
+            if (InputHelper.AttackPressed) pressedAt[(int)ComboOr(Act.Rush)] = now;
+        }
+
+        private void ClearBuffer()
+        {
+            for (int i = 0; i < pressedAt.Length; i++) pressedAt[i] = -1f;
+        }
+
+        /// <summary>True when the press is used up (the move started, or it can't happen soon); false = try again next frame.</summary>
+        private bool Perform(Act act)
+        {
+            switch (act)
+            {
+                case Act.Ultimate: return TryUltimate();
+                case Act.Aura: return TryAura();
+                case Act.Heavy:
+                    if (!CanStart) return false;
+                    StopCharging();
+                    return TryHeavy();
+                case Act.Ki:
+                    if (!CanStart) return false;
+                    StopCharging();
+                    return TryKi();
+                case Act.Meteor: case Act.Phantom: case Act.Barrage: case Act.Comet: case Act.Rising:
+                    if (!CanStart) return false;
+                    StopCharging();
+                    return TryCombo(act);
+                default:
+                    if (!CanStart) return false;
+                    StopCharging();
+                    return TryRush();
+            }
+        }
+
+        /// <summary>A skill on cooldown: keep the press only if it's ready within the buffer window.</summary>
+        private bool CooldownTooLong(float readyAt) => readyAt - Time.time > bufferWindow;
 
         /// <summary>A fresh air combo (bouncy mushrooms, energy rings).</summary>
         public void ResetAirCombo()
@@ -248,6 +331,7 @@ namespace BloomBeyond.Combat
         private void Interrupt()
         {
             if (current == Move.Ultimate) EndUltimate();
+            if (current == Move.Combo) EndCombo();
             if (running != null) StopCoroutine(running);
             running = null;
             current = Move.None;
@@ -278,9 +362,10 @@ namespace BloomBeyond.Combat
         // J: Rush combo (+ Down + J pogo)
         // =====================================================================
 
-        private void TryRush()
+        private bool TryRush()
         {
-            if (!CanStart || Time.time < nextRush || !Unlocked(Skill.Rush)) return;
+            if (!CanStart || Time.time < nextRush) return false;   // Mid-swing: buffered, fires the moment it can.
+            if (!Unlocked(Skill.Rush)) return true;
 
             bool down = !controller.Grounded && InputHelper.Move.y < -0.5f;
             if (down)
@@ -288,18 +373,20 @@ namespace BloomBeyond.Combat
                 chainStep = 0;
                 nextRush = Time.time + rushCooldown * 2f;
                 StartMove(Move.Rush, Swing(true, false));
-                return;
+                return true;
             }
             if (!controller.Grounded)
             {
-                if (airRushes >= rushHits) return;   // Land (or chase) to rush again.
+                if (airRushes >= rushHits) return true;   // Land (or chase) to rush again.
                 airRushes++;
             }
 
-            chainStep = Time.time <= chainExpires && chainStep < rushHits ? chainStep + 1 : 1;
+            // A buffered press counts as on time for the chain (it was pressed inside the window).
+            chainStep = Time.time <= chainExpires + bufferWindow && chainStep < rushHits ? chainStep + 1 : 1;
             bool finisher = chainStep == rushHits;
             nextRush = Time.time + (finisher ? finisherCooldown : rushCooldown);
             StartMove(Move.Rush, Swing(false, finisher));
+            return true;
         }
 
         private IEnumerator Swing(bool down, bool finisher)
@@ -324,7 +411,28 @@ namespace BloomBeyond.Combat
             }
 
             hitbox.Activate();
-            if (slash != null) slash.SetActive(true);
+            // Anime slash crescents instead of the old glowing pill: alternate high-to-low and low-to-high so a
+            // rush reads as separate strikes; the finisher is a big wide sweep.
+            if (down)
+            {
+                SlashArc.Swing(transform, new Vector2(0f, 0.55f), 0.95f, Mirror(205f), Mirror(335f), 0.3f);
+                controller.Pose(new Vector2(0.82f, 1.22f), 0f, 0f);   // Stretch down into the pogo.
+                controller.Rig?.DownStrike();
+            }
+            else if (finisher)
+            {
+                SlashArc.Swing(transform, new Vector2(controller.Facing * 0.4f, 0.95f), 1.2f, Mirror(95f), Mirror(-85f), 0.42f);
+                controller.Pose(new Vector2(1.38f, 0.78f), 0.45f, 20f);   // Big lunge, low and long.
+                controller.Rig?.Kick();   // The finisher is a flying kick.
+            }
+            else
+            {
+                bool high = chainStep % 2 == 1;
+                SlashArc.Swing(transform, new Vector2(controller.Facing * 0.45f, 0.9f), 0.85f,
+                               Mirror(high ? 70f : -60f), Mirror(high ? -65f : 72f), 0.28f);
+                controller.Pose(new Vector2(1.22f, 0.86f), 0.28f, high ? 12f : 8f);
+                controller.Rig?.Punch(chainStep);   // Alternating jabs.
+            }
             Sfx.Play(SfxType.Swing, finisher ? 0.35f : 0.22f);
 
             yield return new WaitForSeconds(down ? activeTime : rushActive);
@@ -336,12 +444,17 @@ namespace BloomBeyond.Combat
             running = null;
         }
 
-        private void OnRushHit(bool down)
+        private void OnRushHit(Hurtbox target, bool down)
         {
             gauge.Add(finisherSwing ? gainRush * 1.5f : gainRush);
-            Sfx.Play(SfxType.Hit, 0.45f);
-            TimeControl.HitStop(finisherSwing ? TimeControl.StopMedium : TimeControl.StopLight);
-            ArenaCamera.Shake(finisherSwing ? 0.18f : 0.08f, 0.1f);
+            Sfx.Play(SfxType.Hit, finisherSwing ? 0.55f : 0.45f, finisherSwing ? 0.85f : Random.Range(0.95f, 1.1f));
+            Vector2 dir = down ? Vector2.down : new Vector2(controller.Facing, finisherSwing ? 0.2f : 0f);
+            Vector2 at = ContactPoint(target, down ? downHitbox : sideHitbox);
+            HitFeedback.Play(at, dir, finisherSwing ? ImpactTier.Medium : ImpactTier.Light);
+            // A sharp diagonal cut across the target, alternating / and \ through the rush.
+            float cut = down ? 90f : (chainStep % 2 == 1 ? -38f : 38f) * controller.Facing;
+            SlashArc.Cut(at, cut, finisherSwing ? 2.2f : 1.4f, finisherSwing ? 0.3f : 0.2f);
+            CheckDefeat(target);
             if (down) controller.Bounce(pogoBounce);
             else if (!controller.Grounded) controller.Hang(airHang);   // Air combo: stay up there.
             else controller.Recoil(-controller.Facing * (finisherSwing ? hitRecoil : hitRecoil * 0.4f));
@@ -352,10 +465,13 @@ namespace BloomBeyond.Combat
             if (projectile.TryReflect(Team.Player))
             {
                 gauge.Add(gainReflect);
-                TimeControl.HitStop(TimeControl.StopHeavy);
-                ArenaCamera.Shake(0.2f, 0.12f);
+                HitFeedback.Play(projectile.transform.position, new Vector2(controller.Facing, 0f), ImpactTier.Medium);
             }
-            else projectile.Pop();
+            else
+            {
+                ImpactFx.Spawn(projectile.transform.position, new Vector2(controller.Facing, 0f), ImpactTier.Clank);
+                projectile.Pop();
+            }
             if (down && swingingDown) controller.Bounce(pogoBounce);
         }
 
@@ -363,22 +479,24 @@ namespace BloomBeyond.Combat
         // K: Seed Shot (tap) / Bloom Beam (hold, or Down + K)
         // =====================================================================
 
-        private void TryKi()
+        private bool TryKi()
         {
-            if (!CanStart || !Unlocked(Skill.KiBlast)) return;
-            if (Time.time < nextShot) return;   // K is a skill: wait for the cooldown (the HUD shows it).
+            if (!CanStart) return false;
+            if (!Unlocked(Skill.KiBlast)) return true;
+            if (Time.time < nextShot) return CooldownTooLong(nextShot);   // K is a skill: wait for the cooldown (the HUD shows it).
             if (InputHelper.Move.y < -0.5f && gauge.Value >= beamCost)
             {
                 Interrupt();
                 TryBeam();
-                return;
+                return true;
             }
             Interrupt();
-            nextShot = Time.time + kiSkillCooldown;
+            nextShot = Time.time + KiCooldown;
             FireShot(false);
             kiHeld = true;   // Keep holding for a beam.
             beamCharged = false;
             kiPressedAt = Time.time;
+            return true;
         }
 
         private void UpdateBeamHold()
@@ -413,7 +531,7 @@ namespace BloomBeyond.Combat
         {
             if (gauge.Value < beamCost) return false;
             gauge.Add(-beamCost);
-            nextShot = Time.time + kiSkillCooldown;   // A beam restarts K's cooldown.
+            nextShot = Time.time + KiCooldown;   // A beam restarts K's cooldown.
             FireShot(true);
             if (!charging) aura.gameObject.SetActive(false);
             return true;
@@ -424,42 +542,74 @@ namespace BloomBeyond.Combat
             var go = new GameObject(beam ? "Bloom Beam" : "Seed Shot");
             go.layer = gameObject.layer;
             go.transform.position = (Vector2)transform.position + new Vector2(controller.Facing * 0.8f, 0.85f);
-            float radius = beam ? 0.55f : 0.2f;
-            var circle = go.AddComponent<CircleCollider2D>();
-            circle.radius = radius;
-            circle.isTrigger = true;
+            float radius = beam ? 0.55f : 0.18f;
+            if (beam)
+            {
+                var circle = go.AddComponent<CircleCollider2D>();
+                circle.radius = radius;
+                circle.isTrigger = true;
+            }
+            else
+            {
+                // The tap shot is a fast thin beam: a long hitbox trailing behind the tip, so it can't skip past anything.
+                var capsule = go.AddComponent<CapsuleCollider2D>();
+                capsule.direction = CapsuleDirection2D.Horizontal;
+                capsule.size = new Vector2(1.5f, 0.36f);
+                capsule.offset = new Vector2(-controller.Facing * 0.6f, 0f);
+                capsule.isTrigger = true;
+            }
             go.AddComponent<Rigidbody2D>().bodyType = RigidbodyType2D.Kinematic;
 
             var hitbox = go.AddComponent<Hitbox>();
             hitbox.Team = Team.Player;
-            hitbox.Damage = beam ? beamDamage : 1;
+            int thorn = Shop.Has(Shop.ThornSeeds) ? 1 : 0;
+            hitbox.Damage = (beam ? beamDamage : 1) + thorn;
             hitbox.Knockback = beam ? 10f : 3f;
             var shot = go.AddComponent<Projectile>();
-            shot.Configure(0f, false, radius, beam ? 0.9f : 1.2f, beam);
+            shot.Configure(0f, false, radius, beam ? 0.9f : 0.6f, beam);
 
-            var look = MakeSphere("Visual", go.transform, beam ? beamMaterial : seedMaterial);
-            look.transform.localScale = beam ? new Vector3(2.6f, 1.1f, 0.8f) : new Vector3(0.5f, 0.36f, 0.36f);
-
-            hitbox.HitHurtbox += _ =>
+            Vector2 shotDir = new Vector2(controller.Facing, 0f);
+            // Tap: a thin white-hot beam streaking out. Bloom Beam (hold): the big ki orb with its rim and trail.
+            bool styled = beam ? KiOrbFx.Attach(go, shot, shotDir, true) != null : KiBeamFx.Attach(go, shot, shotDir, 2.4f) != null;
+            if (!styled)
             {
+                var look = MakeSphere("Visual", go.transform, beam ? beamMaterial : seedMaterial);   // Fallback look.
+                look.transform.localScale = beam ? new Vector3(2.6f, 1.1f, 0.8f) : new Vector3(0.5f, 0.36f, 0.36f);
+            }
+            // Thrust the palm forward, then the recoil shoves the body back.
+            if (beam) controller.Pose(new Vector2(0.8f, 1.18f), -0.42f, -15f);
+            else controller.Pose(new Vector2(0.88f, 1.1f), -0.22f, -9f);
+            controller.Rig?.Ki(beam);   // Both palms thrust out.
+
+            hitbox.HitHurtbox += target =>
+            {
+                CheckDefeat(target);
                 Sfx.Play(SfxType.Hit, beam ? 0.5f : 0.3f);
-                TimeControl.HitStop(beam ? TimeControl.StopMedium : TimeControl.StopLight * 0.6f);
-                if (beam) ArenaCamera.Shake(0.2f, 0.15f);
+                if (beam) HitFeedback.Play(ContactPoint(target, hitbox), shotDir, ImpactTier.Medium);
+                else
+                {
+                    // Seed shots are spammy: sparks and a tiny stop, no camera kick.
+                    ImpactFx.Spawn(ContactPoint(target, hitbox), shotDir, ImpactTier.Light);
+                    TimeControl.HitStop(TimeControl.StopLight * 0.6f);
+                }
             };
             hitbox.HitProjectile += enemyShot =>
             {
                 // Clash! The shots cancel out (a beam keeps going).
+                Vector2 at = enemyShot.transform.position;
                 enemyShot.Pop();
-                if (beam) { TimeControl.HitStop(TimeControl.StopHeavy); ArenaCamera.Shake(0.25f, 0.15f); Sfx.Play(SfxType.Clank, 0.5f); }
-                else shot.Pop();
+                if (beam) { HitFeedback.Play(at, shotDir, ImpactTier.Heavy); Sfx.Play(SfxType.Clank, 0.5f); }
+                else { ImpactFx.Spawn(at, shotDir, ImpactTier.Clank); shot.Pop(); }
             };
 
-            shot.Launch(new Vector2(controller.Facing * (beam ? beamSpeed : shotSpeed), 0f), Team.Player, transform);
+            shot.Launch(new Vector2(controller.Facing * (beam ? beamSpeed : Mathf.Max(shotSpeed, BeamShotSpeed)), 0f), Team.Player, transform);
             Sfx.Play(beam ? SfxType.Wave : SfxType.Spit, beam ? 0.55f : 0.3f);
             if (beam)
             {
                 controller.Recoil(-controller.Facing * 5f);   // Kickback.
-                ArenaCamera.Shake(0.15f, 0.12f);
+                ArenaCamera.Shake(0.15f, 0.12f, Vector2.right);
+                ArenaCamera.Kick(new Vector2(-controller.Facing, 0f), 0.12f);   // Recoil: the view jolts back, opposite the beam.
+                ImpactFx.Spawn(go.transform.position, new Vector2(controller.Facing, 0f), ImpactTier.Light);   // Muzzle flash.
             }
         }
 
@@ -467,25 +617,31 @@ namespace BloomBeyond.Combat
         // L: Vanish Strike
         // =====================================================================
 
-        private void TryHeavy()
+        private bool TryHeavy()
         {
-            if (!CanStart || Time.time < nextHeavy || !Unlocked(Skill.Heavy)) return;
-            nextHeavy = Time.time + heavySkillCooldown;
+            if (!CanStart) return false;
+            if (!Unlocked(Skill.Heavy)) return true;
+            if (Time.time < nextHeavy) return CooldownTooLong(nextHeavy);
+            nextHeavy = Time.time + HeavyCooldown;
             chainStep = 0;
             StartMove(Move.Heavy, Heavy());
+            return true;
         }
 
         private IEnumerator Heavy()
         {
+            // Crouch: coil down and lean back for the wind-up...
+            controller.Pose(new Vector2(1.3f, 0.68f), -0.15f, -8f);
+            controller.Rig?.HeavyCrouch();   // DBZ crouch: fist cocked back.
             yield return new WaitForSeconds(heavyWindup);   // A short wind-up so it reads as heavy.
 
             heavyHitbox.transform.localPosition = new Vector3(controller.Facing * heavyReach, 0.75f, 0f);
-            if (heavySlash != null)
-            {
-                heavySlash.transform.localRotation = Quaternion.Euler(0f, 0f, controller.Facing > 0 ? -30f : 30f);
-                heavySlash.SetActive(true);
-            }
             heavyHitbox.Activate();
+            // ...then VANISH forward: a long thin stretch, a hard lean, ghosts left behind, a huge crescent.
+            controller.Ghosts(3, 0.03f);
+            controller.Pose(new Vector2(1.6f, 0.66f), 0.75f, 26f);
+            controller.Rig?.HeavyStrike();
+            SlashArc.Swing(transform, new Vector2(controller.Facing * 0.7f, 0.85f), 1.45f, Mirror(120f), Mirror(-70f), 0.55f);
             if (controller.Grounded) controller.Recoil(controller.Facing * 6f);   // Lunge into it.
             Sfx.Play(SfxType.Swing, 0.5f);
 
@@ -501,9 +657,13 @@ namespace BloomBeyond.Combat
         {
             gauge.Add(gainHeavy);
             Sfx.Play(SfxType.Break, 0.5f);
-            TimeControl.HitStop(TimeControl.StopHeavy);
-            ArenaCamera.Shake(0.3f, 0.18f);
-            if (hurtbox.Health == null) return;
+            Sfx.Play(SfxType.Hit, 0.4f, 0.7f);   // A low thump under the crack.
+            Vector2 at = ContactPoint(hurtbox, heavyHitbox);
+            HitFeedback.Play(at, new Vector2(controller.Facing, 0.25f), ImpactTier.Heavy);   // Starburst + hit-stop.
+            ImpactFx.Smash(at, FeetY(hurtbox), 1f);                                          // Dust burst + 2-frame flash.
+            SlashArc.Cut(at, -30f * controller.Facing, 2.6f, 0.34f);
+            bool killed = CheckDefeat(hurtbox);
+            if (hurtbox.Health == null || killed) return;
             hurtbox.Health.GetComponent<IStunnable>()?.Stun(heavyStun);
             if (controller.CanDash) controller.SetChaseTarget(hurtbox.Health.transform);   // Shift now = chase!
             if (!controller.Grounded) controller.Hang(airHang);
@@ -513,21 +673,24 @@ namespace BloomBeyond.Combat
         // I: Charge Aura (hold) / Star-Bloom Burst (tap when full)
         // =====================================================================
 
-        private void TryAura()
+        private bool TryAura()
         {
             if (gauge.Full && PlayerSkills.Has(Skill.Burst))
             {
-                if (CanStart) Burst();
-                return;
+                if (!CanStart) return false;   // Mid-move: burst as soon as it ends.
+                Burst();
+                return true;
             }
-            if (!PlayerSkills.CanCharge) { Unlocked(Skill.Charge); return; }   // (Shows the "locked" toast.)
-            if (gauge.Full) { Toast("Bloom Energy is full! Spend it on a Bloom Beam (hold K)"); return; }
+            if (!PlayerSkills.CanCharge) { Unlocked(Skill.Charge); return true; }   // (Shows the "locked" toast.)
+            if (gauge.Full) { Toast("Bloom Energy is full! Spend it on a Bloom Beam (hold K)"); return true; }
+            if (!InputHelper.AuraHeld && !devCharging) return true;   // A buffered tap that was already let go: nothing to charge.
             Interrupt();
             charging = true;
             toldFull = false;
             controller.Rooted = true;
             aura.gameObject.SetActive(true);
             Sfx.Play(SfxType.Rumble, 0.35f);
+            return true;
         }
 
         private void UpdateCharging()
@@ -588,9 +751,10 @@ namespace BloomBeyond.Combat
             }
 
             BloomBurstFx.Spawn(center, burstRadius, petalMaterial, flashMaterial);
+            ImpactFx.Spawn(center, Vector2.zero, ImpactTier.Heavy);   // Cyan shock ring + arcs under the petals.
             Sfx.Play(SfxType.Chime, 0.6f);
             Sfx.Play(SfxType.Wave, 0.4f);
-            TimeControl.HitStop(TimeControl.StopHeavy);
+            TimeControl.HitStop(TimeControl.StopSmash);
             ArenaCamera.Shake(0.5f, 0.3f);
         }
 
@@ -620,6 +784,8 @@ namespace BloomBeyond.Combat
                         if (hurtbox.BreakableByHeavy) hurtbox.BreakArmor();
                     }
                     Vector2 away = (Vector2)col.bounds.center - center;
+                    Health victim = hurtbox.Health;
+                    ImpactFx.Spawn(col.ClosestPoint(center), away, ignoreArmor ? ImpactTier.Medium : ImpactTier.Light);
                     hurtbox.Health.TakeDamage(new DamageInfo
                     {
                         Amount = damage,
@@ -629,7 +795,8 @@ namespace BloomBeyond.Combat
                         Instigator = gameObject,
                         Heavy = true,
                     });
-                    hurtbox.Health.GetComponent<IStunnable>()?.Stun(stun);
+                    victim.GetComponent<IStunnable>()?.Stun(stun);
+                    CheckDefeat(hurtbox);
                     continue;
                 }
                 var projectile = col.GetComponentInParent<Projectile>();
@@ -641,20 +808,22 @@ namespace BloomBeyond.Combat
         // ; : Bloom Supernova (ultimate skill)
         // =====================================================================
 
-        private void TryUltimate()
+        private bool TryUltimate()
         {
-            if (!Unlocked(Skill.Ultimate)) return;
+            if (!Unlocked(Skill.Ultimate)) return true;
             if (Time.time < nextUltimate)
             {
+                if (!CooldownTooLong(nextUltimate)) return false;
                 Toast($"Bloom Supernova is recharging ({Mathf.CeilToInt(nextUltimate - Time.time)}s)");
-                return;
+                return true;
             }
-            if (!CanStart) return;
+            if (!CanStart) return false;
             StopCharging();
             kiHeld = false;
             chainStep = 0;
             nextUltimate = Time.time + ultimateCooldown;
             StartMove(Move.Ultimate, Ultimate());
+            return true;
         }
 
         private IEnumerator Ultimate()
@@ -669,7 +838,7 @@ namespace BloomBeyond.Combat
             Sfx.Play(SfxType.Roar, 0.4f, 1.4f);
             for (float t = 0f; t < ultimateWindup; t += Time.deltaTime)
             {
-                aura.localScale = Vector3.one * Mathf.Lerp(2.2f, 5f, t / ultimateWindup);
+                auraFx.Power = Mathf.Lerp(1.2f, 2.3f, t / ultimateWindup);
                 ArenaCamera.Shake(0.06f + 0.2f * t / ultimateWindup, 0.05f);
                 yield return null;
             }
@@ -680,8 +849,7 @@ namespace BloomBeyond.Combat
             BloomBurstFx.Spawn(center, ultimateRadius, flashMaterial, petalMaterial);
             Sfx.Play(SfxType.Wave, 0.7f, 0.8f);
             Sfx.Play(SfxType.Chime, 0.6f, 0.7f);
-            TimeControl.HitStop(TimeControl.StopHeavy * 1.6f);
-            ArenaCamera.Shake(0.9f, 0.45f);
+            HitFeedback.Play(center, Vector2.zero, ImpactTier.Ultimate);
 
             yield return new WaitForSeconds(0.35f);   // A breath after the blast, still safe.
             EndUltimate();
@@ -701,12 +869,52 @@ namespace BloomBeyond.Combat
         // =====================================================================
 
         /// <summary>The attack bounced off armor: a clank and a push back (a down-strike still bounces).</summary>
-        private void OnBlocked(bool isRush, bool down)
+        private void OnBlocked(bool isRush, bool down, Hurtbox target, Hitbox from)
         {
             Sfx.Play(SfxType.Clank, 0.5f);
-            TimeControl.HitStop(TimeControl.StopLight);
+            // White sparks only (no cyan): reads as "that bounced off", not "that landed".
+            HitFeedback.Play(ContactPoint(target, from), down ? Vector2.up : new Vector2(-controller.Facing, 0.3f), ImpactTier.Clank);
             if (isRush && down) controller.Bounce(pogoBounce);
             else controller.Recoil(-controller.Facing * hitRecoil * 1.5f);
+        }
+
+        /// <summary>
+        /// If that hit just took the enemy down: the big anime finish (starburst, dust burst, 2-frame flash,
+        /// a longer freeze). Once per enemy. Returns true if it was a defeat.
+        /// </summary>
+        private bool CheckDefeat(Hurtbox target)
+        {
+            Health h = target != null ? target.Health : null;
+            defeated.RemoveWhere(x => x == null || !x.IsDead);   // Respawned dummies can be defeated again.
+            if (h == null || !h.IsDead || !defeated.Add(h)) return false;
+            Collider2D col = target.GetComponent<Collider2D>();
+            Vector2 center = col != null ? (Vector2)col.bounds.center : (Vector2)h.transform.position;
+            HitFeedback.Play(center, new Vector2(controller.Facing, 0.3f), ImpactTier.Heavy);
+            ImpactFx.Smash(center, FeetY(target), 1.3f);
+            return true;
+        }
+
+        private static float FeetY(Hurtbox target)
+        {
+            Collider2D col = target != null ? target.GetComponent<Collider2D>() : null;
+            return col != null ? col.bounds.min.y : target != null ? target.transform.position.y : 0f;
+        }
+
+        /// <summary>An angle for the right-facing pose, mirrored when facing left.</summary>
+        private float Mirror(float degrees) => controller.Facing > 0 ? degrees : 180f - degrees;
+
+        private void OnValidate()
+        {
+            if (Application.isPlaying) ImpactFx.SetEnergy(energyColor);   // Switch Gold / Cyan live in Play mode.
+        }
+
+        /// <summary>Where a blow from 'from' meets the target: its nearest edge, nudged a little inside.</summary>
+        private static Vector2 ContactPoint(Hurtbox target, Hitbox from)
+        {
+            Vector2 origin = from != null ? (Vector2)from.transform.position : Vector2.zero;
+            Collider2D col = target != null ? target.GetComponent<Collider2D>() : null;
+            if (col == null || !col.enabled) return origin;
+            return Vector2.Lerp(col.ClosestPoint(origin), col.bounds.center, 0.25f);
         }
 
         private Hitbox MakeHitbox(string name, Vector2 size, int damage, float knockback, bool heavy, Vector3 slashScale, out GameObject slash)
@@ -732,7 +940,7 @@ namespace BloomBeyond.Combat
                 slash.transform.localScale = slashScale;
                 slash.SetActive(false);
                 var r = slash.GetComponent<Renderer>();
-                if (r != null && heavy) r.sharedMaterial = Tinted(r.sharedMaterial, new Color(2.4f, 1.4f, 0.4f));   // Amber for L.
+                if (r != null && heavy) r.sharedMaterial = Tinted(r.sharedMaterial, new Color(0.5f, 2.2f, 3.4f));   // Hot cyan for L (its white-hot core is copied from the side slash).
             }
             return hitbox;
         }
@@ -746,6 +954,25 @@ namespace BloomBeyond.Combat
             seedMaterial = Tinted(baseMat, new Color(1.2f, 3f, 1f));        // Bright green seed.
             beamMaterial = Tinted(baseMat, new Color(1.4f, 2.6f, 3f));      // Cyan-white beam / afterimages.
             auraMaterial = Tinted(baseMat, new Color(1.6f, 1.3f, 0.35f));   // Golden aura.
+
+            // Sci-fi swings: an electric-cyan swoosh with a thin white-hot blade of light down the middle.
+            slashMaterial = Tinted(baseMat, new Color(0.05f, 1.4f, 2.9f));   // Low red keeps it cyan after tonemapping.
+            slashCoreMaterial = Tinted(baseMat, new Color(3.6f, 3.7f, 4f));
+            StyleSlash(sideSlash);
+            StyleSlash(downSlash);
+        }
+
+        private Material slashMaterial, slashCoreMaterial;
+
+        private void StyleSlash(GameObject slash)
+        {
+            if (slash == null || slashMaterial == null) return;
+            var r = slash.GetComponent<Renderer>();
+            if (r != null) r.sharedMaterial = slashMaterial;   // A runtime copy: the FX_Slash asset is untouched.
+            if (slash.transform.Find("Hot Core") != null) return;
+            GameObject core = MakeSphere("Hot Core", slash.transform, slashCoreMaterial);
+            core.transform.localPosition = new Vector3(0.04f, 0f, -0.4f);   // Just in front of the swoosh.
+            core.transform.localScale = new Vector3(0.86f, 0.2f, 1f);
         }
 
         private static GameObject MakeSphere(string name, Transform parent, Material mat)

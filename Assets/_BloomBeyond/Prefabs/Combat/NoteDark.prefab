@@ -207,6 +207,7 @@ MonoBehaviour:
   knockback: 7
   activeOnStart: 0
   continuous: 0
+  heavy: 0
 --- !u!114 &7872720958194718481
 MonoBehaviour:
   m_ObjectHideFlags: 0

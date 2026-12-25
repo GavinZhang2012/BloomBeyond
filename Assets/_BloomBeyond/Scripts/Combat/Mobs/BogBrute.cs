@@ -38,10 +38,16 @@ namespace BloomBeyond.Combat.Mobs
         private float stateUntil, nextCharge;
         private Vector3 home;
 
+        /// <summary>Walk / Windup / Charge / Recover / Pounce / Flee / Frozen (read by the character rig).</summary>
+        public string StateName => state.ToString();
+        [Tooltip("Swap the placeholder body for the code-built character rig (FolkRig).")]
+        [SerializeField] private bool characterRig = true;
+
         protected override void Awake()
         {
             base.Awake();
             home = transform.position;
+            if (characterRig) Rigs.FolkAuto.ForBrute(this, visual, tell);
         }
 
         protected override void Start()

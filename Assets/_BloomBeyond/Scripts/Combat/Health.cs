@@ -34,6 +34,14 @@ namespace BloomBeyond.Combat
 
         public bool IsInvulnerable => Invincible || Time.time < invulnerableUntil;
 
+        /// <summary>Seconds of i-frames after a hit (the Iron Bark upgrade makes the player's longer).</summary>
+        public float InvulnerableSeconds { get => invulnerableSeconds; set => invulnerableSeconds = Mathf.Max(0f, value); }
+
+        /// <summary>
+        /// Asked when a hit would knock this out. Return true to survive (the callback heals: a Revive Seed).
+        /// </summary>
+        public Func<bool> LastChance;
+
         private float invulnerableUntil;
 
         private void Awake() => Current = maxHealth;
@@ -48,6 +56,12 @@ namespace BloomBeyond.Combat
             invulnerableUntil = Time.time + invulnerableSeconds;
 
             Damaged?.Invoke(info);   // "?." = only call if anyone is listening.
+            if (Current == 0 && LastChance != null && LastChance())
+            {
+                invulnerableUntil = Time.time + Mathf.Max(invulnerableSeconds, 1.5f);   // A moment to recover.
+                Changed?.Invoke();
+                return true;
+            }
             Changed?.Invoke();
             if (Current == 0) Died?.Invoke();
             return true;
@@ -57,6 +71,13 @@ namespace BloomBeyond.Combat
         {
             if (IsDead) return;
             Current = Mathf.Min(maxHealth, Current + amount);
+            Changed?.Invoke();
+        }
+
+        /// <summary>Brings it back from 0 (a Revive Seed, from inside LastChance).</summary>
+        public void Revive(int amount)
+        {
+            Current = Mathf.Clamp(amount, 1, maxHealth);
             Changed?.Invoke();
         }
 

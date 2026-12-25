@@ -44,8 +44,10 @@ namespace BloomBeyond.Core
             GameFlow.Instance.InputLocked = false;
             Dialogue.Stop();
             Hud.ClearScene();
+            Combat.Mobs.Mob.HoldAll = false;
             GameFlow.Instance.Save();
             yield return SceneManager.LoadSceneAsync(sceneName);
+            Hud.HideStickyBanner();   // Anything the OLD scene put up during the load (e.g. a late KNOCKED OUT) goes.
 
             Hud.FadeTo(0f, 0.45f);
             busy = false;

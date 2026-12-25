@@ -7,6 +7,7 @@ namespace BloomBeyond.Explore
     /// <summary>
     /// A cracked boulder (Cinder-4). Hit it with your blade (J, or E when close) a few times to smash it.
     /// It's solid until then, so boulders can block a path.
+    /// With a saveId it stays smashed (saved), so leaving the planet for a side fight doesn't undo your work.
     /// </summary>
     public class Breakable : MonoBehaviour, IHittable, IInteractable
     {
@@ -15,6 +16,8 @@ namespace BloomBeyond.Explore
         [SerializeField] private string message = "Boulder smashed!";
         [SerializeField] private Transform visual;
         [SerializeField] private GameObject breakEffect;
+        [Tooltip("If set, stays smashed for good once smashed (saved as story flag 'broken:<id>').")]
+        [SerializeField] private string saveId;
 
         private int left;
         private float shake;
@@ -25,7 +28,13 @@ namespace BloomBeyond.Explore
         {
             left = hits;
             if (visual != null) basePos = visual.localPosition;
-            if (countsForObjective && PlanetStage.Instance != null && PlanetStage.Instance.StartedCleared) gameObject.SetActive(false);
+            if (countsForObjective && PlanetStage.Instance != null && PlanetStage.Instance.StartedCleared) { gameObject.SetActive(false); return; }
+            if (!string.IsNullOrEmpty(saveId) && StoryFlags.Has("broken:" + saveId))
+            {
+                broken = true;   // Smashed on an earlier visit: gone, and it still counts.
+                if (countsForObjective && PlanetStage.Instance != null) PlanetStage.Instance.RestoreProgress();
+                gameObject.SetActive(false);
+            }
         }
 
         public string GetPrompt(PlayerInteractor player) => broken ? null : "[J] Smash the cracked boulder";
@@ -49,6 +58,7 @@ namespace BloomBeyond.Explore
                 fx.SetActive(true);
                 Destroy(fx, 2f);
             }
+            if (!string.IsNullOrEmpty(saveId)) StoryFlags.Set("broken:" + saveId);
             if (countsForObjective && PlanetStage.Instance != null) PlanetStage.Instance.AddProgress(message);
             gameObject.SetActive(false);
         }

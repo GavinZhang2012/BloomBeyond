@@ -83,12 +83,15 @@ namespace BloomBeyond.Core
             Dialogue.Finish();
             yield return new WaitForSecondsRealtime(0.5f);
             yield return Capture("02_galaxy");
+            yield return TestShop();
 
             yield return TestColdOpen();
 
             foreach (LevelInfo level in Levels.All)
             {
                 yield return TestPlanet(level);
+                if (level.Id == "1-2") yield return TestEmberPass();
+                yield return TestGauntlets(level);
                 yield return TestArena(level);
             }
 
@@ -150,6 +153,220 @@ namespace BloomBeyond.Core
             }
         }
 
+        /// <summary>Cinder-4's middle: the lava maze, the Ember Pass fight (waves, Clinker's slag shell), and back.</summary>
+        private IEnumerator TestEmberPass()
+        {
+            yield return Go(Levels.Get("1-2").PlanetScene, 3f);
+            Dialogue.Finish();
+            GameFlow.Instance.InputLocked = false;
+            PlanetStage stage = PlanetStage.Instance;
+            var door = FindAnyObjectByType<FightDoor>();
+            GameObject maze = GameObject.Find("The Ember Maze");
+            Log($"1-2 maze: maze pieces {(maze != null ? maze.transform.childCount : 0)}, pass door {door != null}, done already {door?.Done} (False)");
+            if (door == null || stage == null) yield break;
+
+            // A look into the maze from its entrance.
+            stage.Player.Teleport(new Vector3(-1.5f, 0.2f, 31.4f), 0f);
+            yield return new WaitForSecondsRealtime(1.5f);
+            Log($"1-2 maze: at the entrance, grounded {stage.Player.Grounded}");
+            yield return Capture("1-2_m_maze");
+            stage.Player.Teleport(new Vector3(1.5f, 0.2f, 47f), 0f);
+            yield return new WaitForSecondsRealtime(1.2f);
+            yield return Capture("1-2_m_maze_inside");
+
+            // Smash boulder 1 (it must still be smashed after the trip into the pass).
+            Breakable first = null;
+            foreach (var br in FindObjectsByType<Breakable>()) if (first == null || br.transform.position.z < first.transform.position.z) first = br;
+            for (int i = 0; i < 3; i++) first.Hit(first.transform.position + Vector3.back * 2f);
+            int progress = stage.Progress;
+
+            stage.Player.Teleport(door.transform.position + Vector3.back * 2.5f + Vector3.up * 0.2f, 0f);
+            yield return new WaitForSecondsRealtime(1.2f);
+            yield return Capture("1-2_n_pass_door");
+            door.Enter();
+            yield return null;
+            while (SceneLoader.Busy) yield return null;
+            yield return new WaitForSecondsRealtime(1.5f);
+            var ep = FindAnyObjectByType<Level.EmberPass>();
+            var player = FindAnyObjectByType<PlayerController2D>();
+            Log($"ember pass: landed in {SceneManager.GetActiveScene().name} (wanted {Levels.EmberPassScene}), director {ep != null}, player x {player?.transform.position.x:0.0}");
+            if (ep == null || player == null) yield break;
+            var combat = player.GetComponent<PlayerCombat>();
+            player.Health.Invincible = true;
+            yield return Advance(() => !Dialogue.Active, 6f);
+            yield return Capture("ep_a_start");
+
+            for (int i = 0; i < ep.Waves.Length; i++)
+            {
+                PlaceAt(player, ep.Waves[i].transform.position.x);
+                yield return new WaitForSecondsRealtime(1.4f);
+                Log($"ember pass: wave {i + 1}: gate {ep.Waves[i].State}, foes {ep.Waves[i].MobsLeft}");
+                yield return Capture($"ep_b_wave{i + 1}");
+                foreach (var m in FindObjectsByType<Combat.Mobs.Mob>())
+                    if (m.gameObject.activeInHierarchy && !(m is Combat.Mobs.BogBrute)) { m.Health.ForceDamage(99, Team.Player); yield return new WaitForSecondsRealtime(0.2f); }
+                yield return new WaitForSecondsRealtime(2f);
+                Log($"ember pass: wave {i + 1} after: gate {ep.Waves[i].State} (Cleared)");
+            }
+
+            // Clinker: J clanks off the slag shell, L cracks it, then he can be hurt.
+            PlaceAt(player, ep.BossGate.transform.position.x);
+            yield return Advance(() => ep.ClinkerBrute.gameObject.activeInHierarchy && !ep.Busy, 15f);
+            yield return Capture("ep_c_clinker");
+            var clinker = ep.ClinkerBrute;
+            clinker.Freeze();
+            player.Teleport(new Vector3(clinker.transform.position.x - 1.7f, 0.05f, 0f), 1);
+            yield return new WaitForSecondsRealtime(0.3f);
+            int hp = clinker.Health.Current;
+            combat.DevPerform(Skill.Rush);
+            yield return new WaitForSecondsRealtime(0.5f);
+            Log($"ember pass: J on Clinker: HP {hp} -> {clinker.Health.Current} (same), clanks {ep.ShellClanks}, shell cracked {ep.ShellCracked} (False)");
+            player.Teleport(new Vector3(clinker.transform.position.x - 2.2f, 0.05f, 0f), 1);
+            yield return new WaitForSecondsRealtime(0.3f);
+            hp = clinker.Health.Current;
+            combat.DevPerform(Skill.Heavy);
+            yield return new WaitForSecondsRealtime(0.7f);
+            Log($"ember pass: L on Clinker: shell cracked {ep.ShellCracked} (True), armored {ep.ClinkerShell.Armored} (False), HP {hp} -> {clinker.Health.Current}");
+            yield return Capture("ep_d_cracked");
+            clinker.Resume();
+            clinker.Health.ForceDamage(99, Team.Player);
+            yield return Advance(() => ep.Won && !ep.Busy, 12f);
+            Log($"ember pass: won {ep.Won}, flag {StoryFlags.Has(Level.EmberPass.DoneFlag)}, exit open {ep.ExitDoor != null && ep.ExitDoor.gameObject.activeInHierarchy}");
+            yield return Capture("ep_e_won");
+            player.Health.Invincible = false;
+
+            ep.ExitDoor.Enter();
+            yield return null;
+            while (SceneLoader.Busy) yield return null;
+            yield return new WaitForSecondsRealtime(2f);
+            Dialogue.Finish();
+            stage = PlanetStage.Instance;
+            GameObject slag = GameObject.Find("Slag Wall (until the Ember Pass is won)");
+            int smashed = 0;
+            foreach (var br in FindObjectsByType<Breakable>()) smashed++;
+            Log($"1-2 after the pass: scene {SceneManager.GetActiveScene().name}, player z {stage?.Player.transform.position.z:0.0} (67.8), slag wall gone {slag == null}, " +
+                $"objective {stage?.Progress}/{stage?.Required} (was {progress}), boulders left standing {smashed} (2), returning {stage?.Returning}");
+            yield return Capture("1-2_p_after_pass");
+        }
+
+        /// <summary>Every story fight (Gauntlet) behind a fight door on this planet: in, waves, champion, out.</summary>
+        private IEnumerator TestGauntlets(LevelInfo level)
+        {
+            yield return Go(level.PlanetScene, 2.5f);
+            var scenes = new System.Collections.Generic.List<string>();
+            foreach (FightDoor d in FindObjectsByType<FightDoor>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+                if (d.FightScene != Levels.EmberPassScene) scenes.Add(d.FightScene);
+            scenes.Sort();
+            Log($"{level.Id}: story fights {scenes.Count}: {string.Join(", ", scenes)}");
+            foreach (string s in scenes) yield return TestGauntlet(level, s);
+        }
+
+        private IEnumerator TestGauntlet(LevelInfo level, string fightScene)
+        {
+            yield return Go(level.PlanetScene, 2.5f);
+            Dialogue.Finish();
+            FightDoor door = null;
+            foreach (FightDoor d in FindObjectsByType<FightDoor>(FindObjectsInactive.Include, FindObjectsSortMode.None)) if (d.FightScene == fightScene) door = d;
+            if (door == null) { Log($"{fightScene}: ERROR no door on the planet"); yield break; }
+            bool wasDone = door.Done;
+            door.gameObject.SetActive(true);
+            door.Enter();
+            yield return null;
+            while (SceneLoader.Busy) yield return null;
+            yield return new WaitForSecondsRealtime(1.5f);
+            var g = FindAnyObjectByType<Level.Gauntlet>();
+            var player = FindAnyObjectByType<PlayerController2D>();
+            Log($"{fightScene}: landed in {SceneManager.GetActiveScene().name}, director {g != null}, waves {g?.Waves.Length}, done before {wasDone}");
+            if (g == null || player == null) { Log($"{fightScene}: ERROR no gauntlet"); yield break; }
+            var combat = player.GetComponent<PlayerCombat>();
+            player.Health.Invincible = true;
+            yield return Advance(() => !Dialogue.Active, 10f);
+            bool first = fightScene == "Fight_1-1_Hideout";
+            if (first) yield return Capture(fightScene + "_a_start");
+
+            for (int i = 0; i < g.Waves.Length; i++)
+            {
+                var gate = g.Waves[i];
+                PlaceAt(player, gate.transform.position.x);
+                yield return new WaitForSecondsRealtime(0.8f);
+                yield return Advance(() => !Dialogue.Active, 10f);
+                yield return new WaitForSecondsRealtime(1.2f);
+                Log($"{fightScene}: wave {i + 1} '{gate.name}': gate {gate.State}, foes {gate.MobsLeft}, mobs held {Combat.Mobs.Mob.HoldAll} (False)");
+                if (i == 0) yield return Capture(fightScene + "_b_wave1");
+                if (first && i == 0)
+                {
+                    // A person with a sword must actually be able to hurt you.
+                    Combat.Mobs.Duelist duelist = FindAnyObjectByType<Combat.Mobs.Duelist>();
+                    if (duelist != null)
+                    {
+                        player.Health.Invincible = false;
+                        player.Health.ResetHealth();
+                        int before = player.Health.Current;
+                        for (float t = 0f; t < 4f && player.Health.Current == before; t += 0.1f)
+                        {
+                            player.Teleport(new Vector3(duelist.transform.position.x - 1.4f, 0.05f, 0f), 1);
+                            yield return new WaitForSecondsRealtime(0.1f);
+                        }
+                        Log($"{fightScene}: a duelist's sword hit the player: hearts {before} -> {player.Health.Current} (lower)");
+                        player.Health.Invincible = true;
+                        player.Health.ResetHealth();
+                        // ...and you can hurt it with J.
+                        int hp = duelist.Health.Current;
+                        duelist.Stun(2f);
+                        player.Teleport(new Vector3(duelist.transform.position.x - 1.3f, 0.05f, 0f), 1);
+                        yield return new WaitForSecondsRealtime(0.2f);
+                        combat.DevPerform(Skill.Rush);
+                        yield return new WaitForSecondsRealtime(0.5f);
+                        Log($"{fightScene}: J on a duelist: HP {hp} -> {duelist.Health.Current} (lower)");
+                    }
+                }
+                for (float t = 0f; t < 12f && gate.State != Level.AmbushGate.GateState.Cleared; t += 0.4f)
+                {
+                    foreach (var m in FindObjectsByType<Combat.Mobs.Mob>(FindObjectsSortMode.None))
+                        if (m.gameObject.activeInHierarchy && m != g.Champion && m.Health != null && !m.Health.IsDead) m.Health.ForceDamage(99, Team.Player);
+                    yield return new WaitForSecondsRealtime(0.4f);
+                }
+                yield return new WaitForSecondsRealtime(1.2f);
+                Log($"{fightScene}: wave {i + 1} after: gate {gate.State} (Cleared)");
+            }
+
+            PlaceAt(player, g.BossGate.transform.position.x);
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return Advance(() => g.Champion.gameObject.activeInHierarchy && !g.Busy && !Dialogue.Active, 20f);
+            Log($"{fightScene}: champion {g.Champion.name} up {g.Champion.gameObject.activeInHierarchy}, HP {g.Champion.Health?.Current}, mobs held {Combat.Mobs.Mob.HoldAll} (False)");
+            yield return Capture(fightScene + "_c_champion");
+            if (g.ChampionShell != null)
+            {
+                g.Champion.Stun(3f);
+                player.Teleport(new Vector3(g.Champion.transform.position.x - 1.9f, 0.05f, 0f), 1);
+                yield return new WaitForSecondsRealtime(0.3f);
+                int hp = g.Champion.Health.Current;
+                combat.DevPerform(Skill.Rush);
+                yield return new WaitForSecondsRealtime(0.5f);
+                Log($"{fightScene}: J on the armor: HP {hp} -> {g.Champion.Health.Current} (same), clanks {g.ShellClanks}");
+                player.Teleport(new Vector3(g.Champion.transform.position.x - 2.4f, 0.05f, 0f), 1);
+                yield return new WaitForSecondsRealtime(0.3f);
+                combat.DevPerform(Skill.Heavy);
+                yield return new WaitForSecondsRealtime(0.7f);
+                Log($"{fightScene}: L on the armor: cracked {g.ShellCracked} (True)");
+            }
+            g.Champion.Health.ForceDamage(999, Team.Player);
+            yield return Advance(() => g.Won && !g.Busy, 20f);
+            Log($"{fightScene}: won {g.Won}, flag {StoryFlags.Has(g.DoneFlag)}, exit open {g.ExitDoor != null && g.ExitDoor.gameObject.activeInHierarchy}");
+            if (first) yield return Capture(fightScene + "_d_won");
+            player.Health.Invincible = false;
+            if (g.ExitDoor == null) yield break;
+            g.ExitDoor.Enter();
+            yield return null;
+            while (SceneLoader.Busy) yield return null;
+            yield return new WaitForSecondsRealtime(2f);
+            Dialogue.Finish();
+            FightDoor back = null;
+            foreach (FightDoor d in FindObjectsByType<FightDoor>(FindObjectsInactive.Include, FindObjectsSortMode.None)) if (d.FightScene == fightScene) back = d;
+            var stage = PlanetStage.Instance;
+            Log($"{fightScene}: back in {SceneManager.GetActiveScene().name} at {stage?.Player.transform.position}, door done {back?.Done} (True), door hidden {back != null && !back.gameObject.activeInHierarchy} (True)");
+            yield return Capture(fightScene + "_e_back");
+        }
+
         private IEnumerator TestArena(LevelInfo level)
         {
             reflects = 0;
@@ -180,6 +397,69 @@ namespace BloomBeyond.Core
         }
 
         // ---------------- Phase 1: the moves, mobs and HUD in the test room ----------------
+
+        /// <summary>The Bloom Station shop: the screen, buying, and every effect in a real fight. Puts everything back after.</summary>
+        private IEnumerator TestShop()
+        {
+            GameFlow flow = GameFlow.Instance;
+            var station = FindAnyObjectByType<Galaxy.UpgradeStation>();
+            if (station == null) { Log("shop: ERROR no Bloom Station on the galaxy map"); yield break; }
+            int coinsBefore = flow.Data.coins;
+            flow.Data.coins = 12;
+            station.Open(1);
+            yield return new WaitForSecondsRealtime(0.6f);
+            Log($"shop: open {Hud.MenuOpen}, items {Shop.All.Length}");
+            yield return Capture("03_shop_poor");
+            Hud.CloseMenu();
+
+            flow.Data.coins = 400;
+            int[] buy = { 0, 1, 2, 3, 4, 5, 5, 6, 8 };   // Heart, Sap, Thorn, Sprout, Bark, Nectar x2, Revive, Sunset blade.
+            foreach (int i in buy) { station.Pick(i); yield return null; }
+            Hud.CloseMenu();
+            station.Open(9);
+            yield return new WaitForSecondsRealtime(0.6f);
+            Log($"shop: bought: hearts {flow.MaxHearts} (6), sap {Shop.Has(Shop.SunriseSap)}, thorn {Shop.Has(Shop.ThornSeeds)}, sprout {Shop.Has(Shop.QuickSprout)}, " +
+                $"bark {Shop.Has(Shop.IronBark)}, nectar {Shop.Count(Shop.Nectar)} (2), revive {Shop.Count(Shop.Revive)} (1), blade {Shop.EquippedBlade}, coins left {flow.Data.coins} (135)");
+            station.Pick(5); station.Pick(5); yield return null;   // Nectar is capped at 3.
+            Log($"shop: nectar cap: {Shop.Count(Shop.Nectar)} (3), sold out {Shop.SoldOut(Shop.Get(Shop.Nectar))}");
+            yield return Capture("04_shop_bought");
+            Hud.CloseMenu();
+            flow.InputLocked = false;
+
+            // In a fight.
+            yield return Go("TestRoom_Phase1", 2.5f);
+            var player = FindAnyObjectByType<PlayerController2D>();
+            var combat = player.GetComponent<PlayerCombat>();
+            var perks = player.GetComponent<ShopPerks>();
+            Renderer blade = null;
+            foreach (Renderer r in player.GetComponentsInChildren<Renderer>(true)) if (r.name == BladeSkin.BladeName) blade = r;
+            Log($"shop fight: perks {perks != null}, gauge at start {combat.Gauge.Value:0} (50), K cooldown {combat.CooldownLength(Skill.KiBlast):0.00} (0.84), " +
+                $"i-frames {player.Health.InvulnerableSeconds:0.00}, blade material {blade?.sharedMaterial?.name}");
+            player.Health.ForceDamage(3, Team.Enemy);
+            int hurt = player.Health.Current;
+            bool drank = perks != null && perks.DrinkNectar();
+            Log($"shop fight: nectar: drank {drank}, hearts {hurt} -> {player.Health.Current} (+2), nectar left {Shop.Count(Shop.Nectar)} (2)");
+            bool died = false;
+            player.Health.Died += () => died = true;
+            player.Health.ForceDamage(99, Team.Enemy);
+            yield return new WaitForSecondsRealtime(0.3f);
+            Log($"shop fight: revive: knocked out {died} (False), hearts {player.Health.Current} (3), revive left {Shop.Count(Shop.Revive)} (0)");
+            yield return Capture("05_shop_revive");
+            player.Health.ForceDamage(99, Team.Enemy);
+            yield return new WaitForSecondsRealtime(0.2f);
+            Log($"shop fight: no seeds left: knocked out {died} (True)");
+
+            // Put everything back so the rest of the tour plays without upgrades.
+            flow.Data.heartUpgrades = 0;
+            flow.Data.shopOwned.Clear();
+            flow.Data.nectars = 0;
+            flow.Data.reviveSeeds = 0;
+            flow.Data.bladeSkin = "";
+            flow.Data.coins = coinsBefore;
+            flow.Save();
+            yield return Go(Levels.GalaxyScene, 2f);
+            Dialogue.Finish();
+        }
 
         private IEnumerator TestRoomPhase1()
         {

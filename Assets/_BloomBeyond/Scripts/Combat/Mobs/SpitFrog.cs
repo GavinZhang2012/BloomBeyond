@@ -23,6 +23,25 @@ namespace BloomBeyond.Combat.Mobs
         private float nextSpit, nextHop;
         private bool spitting;
         private float swell;
+        [Tooltip("Swap the placeholder for the code-built creature (glowing throat sac that swells before a spit).")]
+        [SerializeField] private bool creatureRig = true;
+        private bool rigged;
+
+        /// <summary>0..1 while puffing up before a shot (read by the rigs).</summary>
+        public float Swell => swell;
+
+        protected override void Awake()
+        {
+            base.Awake();
+            if (!creatureRig) return;
+            // A "slinger" (a person with a launcher on the Spit-Frog brain) gets a person rig, an actual frog the frog rig.
+            if (Rigs.FolkAuto.ForSlinger(this, visual) != null) return;
+            if (Rigs.FrogRig.Build(visual, () => swell) != null)
+            {
+                rigged = true;
+                GetComponent<HitFlash>()?.Refresh();
+            }
+        }
 
         protected override void Start()
         {
@@ -88,6 +107,8 @@ namespace BloomBeyond.Combat.Mobs
             nextSpit = Time.time + 2.5f;
         }
 
-        protected override Vector2 ExtraSquash() => new Vector2(1f + swell * 0.35f, 1f + swell * 0.1f);
+        // With the creature rig the throat sac carries the telegraph, so the whole body only puffs a little.
+        protected override Vector2 ExtraSquash() => rigged ? new Vector2(1f + swell * 0.1f, 1f + swell * 0.05f)
+                                                           : new Vector2(1f + swell * 0.35f, 1f + swell * 0.1f);
     }
 }

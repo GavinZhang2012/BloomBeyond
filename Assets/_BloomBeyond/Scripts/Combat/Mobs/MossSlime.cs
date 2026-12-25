@@ -20,9 +20,19 @@ namespace BloomBeyond.Combat.Mobs
         [SerializeField] private float hopCooldown = 1.3f;
         [SerializeField] private float wobbleTime = 0.35f;
 
+        [Tooltip("Swap the placeholder blob for the code-built slime (glowing nucleus, eyes, orbiting droplets).")]
+        [SerializeField] private bool slimeRig = true;
+
         private float homeX;
         private float nextHop, wobbleUntil;
         private bool aggro;
+
+        protected override void Awake()
+        {
+            base.Awake();
+            if (slimeRig && Rigs.SlimeRig.Build(visual, () => wobbleUntil > 0f || aggro) != null)
+                GetComponent<HitFlash>()?.Refresh();
+        }
 
         protected override void Start()
         {

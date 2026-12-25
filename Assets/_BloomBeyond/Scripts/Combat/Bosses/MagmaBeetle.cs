@@ -14,7 +14,11 @@ namespace BloomBeyond.Combat.Bosses
     ///   2. It slams into the wall and gets DIZZY: its shell opens and its tail glows. Hit it now!
     ///      (Its shell is armored the rest of the time: your sword just clanks off. Down-strikes still bounce.)
     ///   3. STOMP: lava rocks rain down. Glowing marks on the floor show where they'll land.
-    /// Below half health it overheats: faster rolls, it bounces back for a second roll, more rocks.
+    /// Below half health it OVERHEATS: faster rolls, a bounce-back second roll, more rocks, and LAVA SPIT
+    /// (three molten rocks lobbed straight at you).
+    /// Below a third it ERUPTS: three rolls in a row, and it BURROWS into the floor and bursts up under you
+    /// (a glowing mark shows where; move!), flinging rocks, before a huge rock rain.
+    /// 36 health (it used to be 12).
     /// </summary>
     public class MagmaBeetle : Boss
     {
@@ -54,8 +58,16 @@ namespace BloomBeyond.Combat.Bosses
         private float spin;
         private Vector2 squash = Vector2.one;
         private Vector3 visualBaseScale = Vector3.one;
-        private bool toldArmor, toldDizzy;
+        private bool toldArmor, toldDizzy, toldQuake;
         private float shellOpen;
+        private int cycle;
+        private string move = "Idle";
+        /// <summary>Read by the rig: Idle, Roll, Spit, Geyser, Quake.</summary>
+        public string Move => rolling ? "Roll" : move;
+        [Tooltip("Swap the placeholder for the code-built armored beetle rig.")]
+        [SerializeField] private bool bossRig = true;
+
+        protected override int DefaultFightHealth => 36;
 
         protected override void Awake()
         {
@@ -70,6 +82,16 @@ namespace BloomBeyond.Combat.Bosses
                 bodyHurtbox.Blocked += OnBlocked;
             }
             SetTail(false);
+            if (bossRig)
+            {
+                var rig = Rigs.BeetleRig.Build(visual, shell, () => dizzy || Health.IsDead);
+                if (rig != null)
+                {
+                    rig.Move = () => Move;
+                    rig.Stunned = () => dizzy;
+                    GetComponent<HitFlash>()?.Refresh();
+                }
+            }
         }
 
         public override void BeginFight()
@@ -92,9 +114,32 @@ namespace BloomBeyond.Combat.Bosses
                     yield return new WaitForSeconds(0.25f);
                     yield return Roll();
                 }
+                if (Phase3)
+                {
+                    yield return new WaitForSeconds(0.2f);
+                    yield return Roll();
+                }
                 yield return Dizzy();
                 yield return new WaitForSeconds(Phase2 ? restTimeAngry : restTime);
-                yield return RockRain(Phase2 ? 5 : 3);
+                cycle++;
+                if (!Phase2)
+                {
+                    if (cycle % 2 == 0) yield return MagmaGeyser(4);
+                    else yield return RockRain(3);
+                }
+                else if (!Phase3)
+                {
+                    if (cycle % 3 == 0) yield return LavaSpit(3);
+                    else if (cycle % 3 == 1) yield return ShellQuake();
+                    else { yield return MagmaGeyser(5); yield return RockRain(3); }
+                }
+                else
+                {
+                    yield return Burrow(2);
+                    if (cycle % 2 == 0) yield return ShellQuake();
+                    else yield return MagmaGeyser(7);
+                    yield return RockRain(5);
+                }
                 yield return new WaitForSeconds(Phase2 ? restTimeAngry : restTime);
             }
         }
@@ -151,6 +196,7 @@ namespace BloomBeyond.Combat.Bosses
         private IEnumerator Dizzy()
         {
             dizzy = true;
+            move = "Idle";
             if (contactHitbox != null) contactHitbox.Deactivate();
             if (bodyHurtbox != null) bodyHurtbox.Armored = false;
             if (dizzyStars != null) dizzyStars.SetActive(true);
@@ -224,6 +270,146 @@ namespace BloomBeyond.Combat.Bosses
             yield return new WaitForSeconds(0.6f);
         }
 
+        /// <summary>
+        /// MAGMA GEYSER: it rams its horn into the ground and a line of geysers erupts one after another,
+        /// marching from the beetle toward you. Each spot glows first: keep moving (or jump over a column late).
+        /// </summary>
+        private IEnumerator MagmaGeyser(int count)
+        {
+            if (player != null) FacePoint(player.position);
+            move = "Geyser";
+            Sfx.Play(SfxType.Rumble, 0.7f, 1.1f);
+            for (float t = 0f; t < 0.45f; t += Time.deltaTime) { squash = new Vector2(1.15f, 0.8f); yield return null; }
+            ArenaCamera.Shake(0.3f, 0.25f);
+            float x = transform.position.x + facing * 1.8f;
+            for (int i = 0; i < count; i++)
+            {
+                if (Mathf.Abs(x) > arenaHalfWidth) break;
+                BossKit.Zone(new Vector2(x, 2.2f), new Vector2(1.3f, 4.4f), 0.7f, 0.45f, new Color(3f, 0.9f, 0.2f), 1, 9f);
+                x += facing * 2.3f;
+                yield return new WaitForSeconds(Phase2 ? 0.16f : 0.22f);
+            }
+            yield return new WaitForSeconds(0.9f);
+            move = "Idle";
+        }
+
+        /// <summary>
+        /// SHELL QUAKE: a huge leap to the middle of the arena and a body slam that sends a TALL magma wave
+        /// each way (too tall to jump: DASH through it, or be up on a ledge).
+        /// </summary>
+        private IEnumerator ShellQuake()
+        {
+            move = "Quake";
+            if (!toldQuake) { Hud.Toast("Shell Quake! Dash through the tall waves (or get on a ledge)!", Hud.Gold); toldQuake = true; }
+            for (float t = 0f; t < 0.5f; t += Time.deltaTime) { squash = new Vector2(1.25f, 0.7f); yield return null; }
+            Vector3 from = transform.position, to = new Vector3(Mathf.Clamp(from.x * 0.3f, -3f, 3f), 0f, 0f);
+            BossKit.Zone(new Vector2(to.x, 1f), new Vector2(2.6f, 2f), 0.75f, 0.2f, new Color(3f, 1.1f, 0.25f), 1, 12f, null, ZoneLook.Burst);
+            for (float t = 0f; t < 0.75f; t += Time.deltaTime)
+            {
+                float k = t / 0.75f;
+                transform.position = Vector3.Lerp(from, to, k) + Vector3.up * (4f * 6f * k * (1f - k));
+                squash = new Vector2(0.85f, 1.2f);
+                yield return null;
+            }
+            transform.position = to;
+            squash = new Vector2(1.5f, 0.6f);
+            ArenaCamera.Shake(0.6f, 0.4f);
+            Sfx.Play(SfxType.Break, 0.8f, 0.6f);
+            for (int s = -1; s <= 1; s += 2) BossKit.Wave(to.x + s * 1.3f, 0f, s, Phase3 ? 10f : 8.5f, 12.5f, 2.6f, new Color(3f, 1f, 0.2f));
+            yield return new WaitForSeconds(0.9f);
+            move = "Idle";
+        }
+
+        /// <summary>Rears up, then lobs molten rocks in arcs at (and around) the player.</summary>
+        private IEnumerator LavaSpit(int count)
+        {
+            move = "Spit";
+            if (player != null) FacePoint(player.position);
+            if (smoke != null) smoke.Play();
+            Sfx.Play(SfxType.Rumble, 0.5f, 1.3f);
+            for (float t = 0f; t < 0.55f; t += Time.deltaTime) { squash = new Vector2(0.85f, 1.2f); yield return null; }
+            if (smoke != null) smoke.Stop();
+            for (int i = 0; i < count; i++)
+            {
+                if (rockPrefab == null || player == null) break;
+                float targetX = Mathf.Clamp(player.position.x + (i - (count - 1) / 2f) * 2.2f, -arenaHalfWidth + 0.5f, arenaHalfWidth - 0.5f);
+                Vector2 from = (Vector2)transform.position + new Vector2(facing * 1.2f, 1.4f);
+                Vector2 to = new Vector2(targetX, 0.4f);
+                float time = 0.9f, g = rockPrefab.Gravity;
+                float vx = (to.x - from.x) / time, vy = (to.y - from.y + 0.5f * g * time * time) / time;
+                if (g <= 0.01f) vy = (to.y - from.y) / time;   // A rock with no gravity flies straight at its spot.
+                Projectile rock = Instantiate(rockPrefab, from, Quaternion.identity);
+                rock.gameObject.SetActive(true);
+                rock.Launch(new Vector2(vx, vy), Team.Enemy, transform);
+                squash = new Vector2(1.2f, 0.85f);
+                Sfx.Play(SfxType.Spit, 0.6f, 0.6f);
+                yield return new WaitForSeconds(0.28f);
+            }
+            yield return new WaitForSeconds(0.7f);
+            move = "Idle";
+        }
+
+        /// <summary>Digs into the floor, then bursts up under the player 'times' times (a glowing mark warns first).</summary>
+        private IEnumerator Burrow(int times)
+        {
+            if (contactHitbox != null) contactHitbox.Deactivate();
+            if (hurtCollider != null) hurtCollider.enabled = false;
+            Sfx.Play(SfxType.Rumble, 0.8f, 0.7f);
+            Vector3 top = transform.position, under = top + Vector3.down * 2.5f;
+            for (float t = 0f; t < 0.45f; t += Time.deltaTime)
+            {
+                transform.position = Vector3.Lerp(top, under, t / 0.45f) + Vector3.right * (Mathf.Sin(t * 80f) * 0.08f);
+                yield return null;
+            }
+            for (int i = 0; i < times; i++)
+            {
+                float x = player != null ? Mathf.Clamp(player.position.x, -wallLimit + 1f, wallLimit - 1f) : 0f;
+                transform.position = new Vector3(x, under.y, 0f);
+                GameObject mark = null;
+                if (warningPrefab != null)
+                {
+                    mark = Instantiate(warningPrefab, new Vector3(x, 0.03f, 0f), Quaternion.identity);
+                    mark.SetActive(true);
+                }
+                if (i == 0) Hud.Toast("It's under the floor! Move off the glowing mark!", Hud.Gold);
+                for (float t = 0f; t < (i == 0 ? 0.95f : 0.75f); t += Time.deltaTime) { ArenaCamera.Shake(0.05f, 0.05f); yield return null; }
+                // ERUPT.
+                if (contactHitbox != null) contactHitbox.Activate();
+                if (hurtCollider != null) hurtCollider.enabled = true;
+                Sfx.Play(SfxType.Break, 0.8f, 0.8f);
+                ArenaCamera.Shake(0.5f, 0.35f);
+                squash = new Vector2(0.75f, 1.35f);
+                Vector3 from = transform.position, to = new Vector3(x, 0f, 0f);
+                for (float t = 0f; t < 0.5f; t += Time.deltaTime)
+                {
+                    float k = t / 0.5f;
+                    transform.position = Vector3.Lerp(from, to, Mathf.Min(1f, k * 2f)) + Vector3.up * (4f * 2.2f * k * (1f - k));
+                    yield return null;
+                }
+                transform.position = to;
+                if (mark != null) Destroy(mark);
+                for (int s = -1; s <= 1; s += 2)   // Rocks fly out both ways.
+                {
+                    if (rockPrefab == null) break;
+                    Projectile rock = Instantiate(rockPrefab, transform.position + new Vector3(s * 1.2f, 1.2f, 0f), Quaternion.identity);
+                    rock.gameObject.SetActive(true);
+                    rock.Launch(new Vector2(s * 6f, rockPrefab.Gravity > 0.01f ? 7f : -1.5f), Team.Enemy, transform);
+                }
+                if (i < times - 1)
+                {
+                    yield return new WaitForSeconds(0.35f);
+                    if (contactHitbox != null) contactHitbox.Deactivate();
+                    if (hurtCollider != null) hurtCollider.enabled = false;
+                    for (float t = 0f; t < 0.35f; t += Time.deltaTime)
+                    {
+                        transform.position = Vector3.Lerp(to, new Vector3(x, under.y, 0f), t / 0.35f);
+                        yield return null;
+                    }
+                }
+            }
+            yield return new WaitForSeconds(0.5f);
+        }
+
         // ================= Getting hit =================
 
         private void OnBlocked()
@@ -241,11 +427,9 @@ namespace BloomBeyond.Combat.Bosses
             Sfx.Play(SfxType.BossHit, 0.6f);
             ArenaCamera.Shake(0.2f, 0.15f);
             squash = new Vector2(1.15f, 0.88f);
-            if (!Phase2 && !Health.IsDead && Health.Fraction <= 0.5f)
+            if (CheckPhases("OVERHEAT!", "The Magma Beetle burns hotter: it spits lava now", "ERUPTION!", "It's burrowing! Watch the floor for glowing marks"))
             {
-                Phase2 = true;
-                Hud.Toast("The Magma Beetle is overheating!", Hud.Coral);
-                if (smoke != null) { var main = smoke.main; main.startColor = new Color(1f, 0.5f, 0.3f, 0.8f); }
+                if (smoke != null) { var main = smoke.main; main.startColor = Phase3 ? new Color(1f, 0.3f, 0.15f, 0.9f) : new Color(1f, 0.5f, 0.3f, 0.8f); }
             }
         }
 

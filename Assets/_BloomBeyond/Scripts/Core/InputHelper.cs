@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 #if BB_INPUT_SYSTEM && ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
@@ -51,6 +51,7 @@ namespace BloomBeyond.Core
         public static bool AuraPressed => Down(Key.I) || Down(Key.U);
         public static bool AuraHeld => Held(Key.I, Key.U);
         public static bool UltimatePressed => Down(Key.Semicolon);
+        public static bool NectarPressed => Down(Key.H);
         public static bool DashPressed => Down(Key.LeftShift) || Down(Key.RightShift);
         public static bool InteractPressed => Down(Key.E);
         public static bool ConfirmPressed => Down(Key.E) || Down(Key.Enter) || Down(Key.NumpadEnter);
@@ -84,6 +85,7 @@ namespace BloomBeyond.Core
         public static bool AuraPressed => Input.GetKeyDown(KeyCode.I) || Input.GetKeyDown(KeyCode.U);
         public static bool AuraHeld => Input.GetKey(KeyCode.I) || Input.GetKey(KeyCode.U);
         public static bool UltimatePressed => Input.GetKeyDown(KeyCode.Semicolon);
+        public static bool NectarPressed => Input.GetKeyDown(KeyCode.H);
         public static bool DashPressed => Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift);
         public static bool InteractPressed => Input.GetKeyDown(KeyCode.E);
         public static bool ConfirmPressed => Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);

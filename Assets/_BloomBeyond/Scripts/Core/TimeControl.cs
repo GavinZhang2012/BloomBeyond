@@ -16,6 +16,12 @@ namespace BloomBeyond.Core
         /// <summary>Hit-stop lengths (seconds). Light = M1 jabs, Medium = Z hits, Heavy = X hits, reflects, bursts, staggers.</summary>
         public const float StopLight = 0.025f, StopMedium = 0.04f, StopHeavy = 0.06f;
 
+        /// <summary>
+        /// The player's own hits (ImpactFeedback tiers). Longer than the enemy-side stops above, so the
+        /// player's blows are the ones that "land". Input is buffered through these (PlayerCombat).
+        /// </summary>
+        public const float StopJab = 0.05f, StopFinisher = 0.085f, StopSmash = 0.12f, StopUltimate = 0.16f;
+
         private static float baseScale = 1f;
         private static float stopUntil;
         private static bool paused;

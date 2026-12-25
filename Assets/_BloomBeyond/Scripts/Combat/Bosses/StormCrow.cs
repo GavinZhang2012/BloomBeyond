@@ -16,7 +16,11 @@ namespace BloomBeyond.Combat.Bosses
     ///                Jump over him or dash through. You can hit him while he's low.
     ///   SHOCKWAVE:   lands on a rock at the side and sings: tall musical waves roll along the floor.
     ///                They're too tall to jump: DASH through them (Shift). Then go hit him!
-    /// Below half health he gets faster, sends waves in pairs and drops more notes.
+    ///   FEATHER STORM: hovers in the middle and sprays fans of dark notes. Find the gaps, or dash through.
+    /// Below half health he gets FURIOUS: faster, more notes, waves in pairs.
+    /// Below a third: THE FINAL VERSE: swoops come back the other way at once, his waves roll out from
+    /// BOTH sides, and the feather storm gets an extra burst.
+    /// 36 health (it used to be 14).
     /// </summary>
     public class StormCrow : Boss
     {
@@ -58,6 +62,14 @@ namespace BloomBeyond.Combat.Bosses
         private Vector3 visualBaseScale = Vector3.one;
         private bool toldWave, toldGold;
         private int lastAttack = -1;
+        private string move = "Idle";
+        private bool toldThunder;
+        /// <summary>Read by the rig: Idle, Sing, Thunder, Dive.</summary>
+        public string Move => move;
+        [Tooltip("Swap the placeholder for the code-built rock-star crow rig.")]
+        [SerializeField] private bool bossRig = true;
+
+        protected override int DefaultFightHealth => 36;
 
         protected override void Awake()
         {
@@ -66,6 +78,16 @@ namespace BloomBeyond.Combat.Bosses
             Health.Died += OnDied;
             if (visual != null) visualBaseScale = visual.localScale;
             if (dizzyStars != null) dizzyStars.SetActive(false);
+            if (bossRig)
+            {
+                var rig = Rigs.CrowBossRig.Build(visual, wingLeft, wingRight, beak);
+                if (rig != null)
+                {
+                    rig.Move = () => move;
+                    rig.Stunned = () => stunned || Health.IsDead;
+                    GetComponent<HitFlash>()?.Refresh();
+                }
+            }
         }
 
         public override void BeginFight()
@@ -84,12 +106,21 @@ namespace BloomBeyond.Combat.Bosses
             {
                 // Shuffle: never the same attack twice in a row.
                 int attack;
-                do attack = Random.Range(0, 3); while (attack == lastAttack);
+                // Phase 1 knows four songs; from phase 2 on he adds Thunder Strike and the Tornado Dive.
+                do attack = Random.Range(0, Phase2 ? 6 : 5); while (attack == lastAttack);
                 lastAttack = attack;
 
                 if (attack == 0) yield return NoteVolley();
-                else if (attack == 1) yield return Swoop();
-                else yield return PerchAndSing();
+                else if (attack == 1)
+                {
+                    yield return Swoop();
+                    if (Phase3) yield return Swoop();   // The final verse: straight back across.
+                }
+                else if (attack == 2) yield return PerchAndSing();
+                else if (attack == 3) yield return FeatherStorm();
+                else if (attack == 4) yield return ThunderStrike();
+                else yield return TornadoDive();
+                move = "Idle";
                 yield return new WaitForSeconds(Phase2 ? 0.35f : 0.6f);
             }
         }
@@ -197,6 +228,7 @@ namespace BloomBeyond.Combat.Bosses
             if (!toldWave) { toldWave = true; Hud.Toast("Too tall to jump! FLASH-STEP (Shift) through!", Hud.Gold); }
 
             int waves = Phase2 ? 4 : 3;
+            move = "Sing";
             for (int i = 0; i < waves; i++)
             {
                 // Telegraph: puffs up and opens the beak.
@@ -207,9 +239,11 @@ namespace BloomBeyond.Combat.Bosses
                 }
                 squash = new Vector2(0.85f, 1.15f);
                 SendWave(-side);
+                if (Phase3 && i % 2 == 1) SendWaveFrom(-side * waveLimit * 0.9f, side);   // ...and one from the far wall.
                 ArenaCamera.Shake(0.15f, 0.2f);
                 yield return new WaitForSeconds(Phase2 ? 0.55f : 0.9f);
             }
+            move = "Idle";
             yield return new WaitForSeconds(0.8f);   // A chance to hit him before he takes off.
             yield return FlyTo(new Vector3(spot.x * 0.5f, skyY, 0f));
         }
@@ -223,6 +257,108 @@ namespace BloomBeyond.Combat.Bosses
             Sfx.Play(SfxType.Wave, 0.6f);
         }
 
+        private void SendWaveFrom(float x, float dir)
+        {
+            if (wavePrefab == null) return;
+            Shockwave wave = Instantiate(wavePrefab, new Vector3(x, 0f, 0f), Quaternion.identity);
+            wave.gameObject.SetActive(true);
+            wave.Launch(dir, Phase2 ? waveSpeedAngry : waveSpeed, waveLimit);
+        }
+
+        /// <summary>Hovers over the middle and fires fans of dark notes downward, burst after burst.</summary>
+        private IEnumerator FeatherStorm()
+        {
+            yield return FlyTo(new Vector3(Random.Range(-2f, 2f), skyY + 0.5f, 0f));
+            Hud.Toast("Feather storm! Find a gap, or flash-step through!", Hud.Gold);
+            int bursts = Phase3 ? 4 : Phase2 ? 3 : 2;
+            for (int b = 0; b < bursts; b++)
+            {
+                // Telegraph: wings spread wide, a shudder.
+                for (float t = 0f; t < (Phase2 ? 0.4f : 0.55f); t += Time.deltaTime)
+                {
+                    squash = new Vector2(1.25f, 0.85f);
+                    flapSpeed = 30f;
+                    yield return null;
+                }
+                int notes = Phase2 ? 7 : 5;
+                float offset = b % 2 == 0 ? 0f : 0.5f;   // Every other burst is shifted, so the gaps move.
+                for (int i = 0; i < notes; i++)
+                {
+                    if (darkNotePrefab == null) break;
+                    float a = Mathf.Lerp(-65f, 65f, (i + offset) / (notes - 1 + offset)) * Mathf.Deg2Rad;
+                    Vector2 dir = new Vector2(Mathf.Sin(a), -Mathf.Cos(a));
+                    Projectile note = Instantiate(darkNotePrefab, transform.position + Vector3.down * 0.5f, Quaternion.identity);
+                    note.gameObject.SetActive(true);
+                    note.Launch(dir * 8.5f, Team.Enemy, transform);
+                }
+                Sfx.Play(SfxType.Chime, 0.45f, 0.6f);
+                squash = new Vector2(0.85f, 1.2f);
+                flapSpeed = 10f;
+                yield return new WaitForSeconds(Phase2 ? 0.55f : 0.8f);
+            }
+            yield return new WaitForSeconds(0.6f);
+        }
+
+        /// <summary>
+        /// THUNDER STRIKE: he hovers high and sings a storm. Lightning columns crash down in a pattern:
+        /// first right on you, then in rows with gaps between them. Each column flashes on the floor first.
+        /// </summary>
+        private IEnumerator ThunderStrike()
+        {
+            yield return FlyTo(new Vector3(Random.Range(-3f, 3f), skyY + 0.8f, 0f));
+            move = "Thunder";
+            if (!toldThunder) { toldThunder = true; Hud.Toast("Thunder Strike! Stand in the gaps between the lightning marks!", Hud.Gold); }
+            Sfx.Play(SfxType.Roar, 0.5f, 1.4f);
+            int volleys = Phase3 ? 3 : 2;
+            for (int v = 0; v < volleys; v++)
+            {
+                float px = player != null ? player.position.x : 0f;
+                BossKit.Zone(new Vector2(px, 4.5f), new Vector2(1.2f, 9f), 0.65f, 0.3f, new Color(1.2f, 2.2f, 3.2f), 1, 9f);
+                // A row with one-wide gaps, shifted each volley.
+                float start = -11f + (v % 2) * 2.1f;
+                for (float x = start; x <= 11f; x += 4.2f)
+                    if (Mathf.Abs(x - px) > 1.6f)
+                        BossKit.Zone(new Vector2(x, 4.5f), new Vector2(1.2f, 9f), 1.0f, 0.3f, new Color(1.2f, 2.2f, 3.2f), 1, 9f);
+                squash = new Vector2(0.85f, 1.2f);
+                yield return new WaitForSeconds(Phase2 ? 1.05f : 1.3f);
+                ArenaCamera.Shake(0.3f, 0.25f);
+            }
+            move = "Idle";
+            yield return new WaitForSeconds(0.5f);
+        }
+
+        /// <summary>
+        /// TORNADO DIVE: he spins into a drill over your head (a column lights up under him), drops like a
+        /// meteor and blasts low wind waves out both sides. Move out of the column, then jump the waves.
+        /// After landing he is open for a moment.
+        /// </summary>
+        private IEnumerator TornadoDive()
+        {
+            float x = player != null ? Mathf.Clamp(player.position.x, -10f, 10f) : 0f;
+            yield return FlyTo(new Vector3(x, skyY + 1f, 0f), 1.4f);
+            move = "Dive";
+            flapSpeed = 40f;
+            float warn = Phase2 ? 0.55f : 0.75f;
+            BossKit.Zone(new Vector2(x, 4.5f), new Vector2(2.2f, 9f), warn, 0.25f, new Color(0.9f, 1.8f, 3f), 1, 11f);
+            for (float t = 0f; t < warn; t += Time.deltaTime) { squash = new Vector2(0.8f, 1.25f); yield return null; }
+            Vector3 from = transform.position, to = new Vector3(x, 0f, 0f);
+            for (float t = 0f; t < 0.22f; t += Time.deltaTime)
+            {
+                transform.position = Vector3.Lerp(from, to, (t / 0.22f) * (t / 0.22f));
+                yield return null;
+            }
+            transform.position = to;
+            grounded = true;
+            squash = new Vector2(1.5f, 0.6f);
+            ArenaCamera.Shake(0.5f, 0.35f);
+            Sfx.Play(SfxType.Break, 0.7f, 1.2f);
+            for (int s = -1; s <= 1; s += 2) BossKit.Wave(x + s * 1.1f, 0f, s, 10f, waveLimit, 0.85f, new Color(0.8f, 1.8f, 3f));
+            move = "Idle";
+            flapSpeed = 10f;
+            yield return new WaitForSeconds(Phase3 ? 0.7f : 1.1f);   // Open: hit him!
+            yield return FlyTo(new Vector3(x * 0.5f, skyY, 0f));
+        }
+
         // ================= Getting hit =================
 
         private void OnDamaged(DamageInfo info)
@@ -231,11 +367,7 @@ namespace BloomBeyond.Combat.Bosses
             ArenaCamera.Shake(0.2f, 0.15f);
             squash = new Vector2(1.15f, 0.88f);
 
-            if (!Phase2 && !Health.IsDead && Health.Fraction <= 0.5f)
-            {
-                Phase2 = true;
-                Hud.Toast("The Storm-Crow is furious!", Hud.Coral);
-            }
+            CheckPhases("FURIOUS!", "The Storm-Crow sings faster and louder", "THE FINAL VERSE!", "Waves from both sides. Swoops that come back. Stay sharp!");
             if (info.Reflected && !stunned && !Health.IsDead)
             {
                 StopAllCoroutines();
@@ -246,6 +378,7 @@ namespace BloomBeyond.Combat.Bosses
         private IEnumerator Stunned()
         {
             stunned = true;
+            move = "Idle";
             if (contactHitbox != null) contactHitbox.Deactivate();
             Health.DamageMultiplier = 2f;
             if (dizzyStars != null) dizzyStars.SetActive(true);

@@ -143,6 +143,7 @@ namespace BloomBeyond.Combat
             TimeControl.BaseScale = 0.4f;
             yield return new WaitForSecondsRealtime(1f);
             TimeControl.BaseScale = 1f;
+            if (SceneLoader.Busy) yield break;   // Already retrying (R during the slow-mo): don't leave a stuck banner behind.
             GameFlow.Instance.InputLocked = true;
             Hud.Banner("KNOCKED OUT", "Press R to try again   ·   Esc for the menu", 0f, Hud.Coral);
         }
@@ -152,10 +153,10 @@ namespace BloomBeyond.Combat
             GameFlow flow = GameFlow.Instance;
             if (flow == null || flow.Paused || SceneLoader.Busy) return;
 
-            if (state == State.Lost && InputHelper.RetryPressed) SceneLoader.Reload();
+            if (state == State.Lost && InputHelper.RetryPressed) { Hud.HideBanner(); SceneLoader.Reload(); }
             if (state == State.Won && flow.InputLockFlag)
             {
-                if (InputHelper.RetryPressed) SceneLoader.Reload();
+                if (InputHelper.RetryPressed) { Hud.HideBanner(); SceneLoader.Reload(); }
                 else if (InputHelper.ConfirmPressed) SceneLoader.Load(NextScene);
             }
 
@@ -195,8 +196,12 @@ namespace BloomBeyond.Combat
             if (PlayerSkills.Has(Skill.Dash)) moves += "Shift flash-step (after L = chase)   ";
             if (PlayerSkills.Has(Skill.Burst)) moves += "Hold I charge, tap I burst   ";
             else if (PlayerSkills.Has(Skill.Charge)) moves += "Hold I charge energy   ";
-            if (PlayerSkills.Has(Skill.Ultimate)) moves += "; ultimate";
-            return "A/D move   Space/W jump   Esc pause" + (moves.Length > 0 ? "\n" + moves.TrimEnd() : "");
+            if (PlayerSkills.Has(Skill.Ultimate)) moves += "; ultimate   ";
+            if (Shop.Count(Shop.Nectar) > 0) moves += "H drink nectar";
+            string combos = "";
+            foreach (Skill c in PlayerSkills.Combos)
+                if (PlayerSkills.Has(c)) combos += $"{PlayerSkills.Key(c)} {PlayerSkills.Name(c)}   ";
+            return "A/D move   Space/W jump   Esc pause" + (moves.Length > 0 ? "\n" + moves.TrimEnd() : "") + (combos.Length > 0 ? "\n" + combos.TrimEnd() : "");
         }
 
         /// <summary>Player can't be hurt (dev key F4, and the automated test).</summary>

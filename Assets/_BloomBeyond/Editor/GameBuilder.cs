@@ -26,6 +26,8 @@ namespace BloomBeyond.EditorTools
             public string Name => System.IO.Path.GetFileNameWithoutExtension(Path);
         }
 
+        private static Entry G(GauntletBuilder.Spec s) => new Entry(s.Path, () => GauntletBuilder.Build(s));
+
         private static readonly Entry[] Scenes =
         {
             new Entry(MenuScenes.TitlePath, MenuScenes.BuildTitle),
@@ -33,6 +35,14 @@ namespace BloomBeyond.EditorTools
             new Entry(ColdOpenBuilder.ScenePath, ColdOpenBuilder.Build),   // First landing on 1-1: ambush, Corvus, training.
             new Entry(PlanetBuilders.Path11, PlanetBuilders.BuildGlimmermarsh),
             new Entry(PlanetBuilders.Path12, PlanetBuilders.BuildCinder4),
+            new Entry(EmberPassBuilder.ScenePath, EmberPassBuilder.Build),   // Cinder-4's mid-level fight (past the lava maze).
+            // Story fights (Gauntlets) entered from the planets through fight doors.
+            G(GauntletBuilder.Hideout), G(GauntletBuilder.ScorchCamp),
+            G(GauntletBuilder.Belfry), G(GauntletBuilder.Gallery), G(GauntletBuilder.Overture),
+            G(GauntletBuilder.Barracks), G(GauntletBuilder.Echoes), G(GauntletBuilder.Vanguard),
+            new Entry(RivalArenas.PathBrakka, RivalArenas.BuildBrakka),     // Rival duels (doors on Cinder-4 and Whisper-Ring).
+            new Entry(RivalArenas.PathZephyra, RivalArenas.BuildZephyra),
+            new Entry(RivalArenas.PathKestrel, RivalArenas.BuildKestrel),
             new Entry(PlanetBuilders.Path13, PlanetBuilders.BuildWhisperRing),
             new Entry(PlanetBuilders.PathF, PlanetBuilders.BuildHollowCore),
             new Entry(ArenaBuilder.ScenePath, ArenaBuilder.Build),
@@ -49,13 +59,47 @@ namespace BloomBeyond.EditorTools
         static GameBuilder()
         {
             if (Application.isBatchMode) return;
-            EditorApplication.delayCall += () =>
+            EditorApplication.delayCall += CheckScenes;
+            // Recompiles often land while the game is playing; check again once back in edit mode.
+            EditorApplication.playModeStateChanged += s => { if (s == PlayModeStateChange.EnteredEditMode) EditorApplication.delayCall += CheckScenes; };
+        }
+
+        private static void CheckScenes()
+        {
             {
-                if (SessionState.GetBool(SessionKey, false) || EditorApplication.isPlayingOrWillChangePlaymode) return;
-                SessionState.SetBool(SessionKey, true);
+                // Checked once per editor session AND again whenever the builder code changes (the key carries its newest edit time).
+                System.DateTime newestCode = NewestBuilderCode();
+                string key = SessionKey + newestCode.Ticks;
+                if (SessionState.GetBool(key, false) || EditorApplication.isPlayingOrWillChangePlaymode) return;
+                SessionState.SetBool(key, true);
                 if (MissingCount() > 0) Build(false, null);
+                // Scenes are only regenerated on request, so after the level code changes the old scenes would stay as they were.
+                if (OldestScene() < newestCode &&
+                    EditorUtility.DisplayDialog("Bloom Beyond: levels changed",
+                        "The level-building code is newer than the saved scenes, so the game still shows the OLD levels.\n\n" +
+                        "Rebuild every scene now? (Hand edits made directly in the scenes will be lost.)", "Rebuild now", "Later"))
+                    Build(true, null);
                 else SyncBuildSettings();
-            };
+            }
+        }
+
+        private static System.DateTime NewestBuilderCode()
+        {
+            var newest = System.DateTime.MinValue;
+            foreach (string f in Directory.GetFiles(Kit.Root + "/Editor", "*.cs"))
+            {
+                System.DateTime t = File.GetLastWriteTime(f);
+                if (t > newest) newest = t;
+            }
+            return newest;
+        }
+
+        private static System.DateTime OldestScene()
+        {
+            var oldest = System.DateTime.MaxValue;
+            foreach (Entry e in Scenes)
+                if (File.Exists(e.Path)) { System.DateTime t = File.GetLastWriteTime(e.Path); if (t < oldest) oldest = t; }
+            return oldest;
         }
 
         private static int MissingCount()
@@ -105,6 +149,16 @@ namespace BloomBeyond.EditorTools
         }
 
         [MenuItem("Bloom Beyond/Rebuild One Scene/Story: 1-1 Cold Open", priority = 43)] private static void R13() => Build(true, "Story_1-1_ColdOpen");
+        [MenuItem("Bloom Beyond/Rebuild One Scene/Fight: 1-2 Ember Pass", priority = 44)] private static void R14() => Build(true, "Fight_1-2_EmberPass");
+        [MenuItem("Bloom Beyond/Rebuild One Scene/Planet: 1-2 Cinder-4 (maze)", priority = 45)] private static void R15() => Build(true, "Planet_1-2_Cinder4");
+
+        /// <summary>Opens Cinder-4's Ember Pass fight (building it first if needed). Then press Play.</summary>
+        [MenuItem("Bloom Beyond/Open Fight: 1-2 Ember Pass", priority = 24)]
+        private static void OpenEmberPass()
+        {
+            if (!File.Exists(EmberPassBuilder.ScenePath) && !Build(false, "Fight_1-2_EmberPass")) return;
+            if (EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) EditorSceneManager.OpenScene(EmberPassBuilder.ScenePath);
+        }
 
         /// <summary>Opens the cold open (building it first if needed). Then press Play.</summary>
         [MenuItem("Bloom Beyond/Open Story: 1-1 Cold Open", priority = 23)]

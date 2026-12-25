@@ -35,6 +35,8 @@ namespace BloomBeyond.Explore
         /// <summary>This planet's boss was already beaten before you landed (a revisit).</summary>
         public bool StartedCleared { get; private set; }
         public ExplorePlayer Player => player;
+        /// <summary>Came back through a door (from a side fight), not a fresh landing: no banner or arrival chat.</summary>
+        public bool Returning { get; private set; }
         public LevelInfo Info => Levels.Get(levelId);
 
         private void Awake()
@@ -42,6 +44,7 @@ namespace BloomBeyond.Explore
             Instance = this;
             GameFlow flow = GameFlow.Ensure();
             StartedCleared = flow.IsCleared(levelId);
+            Returning = !string.IsNullOrEmpty(Level.Door2D.PendingSpawn);
             foreach (GameObject go in showWhenOpen) if (go != null) go.SetActive(false);
         }
 
@@ -57,8 +60,8 @@ namespace BloomBeyond.Explore
             LevelInfo info = Info;
 
             Hud.ShowCounters(true);
-            if (info != null) Hud.Banner($"{info.Label}  ·  {info.Title.ToUpperInvariant()}", info.Kind, 3f, info.Color);
-            Hud.ShowControls("WASD move   Mouse look   Space jump   J / L swing   E talk" + (flow.HasMove("dash") ? "   Shift dash" : "") + "   Esc pause", 16f);
+            if (info != null && !Returning) Hud.Banner($"{info.Label}  ·  {info.Title.ToUpperInvariant()}", info.Kind, 3f, info.Color);
+            Hud.ShowControls("WASD move   Mouse look   Space jump (land on critters to bop them)   E talk / use" + (flow.HasMove("dash") ? "   Shift dash (barge through critters)" : "") + "   Esc pause", 16f);
 
             if (StartedCleared)
             {
@@ -68,7 +71,7 @@ namespace BloomBeyond.Explore
             else
             {
                 UpdateObjective();
-                if (arrivalLines != null && arrivalLines.Length > 0)
+                if (arrivalLines != null && arrivalLines.Length > 0 && !Returning)
                     Invoke(nameof(SayArrival), 1.6f);
             }
         }
@@ -88,6 +91,15 @@ namespace BloomBeyond.Explore
                 if (!string.IsNullOrEmpty(message)) Hud.Toast($"{message}  ({Progress}/{required})", Hud.Gold);
                 UpdateObjective();
             }
+        }
+
+        /// <summary>Counts objective progress made on an earlier visit (a saved, already-smashed boulder), silently.</summary>
+        public void RestoreProgress()
+        {
+            if (Open) return;
+            Progress = Mathf.Min(required, Progress + 1);
+            if (Progress >= required) SetOpen(true, true);
+            else UpdateObjective();
         }
 
         private void UpdateObjective()

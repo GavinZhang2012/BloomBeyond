@@ -15,7 +15,10 @@ namespace BloomBeyond.Combat.Bosses
     ///                        Jump over it! It cracks against the wall and is DAZED for a moment.
     ///   SLAM (Whisper-Ring): rises up and slams the middle of the arena: shockwaves roll out both
     ///                        ways. DASH through them.
+    ///   CRYSTAL RAIN (phase 2+): hovers and drops a line of crystal orbs straight down, marching across the arena.
     /// Below half health its shell cracks open: faster, more orbs, and every slide ends in a slam.
+    /// Below a third THE CORE AWAKENS: it chains attacks (orbs, then a slam; rain, then a slide) with no rest.
+    /// 48 health (it used to be 18).
     /// </summary>
     public class HollowWarden : Boss
     {
@@ -55,6 +58,14 @@ namespace BloomBeyond.Combat.Bosses
         private int step;
         private bool toldArmor;
 
+        protected override int DefaultFightHealth => 48;
+        private string move = "Idle";
+        private bool toldPrism, toldCage;
+        /// <summary>Read by the rig: Idle, Orbs, Slide, Slam, SlamDown, Rain, Prism, Cage.</summary>
+        public string Move => move;
+        [Tooltip("Swap the placeholder for the code-built crystal colossus rig.")]
+        [SerializeField] private bool bossRig = true;
+
         protected override void Awake()
         {
             base.Awake();
@@ -64,6 +75,16 @@ namespace BloomBeyond.Combat.Bosses
             if (dizzyStars != null) dizzyStars.SetActive(false);
             if (bodyHurtbox != null) bodyHurtbox.Blocked += OnBlocked;
             SetCore(false);
+            if (bossRig)
+            {
+                var rig = Rigs.WardenRig.Build(visual, orbitRing, coreRenderer, player);
+                if (rig != null)
+                {
+                    rig.Move = () => move;
+                    rig.Stunned = () => stunned || Health.IsDead;
+                    GetComponent<HitFlash>()?.Refresh();
+                }
+            }
         }
 
         public override void BeginFight()
@@ -80,12 +101,18 @@ namespace BloomBeyond.Combat.Bosses
             while (!Health.IsDead)
             {
                 // Phase 1 teaches the attacks in order; phase 2 mixes them up.
-                int attack = Phase2 ? Random.Range(0, 3) : step % 3;
+                // Phase 1 teaches five attacks in order; phase 2 adds the cage and mixes everything up.
+                int attack = Phase2 ? Random.Range(0, 6) : step % 5;
                 step++;
-                if (attack == 0) yield return Orbs();
-                else if (attack == 1) yield return Slide();
-                else yield return Slam();
-                yield return new WaitForSeconds(Phase2 ? 0.4f : 0.7f);
+                if (attack == 0) { move = "Orbs"; yield return Orbs(); if (Phase3) { move = "Slam"; yield return Slam(); } }
+                else if (attack == 1) { move = "Slide"; yield return Slide(); }
+                else if (attack == 2) { move = "Slam"; yield return Slam(); }
+                else if (attack == 3) yield return PrismBeams();
+                else if (attack == 4 && Phase2) yield return CrystalCage();
+                else if (attack == 4) { move = "Orbs"; yield return Orbs(); }
+                else { move = "Rain"; yield return CrystalRain(); if (Phase3) { move = "Slide"; yield return Slide(); } }
+                move = "Idle";
+                yield return new WaitForSeconds(Phase3 ? 0.25f : Phase2 ? 0.4f : 0.7f);
             }
         }
 
@@ -133,6 +160,33 @@ namespace BloomBeyond.Combat.Bosses
             orb.gameObject.SetActive(true);
             orb.Launch(new Vector2(vx, vy), Team.Enemy, transform);
             Sfx.Play(SfxType.Spit, 0.5f, 0.7f);
+        }
+
+        /// <summary>Sweeps across high up, dropping crystal orbs straight down in a marching line.</summary>
+        private IEnumerator CrystalRain()
+        {
+            float side = player != null && player.position.x > 0f ? -1f : 1f;
+            yield return MoveTo(new Vector3(side * (wallLimit - 1f), hoverY + 1f, 0f), 1.4f);
+            Hud.Toast("Crystal rain! Keep moving!", Hud.Gold);
+            SetCore(true);
+            int drops = Phase3 ? 9 : 7;
+            float from = side * (wallLimit - 1f), to = -from;
+            for (int i = 0; i < drops; i++)
+            {
+                float x = Mathf.Lerp(from, to, i / (float)(drops - 1));
+                yield return MoveTo(new Vector3(x, hoverY + 1f, 0f), 2.2f);
+                ringSpin += 200f;
+                if (orbPrefab != null)
+                {
+                    Projectile orb = Instantiate(orbPrefab, transform.position + Vector3.down * 0.8f, Quaternion.identity);
+                    orb.gameObject.SetActive(true);
+                    orb.Launch(new Vector2(0f, -5f), Team.Enemy, transform);
+                    Sfx.Play(SfxType.Spit, 0.35f, 1.2f);
+                }
+            }
+            SetCore(false);
+            yield return new WaitForSeconds(0.6f);
+            yield return MoveTo(new Vector3(0f, hoverY, 0f));
         }
 
         private IEnumerator Slide()
@@ -212,6 +266,7 @@ namespace BloomBeyond.Combat.Bosses
                 yield return null;
             }
             transform.position = to;
+            move = "SlamDown";
             squash = new Vector2(1.4f, 0.65f);
             ArenaCamera.Shake(0.5f, 0.4f);
             Sfx.Play(SfxType.Break, 0.8f);
@@ -228,6 +283,54 @@ namespace BloomBeyond.Combat.Bosses
             SetCore(false);
             yield return new WaitForSeconds(0.9f);
             yield return MoveTo(new Vector3(x, hoverY, 0f), 0.8f);
+        }
+
+        /// <summary>
+        /// PRISM BEAMS: its hands rise and it splits its light into beams across the whole arena: a LOW beam
+        /// (jump it) or a HIGH beam (stay on the floor), shown as a line before it fires.
+        /// </summary>
+        private IEnumerator PrismBeams()
+        {
+            move = "Prism";
+            yield return MoveTo(new Vector3(0f, hoverY + 0.5f, 0f), 1.2f);
+            if (!toldPrism) { toldPrism = true; Hud.Toast("Prism beams! LOW beam: jump. HIGH beam: stay on the floor.", Hud.Gold); }
+            SetCore(true);
+            int count = Phase3 ? 5 : Phase2 ? 4 : 3;
+            bool low = Random.value < 0.5f;
+            for (int i = 0; i < count; i++)
+            {
+                float y = low ? 0.55f : 2.95f;
+                BossKit.Zone(new Vector2(0f, y), new Vector2(25f, low ? 0.7f : 1.3f), Phase2 ? 0.7f : 0.9f, 0.35f, new Color(1.6f, 0.9f, 3.2f), 1, 8f, null, ZoneLook.Beam);
+                ringSpin += 300f;
+                yield return new WaitForSeconds(Phase2 ? 1.0f : 1.25f);
+                low = !low;
+            }
+            SetCore(false);
+            yield return new WaitForSeconds(0.4f);
+        }
+
+        /// <summary>
+        /// CRYSTAL CAGE (phase 2+): its hands spread and crystal walls slam down everywhere EXCEPT one gap.
+        /// Get into the gap! Then the gap moves.
+        /// </summary>
+        private IEnumerator CrystalCage()
+        {
+            move = "Cage";
+            yield return MoveTo(new Vector3(0f, hoverY + 1f, 0f), 1.2f);
+            if (!toldCage) { toldCage = true; Hud.Toast("Crystal cage! Find the gap and get in it!", Hud.Gold); }
+            int rounds = Phase3 ? 3 : 2;
+            float gap = player != null ? Mathf.Clamp(-player.position.x * 0.6f, -8f, 8f) : 0f;
+            for (int r = 0; r < rounds; r++)
+            {
+                const float half = 12.5f, gapW = 3.2f;
+                float leftW = gap - gapW * 0.5f + half, rightW = half - (gap + gapW * 0.5f);
+                Color c = new Color(1.3f, 0.7f, 3f);
+                if (leftW > 0.2f) BossKit.Zone(new Vector2(-half + leftW * 0.5f, 2.2f), new Vector2(leftW, 4.4f), 1.15f, 0.4f, c, 1, 9f);
+                if (rightW > 0.2f) BossKit.Zone(new Vector2(half - rightW * 0.5f, 2.2f), new Vector2(rightW, 4.4f), 1.15f, 0.4f, c, 1, 9f);
+                yield return new WaitForSeconds(1.6f);
+                gap = Mathf.Clamp(-gap + Random.Range(-2f, 2f), -8f, 8f);
+            }
+            yield return MoveTo(new Vector3(0f, hoverY, 0f));
         }
 
         private void SendWave(float dir)
@@ -253,12 +356,7 @@ namespace BloomBeyond.Combat.Bosses
             ArenaCamera.Shake(0.2f, 0.15f);
             squash = new Vector2(1.12f, 0.9f);
 
-            if (!Phase2 && !Health.IsDead && Health.Fraction <= 0.5f)
-            {
-                Phase2 = true;
-                Hud.Toast("The Warden's shell cracks open!", Hud.Coral);
-                Sfx.Play(SfxType.Roar, 0.7f, 0.8f);
-            }
+            CheckPhases("THE SHELL CRACKS!", "The Warden moves faster, and crystal rain begins", "THE CORE AWAKENS!", "It chains its attacks now. No more breathers!");
             if (info.Reflected && !stunned && !Health.IsDead)
             {
                 StopAllCoroutines();
@@ -269,6 +367,7 @@ namespace BloomBeyond.Combat.Bosses
         private IEnumerator Stunned()
         {
             stunned = true;
+            move = "Idle";
             tiltTarget = 0f;
             SetCore(false);
             if (bodyHurtbox != null) bodyHurtbox.Armored = false;

@@ -26,7 +26,18 @@ namespace BloomBeyond.Combat
         [Tooltip("Looks a little ahead of the player in the direction they face.")]
         [SerializeField] private float lookAhead = 1.5f;
 
+        [Header("Zoom (bigger characters)")]
+        [Tooltip("1 = the original framing (the whole arena on screen). Higher zooms in on the player: the camera then " +
+                 "follows them, but never shows anything outside the original framing.")]
+        [SerializeField, Range(1f, 2.5f)] private float zoom = 1.6f;
+        [Tooltip("How high above the player's feet the zoomed camera centers.")]
+        [SerializeField] private float zoomFocusHeight = 1.2f;
+
         private static ArenaCamera instance;
+        private Camera cam;
+        private float baseSize;
+        private float zoomY;
+        private bool zoomStarted;
         private Vector3 basePosition;
         private float offsetX, ahead;
         private float shakeStrength, shakeUntil, shakeDuration;
@@ -37,20 +48,87 @@ namespace BloomBeyond.Combat
         {
             instance = this;
             basePosition = transform.position;
+            cam = GetComponent<Camera>();
+            if (cam != null) baseSize = cam.orthographic ? cam.orthographicSize : 0f;
         }
+
+        /// <summary>Zoom level (1 = original framing). Can be changed while playing.</summary>
+        public static float Zoom
+        {
+            get => instance != null ? instance.zoom : 1f;
+            set { if (instance != null) instance.zoom = Mathf.Clamp(value, 1f, 2.5f); }
+        }
+
+        /// <summary>
+        /// Zoomed in: the view (orthographic size / zoom) chases the player and stays inside the original framing.
+        /// Returns the extra camera offset (x, y) relative to the unzoomed position.
+        /// </summary>
+        private Vector2 ZoomOffset(float dt, float wantedX)
+        {
+            if (cam == null || baseSize <= 0f) return Vector2.zero;
+            float z = Mathf.Max(1f, zoom);
+            cam.orthographicSize = baseSize / z;
+            if (z <= 1.001f || target == null) { zoomStarted = false; return Vector2.zero; }
+
+            float spareH = baseSize - baseSize / z;   // How far the small view can slide inside the original one.
+            float spareW = spareH * cam.aspect;
+            // Horizontal: center on the player (plus look-ahead) within the original frame around wantedX.
+            float face = 0f;
+            var player = target.GetComponent<PlayerController2D>();
+            if (player != null) face = player.Facing;
+            float x = Mathf.Clamp(target.position.x + face * 0.8f - (basePosition.x + wantedX), -spareW, spareW);
+            // Vertical: keep the player a bit below center, within the frame.
+            float wantY = Mathf.Clamp(target.position.y + zoomFocusHeight - basePosition.y, -spareH, spareH);
+            if (!zoomStarted) { zoomY = wantY; zoomX = x; zoomStarted = true; }
+            float k = 1f - Mathf.Exp(-smoothing * 1.5f * dt);
+            zoomY = Mathf.Lerp(zoomY, wantY, k);
+            zoomX = Mathf.Lerp(zoomX, x, k);
+            return new Vector2(zoomX, zoomY);
+        }
+
+        private float zoomX;
 
         private void OnDestroy()
         {
             if (instance == this) instance = null;
         }
 
-        public static void Shake(float strength, float seconds)
+        /// <summary>Accessibility: 0 = no camera shake or kick at all, 1 = full.</summary>
+        public static float ShakeScale = 1f;
+
+        [Header("Directional hit kick (a spring: snaps along the blow, overshoots once, settles)")]
+        [SerializeField] private float kickStiffness = 650f;
+        [SerializeField, Range(0.1f, 1f)] private float kickDamping = 0.42f;
+        [SerializeField] private float maxKick = 0.6f;
+        private Vector2 kick, kickVelocity, shakeAxis;
+
+        public static void Shake(float strength, float seconds) => Shake(strength, seconds, Vector2.zero);
+
+        /// <summary>Shake that leans along 'direction' (a sideways punch shakes mostly sideways). Zero = all around.</summary>
+        public static void Shake(float strength, float seconds, Vector2 direction)
         {
-            if (instance == null) return;
+            if (instance == null || ShakeScale <= 0f) return;
+            bool stronger = Time.unscaledTime >= instance.shakeUntil || strength >= instance.shakeStrength;
             instance.shakeStrength = Mathf.Max(strength, Time.unscaledTime < instance.shakeUntil ? instance.shakeStrength : 0f);
             instance.shakeDuration = seconds;
             instance.shakeUntil = Time.unscaledTime + seconds;
+            if (stronger) instance.shakeAxis = direction.sqrMagnitude > 0.0001f ? direction.normalized : Vector2.zero;
         }
+
+        /// <summary>
+        /// A directional camera punch: the view jolts 'amount' world units along the hit, springs back past
+        /// center once and settles (~0.15 s, real time, so it plays through hit-stop).
+        /// </summary>
+        public static void Kick(Vector2 direction, float amount)
+        {
+            if (instance == null || ShakeScale <= 0f || direction.sqrMagnitude < 0.0001f) return;
+            Vector2 add = direction.normalized * amount * ShakeScale;
+            instance.kick = Vector2.ClampMagnitude(instance.kick + add, instance.maxKick);
+            instance.kickVelocity = Vector2.zero;
+        }
+
+        /// <summary>Shake and kick are in world units: scale them down with the zoom so they feel the same on screen.</summary>
+        private float ZoomShake => 1f / Mathf.Max(1f, zoom);
 
         /// <summary>Holds the camera centered on x (an ambush lock-in).</summary>
         public static void Lock(float x)
@@ -90,13 +168,35 @@ namespace BloomBeyond.Combat
 
             Vector3 shake = Vector3.zero;
             float left = shakeUntil - Time.unscaledTime;
-            if (left > 0f)
+            if (left > 0f && ShakeScale > 0f)
             {
-                float s = shakeStrength * (left / Mathf.Max(0.01f, shakeDuration));   // Fades out.
+                float fade = left / Mathf.Max(0.01f, shakeDuration);
+                float s = shakeStrength * fade * fade * ShakeScale;   // Squared: strong hits pop, then it calms fast.
                 float t = Time.unscaledTime * 35f;
-                shake = new Vector3(Mathf.PerlinNoise(t, 0.3f) - 0.5f, Mathf.PerlinNoise(0.7f, t) - 0.5f, 0f) * (2f * s);
+                Vector2 n = new Vector2(Mathf.PerlinNoise(t, 0.3f) - 0.5f, Mathf.PerlinNoise(0.7f, t) - 0.5f) * (2f * s);
+                if (shakeAxis != Vector2.zero)
+                {
+                    // Directional: full strength along the blow, a third across it.
+                    Vector2 across = new Vector2(-shakeAxis.y, shakeAxis.x);
+                    n = shakeAxis * (n.x * 1.4f) + across * (n.y * 0.35f);
+                }
+                shake = n;
             }
-            transform.position = basePosition + new Vector3(offsetX, 0f, 0f) + shake;
+
+            // Kick spring (semi-implicit Euler in small real-time steps, stable at any frame rate or time scale).
+            float remaining = Mathf.Min(dt, 0.1f);
+            float c = 2f * kickDamping * Mathf.Sqrt(kickStiffness);
+            while (remaining > 0f && (kick.sqrMagnitude > 0.000001f || kickVelocity.sqrMagnitude > 0.0001f))
+            {
+                float step = Mathf.Min(remaining, 1f / 240f);
+                remaining -= step;
+                kickVelocity += (-kickStiffness * kick - c * kickVelocity) * step;
+                kick += kickVelocity * step;
+            }
+            if (kick.sqrMagnitude <= 0.000001f && kickVelocity.sqrMagnitude <= 0.0001f) { kick = Vector2.zero; kickVelocity = Vector2.zero; }
+
+            Vector2 zoomed = ZoomOffset(dt, offsetX);
+            transform.position = basePosition + new Vector3(offsetX + zoomed.x, zoomed.y, 0f) + shake * ZoomShake + (Vector3)kick * ZoomShake;
         }
     }
 }

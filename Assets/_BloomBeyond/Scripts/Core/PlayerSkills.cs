@@ -15,6 +15,13 @@ namespace BloomBeyond.Core
         Burst,    // I / U: tap when the Bloom Gauge is full for Star-Bloom Burst (holding I charges, see Charge)
         Ultimate, // ; (ultimate skill, long cooldown): Bloom Supernova, a huge blast that hits every enemy around
         Charge,   // I / U held: Charge Aura, fills the Bloom Gauge (taught by Corvus). Shares the I box on the HUD with Burst.
+
+        // ---- Combo moves (taught by Sensei Obsidian on Cinder-4, the second island) ----
+        MeteorSmash,   // W + Shift + J: leap, hang, dive and slam a shockwave out both sides
+        RisingDragon,  // W + J (as you jump): a launching uppercut into an air combo
+        CometRush,     // Shift + J: dash-punch through enemies, ending in a knockback finisher
+        SpiritBarrage, // Shift + K: hover and fire a volley of ki shots
+        PhantomStep,   // Shift + L: vanish behind the nearest enemy and smash them the other way
     }
 
     /// <summary>Whoever can answer "how long until this skill is ready?" (the player's PlayerCombat).</summary>
@@ -34,6 +41,11 @@ namespace BloomBeyond.Core
     public static class PlayerSkills
     {
         public static readonly Skill[] All = { Skill.Rush, Skill.KiBlast, Skill.Heavy, Skill.Dash, Skill.Burst, Skill.Ultimate };
+
+        /// <summary>The five combo moves (not on the HUD skill bar; Sensei Obsidian teaches them all at once).</summary>
+        public static readonly Skill[] Combos = { Skill.MeteorSmash, Skill.RisingDragon, Skill.CometRush, Skill.SpiritBarrage, Skill.PhantomStep };
+
+        public static bool IsCombo(Skill s) => System.Array.IndexOf(Combos, s) >= 0;
 
         /// <summary>The active player's cooldowns (set by PlayerCombat while it exists).</summary>
         public static ISkillCooldowns Cooldowns { get; set; }
@@ -58,6 +70,11 @@ namespace BloomBeyond.Core
                 case Skill.Dash: return "dash";
                 case Skill.Ultimate: return "ultimate";
                 case Skill.Charge: return "charge";
+                case Skill.MeteorSmash: return "combo-meteor";
+                case Skill.RisingDragon: return "combo-rising";
+                case Skill.CometRush: return "combo-comet";
+                case Skill.SpiritBarrage: return "combo-barrage";
+                case Skill.PhantomStep: return "combo-phantom";
                 default: return "burst";
             }
         }
@@ -72,6 +89,11 @@ namespace BloomBeyond.Core
                 case Skill.Heavy: return "L";
                 case Skill.Dash: return "Shift";
                 case Skill.Ultimate: return ";";
+                case Skill.MeteorSmash: return "W+Shift+J";
+                case Skill.RisingDragon: return "W+J";
+                case Skill.CometRush: return "Shift+J";
+                case Skill.SpiritBarrage: return "Shift+K";
+                case Skill.PhantomStep: return "Shift+L";
                 default: return "I";
             }
         }
@@ -86,6 +108,11 @@ namespace BloomBeyond.Core
                 case Skill.Dash: return "Flash-Step";
                 case Skill.Ultimate: return "Bloom Supernova";
                 case Skill.Charge: return "Charge Aura";
+                case Skill.MeteorSmash: return "Meteor Smash";
+                case Skill.RisingDragon: return "Rising Dragon";
+                case Skill.CometRush: return "Comet Rush";
+                case Skill.SpiritBarrage: return "Spirit Barrage";
+                case Skill.PhantomStep: return "Phantom Step";
                 default: return "Star-Bloom Burst";
             }
         }
@@ -105,6 +132,11 @@ namespace BloomBeyond.Core
                     : "Shift: flash-step through attacks.";
                 case Skill.Ultimate: return "Your ultimate! Press ; to blast every enemy around you. Then it needs a long rest.";
                 case Skill.Charge: return "Hold I to gather Bloom Energy (you can't move while you do). Landing hits fills it too.";
+                case Skill.MeteorSmash: return "Hold W and Shift, then J: leap up and SLAM down. The shockwave hits both sides and breaks armor.";
+                case Skill.RisingDragon: return "Hold W and press J as you jump: a rising uppercut that launches enemies. Follow up with J in the air!";
+                case Skill.CometRush: return "Shift + J: a dash punch that blasts straight through enemies and knocks the last one flying.";
+                case Skill.SpiritBarrage: return "Shift + K: hover and fire a rapid volley of ki shots.";
+                case Skill.PhantomStep: return "Shift + L: vanish behind the nearest enemy and smash them the other way. Breaks armor.";
                 default: return "Hold I to charge the Bloom Gauge, tap I when it's full to burst.";
             }
         }

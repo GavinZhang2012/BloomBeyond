@@ -22,9 +22,18 @@ namespace BloomBeyond.Combat
         private void Awake()
         {
             if (health == null) health = GetComponentInParent<Health>();
-            renderers = GetComponentsInChildren<Renderer>();
+            Refresh();
             block = new MaterialPropertyBlock();
             if (health != null) health.Damaged += _ => { StopAllCoroutines(); StartCoroutine(Flash()); };
+        }
+
+        /// <summary>Re-collects the renderers (call after building a model at runtime). Glow parts keep their own tint.</summary>
+        public void Refresh()
+        {
+            var list = new System.Collections.Generic.List<Renderer>();
+            foreach (Renderer r in GetComponentsInChildren<Renderer>())
+                if (!(r is LineRenderer) && !Rigs.RigKit.IsFx(r.sharedMaterial)) list.Add(r);
+            renderers = list.ToArray();
         }
 
         private IEnumerator Flash()

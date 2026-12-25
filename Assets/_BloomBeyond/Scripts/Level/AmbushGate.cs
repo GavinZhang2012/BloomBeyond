@@ -96,6 +96,8 @@ namespace BloomBeyond.Level
             for (int i = 0; i < mobs.Length; i++)
             {
                 if (mobs[i] == null || beaten[i]) continue;
+                // Killed while nobody was listening (e.g. after a retry, before re-entering the zone).
+                if (mobs[i].GetComponent<Health>().IsDead) { beaten[i] = true; continue; }
                 MobsLeft++;
                 int k = i;
                 mobHandlers[i] = () => { beaten[k] = true; OnMobDied(); };
@@ -152,6 +154,30 @@ namespace BloomBeyond.Level
                 Puff(m.transform.position + Vector3.up * 0.5f);
                 Sfx.Play(SfxType.Pickup, 0.4f, 0.7f);
                 yield return new WaitForSeconds(0.3f);
+            }
+        }
+
+        private float nextRecountAt;
+
+        /// <summary>Safety net: if a counted foe is gone (dead or destroyed) without its Died reaching us, open anyway.</summary>
+        protected virtual void Update()
+        {
+            if (State != GateState.Fighting || Time.time < nextRecountAt) return;
+            nextRecountAt = Time.time + 0.5f;
+            int left = 0;
+            for (int i = 0; i < mobs.Length; i++)
+            {
+                if (mobs[i] == null || beaten[i]) continue;
+                Health h = mobs[i].GetComponent<Health>();
+                if (h == null || h.IsDead) { beaten[i] = true; continue; }
+                left++;
+            }
+            foreach (Health h in ExtraFoes()) if (h != null && !h.IsDead) left++;
+            if (left < MobsLeft)
+            {
+                MobsLeft = left;
+                UpdateObjective();
+                if (MobsLeft == 0) StartCoroutine(Open());
             }
         }
 

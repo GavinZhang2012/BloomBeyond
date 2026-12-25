@@ -224,6 +224,46 @@ Each planet follows the same shape: **NPC hub → 2–3 short combat rooms → b
 | 1-3 | Chime Sprite | Mini-Crow | Storm-Crow / Corvus | `Shift` flash-step, `J` reflect, `I` |
 | F | none | none | Hollow Warden | everything |
 
+### Story fights (Gauntlets) and the longer planets
+Each planet now has 2D **story fights** behind glowing **fight doors**: an intro talk, waves of foes (most of them
+**people with weapons**), a **champion** with a health bar, then a door back to the planet. Winning saves a story flag
+and removes whatever the fight was guarding. Losing just respawns you before the fight you lost.
+Code: `Gauntlet.cs` (director), `Duelist.cs` (the new enemy), `GauntletBuilder.cs` (all the content is in its Specs).
+
+**Duelists** walk up, raise a glowing weapon (the warning), lunge and slash, then lower their guard (your opening).
+- **Guards** carry shields. `J` and `K` clank off while the shield is up. It drops while they swing, and `L` smashes it.
+- **Captains** swing 2 or 3 times in a row.
+- **Dodgers** hop back after a couple of hits.
+- **Slingers** are people with the Spit-Frog brain: they lob shots you can reflect with `J`.
+
+| Planet | Story fight | Waves | Champion | What it guards |
+|---|---|---|---|---|
+| 1-1 | The Bandit Hideout | 3 (lookouts, the loot cave, **Mudjaw's revenge**) | **Snagtooth**, the Bandit's right hand (2-hit combos, dodges) | Lantern 3 (bandit cage) |
+| 1-2 | The Ember Pass (past the **Ember Maze**) | 2 (magma slimes) | **Clinker** the slag golem (shell: `L` only) | The slag wall in the middle of the canyon |
+| 1-2 | The Scorch Camp | 3 (raiders, fire throwers, the hot springs) | **Captain Cinderclaw** (3-hit combos) | The palisade in front of the last boulder |
+| 1-3 | The Belfry | 3 (cadets, horn section, dancers) | **Rattatat**, the Squall's drummer (charger) | The east chime (storm cage) |
+| 1-3 | The Echo Gallery | 3 (echo guards, choir, the Duet) | **Diva Shrike** (combos, dodges) | The west chime |
+| 1-3 | The Overture Stage | 4 (roadies, light crew, encore, tour managers) | **Basso Profundo** (armored: `L` first) | The north chime |
+| F | The Hollow Barracks | 4 (sentries, armory, drill yard, brutes) | **Knight-Captain Quartz** | Pedestal 1 (crystal lock) |
+| F | The Hall of Echoes | 4 (crystal copies of Mudjaw, Cinderclaw, Shrike... and Corvus) | **Echo of Clinker** (armored) | Pedestal 2 |
+| F | The Warden's Vanguard | 4, with **Corvus** fighting beside you | **Sentinel Prime** | Pedestal 3 |
+
+**The story thread these add:** every villain was being whispered to by "a voice in the dark" that promised them
+something if they brought it a Power Core. Snagtooth, Cinderclaw and the Squall each give a clue. Knight-Captain Quartz
+reveals the voice is the **Hollow Warden**: once the bravest guardian of the Star-Heart, it grew afraid of the dark
+between the stars and started hoarding light. Corvus finally faces the Warden's army, which he once ran from.
+
+**Cinder-4's Ember Maze:** a 6×10 maze of cooled lava in the middle of the canyon. It's seeded, so it's always the same.
+Flint the nomad gives the "hand on the wall" tip, and the farthest dead end hides a star-shard.
+
+### Boss upgrades
+All three later bosses have more health, new attacks, and a **third phase** with a banner:
+- **Magma Beetle** (36 HP, was 12). Phase 2 adds Lava Spit. Phase 3 (Eruption) adds triple rolls and Burrow: it bursts
+  up under you after a glowing mark warns you.
+- **Storm-Crow** (36 HP, was 14). Adds Feather Storm (fans of notes with moving gaps). Phase 3 (The Final Verse) adds
+  double swoops and waves from both walls.
+- **Hollow Warden** (48 HP, was 18). Phase 2 adds Crystal Rain. Phase 3 (The Core Awakens) chains its attacks with no rest.
+
 ## 7b. Side quests and upgrades (optional, hard)
 There is one per planet. They **never block the main story**: nothing on the main path checks them. Each one
 gives a combat upgrade.
@@ -300,6 +340,22 @@ story checks a flag or the Star-Seed count, so nothing repeats or comes early.
 - **Star-Seeds** (renamed from v2's "Power Cores"): one per world. Each unlocks the next planet, two grant
   `I` (Charge Aura / Burst), and all three open the finale.
 - **Coins:** kept from v2 and shown on the HUD. They're spent at the Bloom Station on the galaxy map.
+- **The Bloom Station shop** (Mossy): a two-column screen with the item list on the left and the selected item's
+  details on the right. You can select items you can't afford, to read about them. The catalogue is in `Shop.cs`;
+  the effects are applied in fights by `ShopPerks.cs`.
+
+  | Section | Item | Price | Effect |
+  |---|---|---|---|
+  | Upgrades | Heart Bloom (x3) | 25 | +1 heart in every fight |
+  | Upgrades | Sunrise Sap | 40 | Start every fight with 50 Bloom Energy |
+  | Upgrades | Thorn Seeds | 45 | K shots do 2 damage, Bloom Beams 4 |
+  | Upgrades | Quick Sprout | 40 | K and L cool down 30% faster |
+  | Upgrades | Iron Bark | 30 | 50% longer i-frames after a hit |
+  | Supplies | Healing Nectar (carry 3) | 15 | `H` in a fight: +2 hearts |
+  | Supplies | Revive Seed (carry 2) | 35 | A knockout blow revives you with 3 hearts instead (automatic) |
+  | Blade colors | Classic / Sunset / Frost / Starlight | free / 20 / 20 / 30 | Recolors the leaf-blade (2D and 3D) |
+
+  Supplies you're carrying show next to the coins in fights. Revive Seeds don't work in the cold open's scripted loss.
 - **Star-shards:** kept from v2. There are **3 hidden per planet, 12 in total**, tucked into the 2.5D hubs
   and rooms: up high, behind breakable walls, or at the end of an optional ledge. They're tracked per planet
   on the galaxy map and in the credits, and cleared planets can be replayed to find the missing ones.

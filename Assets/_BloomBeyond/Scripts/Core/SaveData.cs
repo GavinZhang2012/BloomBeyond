@@ -24,6 +24,12 @@ namespace BloomBeyond.Core
         /// <summary>Extra hearts bought at the Bloom Station.</summary>
         public int heartUpgrades;
 
+        /// <summary>Bloom Station: upgrades and blade colors you own (ids from Shop), supplies you carry, your blade.</summary>
+        public List<string> shopOwned = new List<string>();
+        public int nectars;
+        public int reviveSeeds;
+        public string bladeSkin = "";
+
         /// <summary>The planet you visited last (the ship appears next to it on the galaxy map).</summary>
         public string lastLevel = "";
 

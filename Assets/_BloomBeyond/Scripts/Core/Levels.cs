@@ -34,6 +34,8 @@ namespace BloomBeyond.Core
         public const string EndingScene = "Ending";
         /// <summary>The first landing on Glimmermarsh: ambushed with no attacks, rescued and trained by Corvus.</summary>
         public const string ColdOpenScene = "Story_1-1_ColdOpen";
+        /// <summary>Cinder-4's mid-level side fight (reached through the lava maze): magma slimes and Clinker the slag golem.</summary>
+        public const string EmberPassScene = "Fight_1-2_EmberPass";
 
         public const int ShardsPerLevel = 3;
         public const int HeartUpgradeCost = 25;

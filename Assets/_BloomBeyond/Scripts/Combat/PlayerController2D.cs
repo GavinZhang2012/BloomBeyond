@@ -39,6 +39,8 @@ namespace BloomBeyond.Combat
         [SerializeField] private float flashStepSpeed = 32f;
         [SerializeField] private float flashStepTime = 0.09f;
         [SerializeField] private float dashCooldown = 0.45f;
+        [Tooltip("Shift pressed this early (or while the dash is still cooling down / mid-dash) still dashes.")]
+        [SerializeField] private float dashBuffer = 0.14f;
         [SerializeField] private int afterimages = 3;
         [Tooltip("After a heavy L hit, pressing Shift within this many seconds zips to the enemy (chase).")]
         [SerializeField] private float chaseWindow = 0.7f;
@@ -52,8 +54,14 @@ namespace BloomBeyond.Combat
         [Header("Visual")]
         [Tooltip("The model. It turns to face left/right and squashes when jumping and landing.")]
         [SerializeField] private Transform visual;
+        [Tooltip("Swap the placeholder model for the code-built sci-fi fighter rig (armor, limbs, energy scarf).")]
+        [SerializeField] private bool sciFiRig = true;
 
         public int Facing { get; private set; } = 1;
+        /// <summary>The sci-fi fighter rig (null when switched off): PlayerCombat drives its attack poses.</summary>
+        public Rigs.IHeroMoves Rig { get; private set; }
+        public Rigs.HeroAvatar Avatar { get; private set; }
+        public Vector2 Velocity => rb != null ? rb.linearVelocity : Vector2.zero;
         public bool Grounded { get; private set; }
         public bool IsDashing { get; private set; }
         public Health Health { get; private set; }
@@ -74,7 +82,8 @@ namespace BloomBeyond.Combat
         private BoxCollider2D box;
         private Renderer[] renderers;
         private float inputX;
-        private bool jumpHeld, wantDash;
+        private bool jumpHeld;
+        private float dashPressedAt = -1f;   // Buffered Shift press (game time), -1 = none.
         private float coyoteTimer, bufferTimer, controlLockedUntil, dashEndsAt, nextDashAt;
         private bool airDashUsed, jumpCut;
         private Vector2 dashVelocity;
@@ -83,6 +92,11 @@ namespace BloomBeyond.Combat
         private Transform chaseTarget;
         private Vector3 visualBaseScale = Vector3.one;
         private Vector2 squash = Vector2.one;
+        private Vector3 visualBasePos;
+        private Vector2 poseOffset;            // Lunge / recoil of the model (x = forward), springs back to 0.
+        private float poseLean, moveLean;      // Degrees; + = leaning forward.
+        private int ghostsLeft;
+        private float nextGhostAt, ghostInterval;
         private float yaw = 120f, roll;
 
         private bool InputLocked => Health.IsDead || (GameFlow.Instance != null && GameFlow.Instance.InputLocked);
@@ -90,6 +104,7 @@ namespace BloomBeyond.Combat
 
         private void Awake()
         {
+            BladeSkin.Apply(transform);   // The blade color bought at the Bloom Station.
             rb = GetComponent<Rigidbody2D>();
             box = GetComponent<BoxCollider2D>();
             Health = GetComponent<Health>();
@@ -103,7 +118,14 @@ namespace BloomBeyond.Combat
 
             if (visual != null)
             {
+                if (sciFiRig)
+                {
+                    // The Mixamo toon fighter when its assets are imported, else the code-built rig. Before caching renderers (the hurt blink).
+                    Avatar = Rigs.HeroAvatar.Build(visual, new Rigs.Body2D(this));
+                    Rig = Avatar != null ? (Rigs.IHeroMoves)Avatar : Rigs.HeroRig.Build(visual, this);
+                }
                 visualBaseScale = visual.localScale;
+                visualBasePos = visual.localPosition;
                 renderers = visual.GetComponentsInChildren<Renderer>();
             }
             Health.Damaged += OnDamaged;
@@ -115,7 +137,7 @@ namespace BloomBeyond.Combat
             {
                 inputX = 0f;
                 jumpHeld = false;
-                if (InputHelper.DashPressed) wantDash = true;
+                if (InputHelper.DashPressed) dashPressedAt = Time.time;
             }
             else if (!InputLocked)
             {
@@ -123,7 +145,7 @@ namespace BloomBeyond.Combat
                 // In the side view, W / Up arrow jump too (on planets W walks forward instead).
                 jumpHeld = InputHelper.JumpHeld || InputHelper.UpHeld;
                 if (InputHelper.JumpPressed || InputHelper.UpPressed) bufferTimer = jumpBuffer;
-                if (InputHelper.DashPressed) wantDash = true;
+                if (InputHelper.DashPressed) dashPressedAt = Time.time;
                 if (Mathf.Abs(inputX) > 0.1f && !IsDashing && !ControlLocked) Facing = inputX > 0f ? 1 : -1;
             }
             else
@@ -132,6 +154,12 @@ namespace BloomBeyond.Combat
                 jumpHeld = false;
             }
             bufferTimer -= Time.deltaTime;
+            if (ghostsLeft > 0 && Time.time >= nextGhostAt)
+            {
+                ghostsLeft--;
+                nextGhostAt = Time.time + ghostInterval;
+                Afterimage.SpawnGlow(visual, rb.position, GhostColor);
+            }
             UpdateVisual();
         }
 
@@ -153,6 +181,9 @@ namespace BloomBeyond.Combat
             }
             else coyoteTimer -= dt;
 
+            // ---- A combo move is steering the body (Meteor Smash dive, Comet Rush...): no gravity, no input ----
+            if (Time.time < driveUntil) { rb.linearVelocity = driveVelocity; return; }
+
             Vector2 v = rb.linearVelocity;
 
             // ---- Flash-Step: a very short, very fast burst that ignores gravity ----
@@ -162,19 +193,23 @@ namespace BloomBeyond.Combat
                 if (Time.time < dashEndsAt) { rb.linearVelocity = dashVelocity; return; }
                 IsDashing = false;
                 Health.Invincible = false;
+                FlashPuff.Spawn((Vector3)rb.position + Vector3.up * 1.1f, 1.5f, GhostMaterial);   // Arrival pop (like Corvus).
                 v = dashVelocity.sqrMagnitude > 0.01f ? new Vector2(Facing * runSpeed, 0f) : Vector2.zero;
             }
-            if (wantDash)
+            if (dashPressedAt >= 0f && (Time.time - dashPressedAt > dashBuffer || InputLocked)) dashPressedAt = -1f;   // Too old.
+            if (dashPressedAt >= 0f)
             {
-                wantDash = false;
+                // Not ready yet (cooldown, recoil lock, air dash spent)? Keep it buffered and try again next step.
                 bool ready = CanDash && !InputLocked && Time.time >= nextDashAt;
                 if (ready && chaseTarget != null && Time.time < chaseUntil && chaseTarget.gameObject.activeInHierarchy)
                 {
+                    dashPressedAt = -1f;
                     FlashStepTo(chaseTarget);   // Chase-combo: zip to the enemy we just knocked away.
                     return;
                 }
                 if (ready && !ControlLocked && (Grounded || !airDashUsed))
                 {
+                    dashPressedAt = -1f;
                     IsDashing = true;
                     dashVelocity = new Vector2(Facing * flashStepSpeed, 0f);
                     dashEndsAt = Time.time + flashStepTime;
@@ -184,6 +219,7 @@ namespace BloomBeyond.Combat
                     squash = new Vector2(1.35f, 0.75f);
                     afterimagesLeft = afterimages;
                     nextAfterimageAt = Time.time;
+                    FlashPuff.Spawn((Vector3)rb.position + Vector3.up * 1.1f, 1.5f, GhostMaterial);   // Vanishing pop (like Corvus).
                     SpawnAfterimage();
                     Sfx.Play(SfxType.Dash, 0.4f);
                     rb.linearVelocity = dashVelocity;
@@ -252,6 +288,47 @@ namespace BloomBeyond.Combat
             squash = new Vector2(0.8f, 1.2f);
         }
 
+        private Vector2 driveVelocity;
+        private float driveUntil;
+
+        /// <summary>
+        /// A combo move takes over the body: it moves at exactly 'velocity' (no gravity, no steering) for
+        /// 'seconds'. Walls and floors still stop it. Cancels a dash in progress.
+        /// </summary>
+        public void Drive(Vector2 velocity, float seconds)
+        {
+            CancelDash();
+            driveVelocity = velocity;
+            driveUntil = Time.time + seconds;
+            hangUntil = 0f;
+            jumpCut = true;   // Letting go of jump afterwards mustn't cut anything.
+            bufferTimer = 0f;
+            rb.linearVelocity = velocity;
+        }
+
+        /// <summary>Hands the body back to normal movement, keeping 'keepVelocity'.</summary>
+        public void StopDrive(Vector2 keepVelocity)
+        {
+            if (driveUntil <= 0f) return;
+            driveUntil = 0f;
+            rb.linearVelocity = keepVelocity;
+        }
+
+        public bool Driven => Time.time < driveUntil;
+
+        /// <summary>Ends a Flash-Step early (a combo cancels it) and drops a buffered Shift.</summary>
+        public void CancelDash()
+        {
+            dashPressedAt = -1f;
+            if (!IsDashing) return;
+            IsDashing = false;
+            afterimagesLeft = 0;
+            Health.Invincible = false;
+        }
+
+        /// <summary>The model, for after-images of combo moves.</summary>
+        public Transform Visual => visual;
+
         /// <summary>Hang in the air for a moment (air combos). Does nothing on the ground.</summary>
         public void Hang(float seconds)
         {
@@ -274,12 +351,13 @@ namespace BloomBeyond.Combat
             rb.linearVelocity = Vector2.zero;
             IsDashing = false;
             hangUntil = 0f;
+            driveUntil = 0f;
             chaseTarget = null;
             if (face != 0) Facing = face > 0 ? 1 : -1;
         }
 
         /// <summary>Acts as if Shift was pressed (automated test).</summary>
-        public void DevDash() => wantDash = true;
+        public void DevDash() => dashPressedAt = Time.time;
 
         private void FlashStepTo(Transform target)
         {
@@ -299,7 +377,7 @@ namespace BloomBeyond.Combat
             }
 
             for (int i = 0; i < afterimages; i++)
-                Afterimage.Spawn(visual, Vector3.Lerp(from, dest, i / (float)Mathf.Max(1, afterimages)), GhostMaterial);
+                Afterimage.SpawnGlow(visual, Vector3.Lerp(from, dest, i / (float)Mathf.Max(1, afterimages)), GhostColor, 0.2f + 0.06f * i);
 
             rb.position = dest;
             transform.position = dest;
@@ -317,6 +395,8 @@ namespace BloomBeyond.Combat
             squash = new Vector2(0.75f, 1.3f);
             Sfx.Play(SfxType.Dash, 0.5f);
             ArenaCamera.Shake(0.12f, 0.1f);
+            ArenaCamera.Kick(delta, 0.1f);
+            ImpactFx.Spawn(dest + Vector2.up * 0.8f, new Vector2(-side, 0f), ImpactTier.Light);   // Arrival crackle.
             Chased?.Invoke();
         }
 
@@ -324,7 +404,9 @@ namespace BloomBeyond.Combat
         {
             afterimagesLeft--;
             nextAfterimageAt = Time.time + flashStepTime / Mathf.Max(1, afterimages);
-            Afterimage.Spawn(visual, rb.position, GhostMaterial);
+            // Solid glowing copies that shrink away: the same flash-step trail Corvus leaves.
+            if (GhostMaterial != null) Afterimage.Spawn(visual, rb.position, GhostMaterial, 0.35f);
+            else Afterimage.SpawnGlow(visual, rb.position, GhostColor);
         }
 
         /// <summary>Small push back after hitting something with the sword.</summary>
@@ -342,23 +424,66 @@ namespace BloomBeyond.Combat
             rb.linearVelocity = new Vector2(dir * knockbackSpeed, 7f);
             Sfx.Play(SfxType.Hurt, 0.6f);
             TimeControl.HitStop(0.08f);
-            ArenaCamera.Shake(0.3f, 0.25f);
+            ArenaCamera.Shake(0.3f, 0.25f, new Vector2(dir, 0f));
+            ArenaCamera.Kick(new Vector2(dir, 0.3f), 0.2f);   // The view lurches the way you got knocked.
         }
 
-        // ---------------- Visual: facing, squash & stretch, hurt blink ----------------
+        // ---------------- Anime poses (procedural, on the model only: collision never moves) ----------------
+
+        /// <summary>The color of the glowing after-images (follows the player's energy color).</summary>
+        public Color GhostColor => ImpactFx.Accent * 0.45f;   // Dim + additive = a see-through glowing silhouette.
+
+        /// <summary>
+        /// Snap the model into a pose that then springs back: squash/stretch (x = wide, y = tall), a lunge
+        /// (world units forward; negative = recoil back) and a lean (degrees forward; negative = leaning back).
+        /// Springs back on GAME time, so a hit-stop freezes the pose at its most extreme, like an anime key frame.
+        /// </summary>
+        public void Pose(Vector2 squashTo, float lunge, float lean)
+        {
+            squash = squashTo;
+            poseOffset = new Vector2(lunge, poseOffset.y);
+            poseLean = lean;
+        }
+
+        /// <summary>Leaves 'count' glowing after-images behind, one every 'interval' seconds (vanish moves).</summary>
+        public void Ghosts(int count, float interval = 0.035f)
+        {
+            if (visual == null) return;
+            Afterimage.SpawnGlow(visual, rb.position, GhostColor);
+            ghostsLeft = Mathf.Max(ghostsLeft, count - 1);
+            ghostInterval = interval;
+            nextGhostAt = Time.time + interval;
+        }
+
+        // ---------------- Visual: facing, squash & stretch, lean, hurt blink ----------------
 
         private void UpdateVisual()
         {
             if (visual == null) return;
             float dt = Time.unscaledDeltaTime;
+            float gdt = Time.deltaTime;   // Poses settle on game time (they hold through hit-stop).
 
             // Models are built facing +Z (away from the camera). 120 degrees = facing right, turned slightly toward the camera.
             float targetYaw = Facing > 0 ? 120f : 240f;
             yaw = Mathf.MoveTowards(yaw, targetYaw, 1200f * dt);
             roll = Mathf.MoveTowards(roll, Health.IsDead ? 90f : 0f, 300f * dt);
-            visual.localRotation = Quaternion.Euler(0f, 0f, roll * -Facing) * Quaternion.Euler(0f, yaw, 0f);
 
-            squash = Vector2.Lerp(squash, Vector2.one, 12f * dt);
+            // Lean into the run, hard into a dash.
+            float vx = rb != null ? rb.linearVelocity.x : 0f;
+            float wantLean = Health.IsDead ? 0f
+                : IsDashing ? 24f
+                : Grounded ? Mathf.Clamp(vx * Facing / runSpeed, -1f, 1f) * 9f
+                : Mathf.Clamp(vx * Facing / runSpeed, -1f, 1f) * 5f;
+            moveLean = Mathf.Lerp(moveLean, wantLean, 1f - Mathf.Exp(-16f * gdt));
+            poseLean = Mathf.Lerp(poseLean, 0f, 1f - Mathf.Exp(-11f * gdt));
+            poseOffset = Vector2.Lerp(poseOffset, Vector2.zero, 1f - Mathf.Exp(-13f * gdt));
+            float lean = Mathf.Clamp(moveLean + poseLean, -30f, 35f);
+
+            // Positive Z rolls counter-clockwise, so leaning toward +x (facing right) is a negative Z roll.
+            visual.localRotation = Quaternion.Euler(0f, 0f, (roll + lean) * -Facing) * Quaternion.Euler(0f, yaw, 0f);
+            visual.localPosition = visualBasePos + new Vector3(poseOffset.x * Facing, poseOffset.y, 0f);
+
+            squash = Vector2.Lerp(squash, Vector2.one, 1f - Mathf.Exp(-12f * gdt));
             visual.localScale = new Vector3(visualBaseScale.x * squash.x, visualBaseScale.y * squash.y, visualBaseScale.z * squash.x);
 
             bool blink = Health.IsInvulnerable && !IsDashing && !Health.IsDead && !Health.Invincible;

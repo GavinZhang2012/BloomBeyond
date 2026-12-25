@@ -111,8 +111,15 @@ namespace BloomBeyond.Combat
             return true;
         }
 
+        /// <summary>Fired once, just before the shot is destroyed (hit, wall, or out of time).</summary>
+        public event System.Action<Projectile> Popped;
+        private bool popped;
+
         public void Pop()
         {
+            if (popped) return;
+            popped = true;
+            Popped?.Invoke(this);
             if (popEffect != null)
             {
                 GameObject fx = Instantiate(popEffect, transform.position, Quaternion.identity);

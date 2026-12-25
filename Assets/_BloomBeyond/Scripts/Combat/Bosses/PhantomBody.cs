@@ -43,10 +43,25 @@ namespace BloomBeyond.Combat.Bosses
         private float yaw = 240f, appear = 1f;
         private Transform player;
 
+        private string move = "Idle";
+        /// <summary>Read by the rig: Idle, Spit (cyan tell), Lunge (red tell / dashing).</summary>
+        public string Move => Lunging ? "Lunge" : move;
+        [Tooltip("Swap the placeholder blob for the code-built hooded wraith rig.")]
+        [SerializeField] private bool bossRig = true;
+
         private void Awake()
         {
             if (visual != null) visualBaseScale = visual.localScale;
             Tell(null, 0f);
+            if (bossRig)
+            {
+                var rig = Rigs.PhantomRig.Build(visual, GetComponent<PhantomClone>() != null);
+                if (rig != null)
+                {
+                    rig.Move = () => Move;
+                    GetComponent<HitFlash>()?.Refresh();
+                }
+            }
         }
 
         private void Start()
@@ -73,6 +88,7 @@ namespace BloomBeyond.Combat.Bosses
         {
             if (tellSpit != null) tellSpit.gameObject.SetActive(which == tellSpit && strength > 0f);
             if (tellLunge != null) tellLunge.gameObject.SetActive(which == tellLunge && strength > 0f);
+            move = which == null || strength <= 0f ? "Idle" : which == tellLunge ? "Lunge" : "Spit";
             if (which != null && strength > 0f)
                 which.localScale = Vector3.one * (1.2f + strength * 1.4f + Mathf.Sin(Time.time * 30f) * 0.12f);
         }

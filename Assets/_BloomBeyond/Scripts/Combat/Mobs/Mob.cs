@@ -29,9 +29,15 @@ namespace BloomBeyond.Combat.Mobs
         [Tooltip("Only starts acting when the player is this close (so a room doesn't attack all at once).")]
         [SerializeField] protected float wakeRange = 13f;
 
+        /// <summary>While true every mob stands still and can't hurt you (story dialogue in the middle of a fight).</summary>
+        public static bool HoldAll { get; set; }
+
         public Health Health { get; private set; }
         public bool Stunned => Time.time < stunnedUntil;
         public bool Grounded { get; private set; }
+        /// <summary>Read by the character rigs (walk cycle, facing).</summary>
+        public int Facing => facing;
+        public Vector2 Velocity => velocity;
 
         protected Transform player;
         protected Vector2 velocity;
@@ -42,11 +48,13 @@ namespace BloomBeyond.Combat.Mobs
         private float stunnedUntil;
         private float yaw = 240f;
         private Vector3 visualBaseScale = Vector3.one;
+        private Vector3 spawnPoint;
 
         protected virtual void Awake()
         {
             Health = GetComponent<Health>();
             rb = GetComponent<Rigidbody2D>();
+            spawnPoint = transform.position;
             rb.bodyType = RigidbodyType2D.Kinematic;   // We move it ourselves.
             if (visual != null) visualBaseScale = visual.localScale;
             if (dizzyStars != null) dizzyStars.SetActive(false);
@@ -68,13 +76,13 @@ namespace BloomBeyond.Combat.Mobs
 
             bool stunned = Stunned;
             if (dizzyStars != null && dizzyStars.activeSelf != stunned) dizzyStars.SetActive(stunned);
-            bool touchHurts = !stunned && ContactHurts;
+            bool touchHurts = !stunned && !HoldAll && ContactHurts;
             if (contactHitbox != null && contactHitbox.Active != touchHurts)
             {
                 if (touchHurts) contactHitbox.Activate();
                 else contactHitbox.Deactivate();
             }
-            if (stunned || player == null) return;
+            if (stunned || HoldAll || player == null) return;
             if (Mathf.Abs(player.position.x - transform.position.x) > wakeRange) return;
             Think();
         }
@@ -92,6 +100,7 @@ namespace BloomBeyond.Combat.Mobs
             float dt = Time.fixedDeltaTime;
             Vector2 pos = rb.position;
             velocity.y = Mathf.Max(velocity.y - gravity * dt, -20f);
+            if (HoldAll) velocity.x = 0f;
             Vector2 next = pos + velocity * dt;
 
             // Walls: stop (and let the subclass turn around).
@@ -119,7 +128,7 @@ namespace BloomBeyond.Combat.Mobs
                     next.y = floor.point.y;
                     velocity.y = 0f;
                     Grounded = true;
-                    velocity.x = Mathf.MoveTowards(velocity.x, DesiredGroundSpeed(), 40f * dt);   // Friction toward what it wants.
+                    velocity.x = HoldAll ? 0f : Mathf.MoveTowards(velocity.x, DesiredGroundSpeed(), 40f * dt);   // Friction toward what it wants.
                 }
             }
             rb.MovePosition(next);
@@ -142,6 +151,20 @@ namespace BloomBeyond.Combat.Mobs
         }
 
         protected float DistanceToPlayer => player != null ? Vector2.Distance(player.position, transform.position) : 999f;
+
+        /// <summary>Back where it was built, full health, switched off (a retry).</summary>
+        public virtual void ResetMob()
+        {
+            StopAllCoroutines();
+            transform.position = spawnPoint;
+            rb.position = spawnPoint;
+            velocity = Vector2.zero;
+            stunnedUntil = 0f;
+            Health.ResetHealth();
+            if (visual != null) visual.localScale = visualBaseScale;
+            if (hurtCollider != null) hurtCollider.enabled = true;
+            gameObject.SetActive(false);
+        }
 
         // ---------------- Getting hit ----------------
 

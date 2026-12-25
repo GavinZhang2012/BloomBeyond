@@ -130,6 +130,16 @@ namespace BloomBeyond.Level
         private void Update()
         {
             if (Current == Phase.Ambush && !Busy) UpdateAmbushPressure();
+            // While teaching (not mid-demo), Corvus keeps turning to face the botanist.
+            if (corvusVisual != null && corvus.gameObject.activeSelf && !Demoing && Current >= Phase.LessonRush && Current <= Phase.Farewell)
+            {
+                float dx = player.transform.position.x - corvus.position.x;
+                if (Mathf.Abs(dx) > 0.3f)
+                {
+                    Quaternion want = Quaternion.Euler(0f, dx > 0f ? 120f : 240f, 0f);
+                    corvusVisual.localRotation = Quaternion.RotateTowards(corvusVisual.localRotation, want, 720f * Time.deltaTime);
+                }
+            }
             if (feather != null && feather.activeSelf && Mathf.Abs(player.transform.position.x - feather.transform.position.x) < 1.2f)
             {
                 feather.SetActive(false);
@@ -221,21 +231,21 @@ namespace BloomBeyond.Level
             ambushBrute.Freeze();
             Hud.SetObjective("");
             foreach (Projectile p in FindObjectsByType<Projectile>(FindObjectsSortMode.None)) Destroy(p.gameObject);
-            yield return new WaitForSeconds(1.0f);
-            Hud.FadeTo(0.85f, 0.6f);
-            yield return new WaitForSeconds(0.8f);
-            yield return Say(corvusName, Hud.Lavender, new[] { "...That's enough." });
+            yield return new WaitForSeconds(0.35f);   // The botanist hits the dirt...
 
-            // A cloaked figure lands between the botanist and the brute.
-            // While it's dark: Mudjaw is shoved back a few steps so the stranger can land between them.
+            // ...and a cloaked figure flash-steps in between them right away, shoving Mudjaw back.
             float px = player.transform.position.x;
             int side = ambushBrute.transform.position.x >= px ? 1 : -1;
             if (px + side * 5f > 20f || px + side * 5f < 4f) side = -side;   // Keep everyone inside the brambles.
+            Vector3 landAt = new Vector3(px + side * 2f, 0f, 0f);
+            yield return ZipIn(landAt + Vector3.right * -side * 7f, landAt, side);
             ambushBrute.Warp(new Vector3(px + side * 5f, 0f, 0f), -side);
-            ShowCorvus(new Vector3(px + side * 2f, 0f, 0f), side);
-            Hud.FadeTo(0f, 0.5f);
-            ArenaCamera.Shake(0.3f, 0.25f);
-            yield return new WaitForSeconds(0.6f);
+            Puff(new Vector3(px + side * 4f, 1f, 0f), 2.2f);
+            ArenaCamera.Shake(0.35f, 0.25f);
+            Sfx.Play(SfxType.Hit, 0.6f, 0.7f);
+            TimeControl.HitStop(TimeControl.StopMedium);
+            yield return new WaitForSeconds(0.5f);
+            yield return Say(corvusName, Hud.Lavender, new[] { "...That's enough." });
             yield return Say(Mudjaw, Hud.Coral, new[] { "Wh-who are YOU supposed to be?!" });
             yield return Say(corvusName, Hud.Lavender, new[] { "Someone you don't want to meet twice. Run home to your toad." });
             yield return Say(Mudjaw, Hud.Coral, new[] { "Run? From a scrawny BIRD? Outta my WAY!" });
@@ -562,6 +572,16 @@ namespace BloomBeyond.Level
             yield return new WaitForSeconds(0.5f);
         }
 
+        /// <summary>Corvus appears mid flash-step: afterimages streak in and he lands at 'to'.</summary>
+        private IEnumerator ZipIn(Vector3 from, Vector3 to, int face)
+        {
+            corvus.position = from;
+            if (corvusVisual != null) corvusVisual.localRotation = Quaternion.Euler(0f, face > 0 ? 120f : 240f, 0f);
+            corvus.gameObject.SetActive(true);
+            yield return Zip(from.x, to.x, face);
+            Puff(to + Vector3.up * 1.2f, 1.8f);
+        }
+
         private IEnumerator Zip(float from, float to, int face)
         {
             if (corvusVisual != null) corvusVisual.localRotation = Quaternion.Euler(0f, face > 0 ? 120f : 240f, 0f);
@@ -623,9 +643,9 @@ namespace BloomBeyond.Level
             var shot = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             Destroy(shot.GetComponent<Collider>());
             if (puffMaterial != null) shot.GetComponent<Renderer>().sharedMaterial = puffMaterial;
-            shot.transform.localScale = beam ? new Vector3(2.4f, 1f, 0.8f) : new Vector3(0.5f, 0.36f, 0.36f);
+            shot.transform.localScale = beam ? new Vector3(2.4f, 1f, 0.8f) : new Vector3(2.2f, 0.14f, 0.14f);   // Tap K: a thin fast beam.
             Vector3 pos = corvus.position + new Vector3(0.8f, 0.9f, 0f);
-            float stopX = dummy.transform.position.x - 0.3f, speed = beam ? 24f : 16f;
+            float stopX = dummy.transform.position.x - 0.3f, speed = beam ? 24f : 42f;
             Sfx.Play(beam ? SfxType.Wave : SfxType.Spit, beam ? 0.55f : 0.35f);
             if (beam) ArenaCamera.Shake(0.15f, 0.12f);
             while (pos.x < stopX)

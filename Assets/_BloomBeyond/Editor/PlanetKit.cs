@@ -271,6 +271,58 @@ namespace BloomBeyond.EditorTools
             });
         }
 
+        /// <summary>
+        /// A glowing doorway into a 2D story fight (a Gauntlet scene), with a stone arch and a label.
+        /// 'hideWhenDone' (a cage, a wall) disappears once that fight is won.
+        /// </summary>
+        public static Explore.FightDoor FightDoor(Transform parent, Vector3 pos, float yaw, string fightScene, string action, string doneFlag,
+                                                  string label, Material frame, Material glow, params GameObject[] hideWhenDone)
+        {
+            var root = Empty("Fight Door: " + label, parent, pos, yaw);
+            var box = root.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            box.center = new Vector3(0f, 1.5f, 0f);
+            box.size = new Vector3(3f, 3f, 1.8f);
+            for (int s = -1; s <= 1; s += 2)
+                Block("Door Post", root.transform, new Vector3(s * 1.5f, 3.4f, 0f), new Vector3(0.6f, 3.4f, 0.6f), frame);
+            Block("Door Lintel", root.transform, new Vector3(0f, 3.9f, 0f), new Vector3(3.6f, 0.5f, 0.7f), frame);
+            NoShadow(Prim(PrimitiveType.Cube, "Door Glow", root.transform, new Vector3(0f, 1.7f, 0f), new Vector3(2.4f, 3.3f, 0.08f), glow));
+            CreateLight("Door Light", root.transform, new Vector3(0f, 2f, -1f), LightType.Point, new Color(1f, 0.8f, 0.7f), 2f, 6f);
+            Label(root.transform, new Vector3(0f, 4.8f, 0f), label, Hud.Coral, 30f);
+            return Add<Explore.FightDoor>(root, so =>
+            {
+                Prop(so, "fightScene").stringValue = fightScene;
+                Prop(so, "action").stringValue = action;
+                Prop(so, "doneFlag").stringValue = doneFlag;
+                Refs(so, "hideWhenDone", hideWhenDone);
+            });
+        }
+
+        /// <summary>A see-through cage of glowing bars around something (a chime, a pedestal, a lantern) until a fight is won.</summary>
+        public static GameObject Cage(Transform parent, string name, Vector3 floorCenter, float halfSize, float height, Material bars, string label = null)
+        {
+            var root = Empty(name, parent, floorCenter);
+            for (int side = 0; side < 4; side++)
+            {
+                float yaw = side * 90f;
+                Vector3 dir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
+                var wall = Empty("Cage Wall", root.transform, dir * halfSize, yaw);   // (Local to the cage.)
+                var col = wall.AddComponent<BoxCollider>();
+                col.center = new Vector3(0f, height / 2f, 0f);
+                col.size = new Vector3(halfSize * 2f + 0.3f, height, 0.3f);
+                int n = Mathf.Max(3, Mathf.RoundToInt(halfSize * 2f / 0.6f));
+                for (int i = 0; i <= n; i++)
+                    NoShadow(Prim(PrimitiveType.Cylinder, "Bar", wall.transform, new Vector3(-halfSize + i * (halfSize * 2f / n), height / 2f, 0f), new Vector3(0.09f, height / 2f, 0.09f), bars));
+                NoShadow(Prim(PrimitiveType.Cube, "Rail", wall.transform, new Vector3(0f, height, 0f), new Vector3(halfSize * 2f + 0.2f, 0.12f, 0.12f), bars));
+            }
+            if (label != null) Label(root.transform, Vector3.up * (height + 0.9f), label, Hud.Coral, 18f);
+            return root;
+        }
+
+        /// <summary>Where you come back onto the planet after a story fight (the fight's exit door names this id).</summary>
+        public static void ReturnSpawn(Transform parent, string id, Vector3 pos, float yaw) =>
+            Add<Explore.ExploreSpawn>(Empty("Spawn: " + id, parent, pos, yaw), so => Prop(so, "id").stringValue = id);
+
         public static void Checkpoint(Transform parent, Vector3 pos, float yaw)
         {
             var root = Empty("Checkpoint", parent, pos, yaw);
@@ -339,7 +391,7 @@ namespace BloomBeyond.EditorTools
             return root;
         }
 
-        public static GameObject Boulder(Transform parent, Vector3 pos, float size, string label = "Cracked boulder")
+        public static GameObject Boulder(Transform parent, Vector3 pos, float size, string label = "Cracked boulder", string saveId = null)
         {
             var root = Empty("Cracked Boulder", parent, pos);
             var col = root.AddComponent<SphereCollider>();
@@ -357,8 +409,9 @@ namespace BloomBeyond.EditorTools
                 Prop(so, "hits").intValue = 3;
                 Ref(so, "visual", visual.transform);
                 Ref(so, "breakEffect", rockBreak);
+                if (saveId != null) Prop(so, "saveId").stringValue = saveId;
             });
-            Label(root.transform, new Vector3(0f, size + 0.6f, 0f), label + "  (J to smash)", Hud.Coral, 14f);
+            Label(root.transform, new Vector3(0f, size + 0.6f, 0f), label + "  (E to smash)", Hud.Coral, 14f);
             return root;
         }
 
@@ -394,7 +447,7 @@ namespace BloomBeyond.EditorTools
                 Ref(so, "glow", glow);
                 Ref(so, "swing", swing.transform);
             });
-            Label(root.transform, new Vector3(0f, 3.8f, 0f), "Wind chime  (E or J to ring)", Hud.Gold, 16f);
+            Label(root.transform, new Vector3(0f, 3.8f, 0f), "Wind chime  (E to ring)", Hud.Gold, 16f);
             return root;
         }
 
