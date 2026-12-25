@@ -30,6 +30,23 @@ namespace BloomBeyond.EditorTools
 
         private static bool queued;
 
+        /// <summary>Bump when the builder changes: the animators then rebuild by themselves on the next compile.</summary>
+        private const int BuildVersion = 2;
+
+        [InitializeOnLoadMethod]
+        private static void RebuildIfStale()
+        {
+            string key = "BloomBeyond.AnimatorsVersion." + Application.dataPath;
+            if (Application.isBatchMode || (EditorPrefs.GetInt(key, 0) == BuildVersion && File.Exists(FightPath))) return;
+            EditorApplication.delayCall += () =>
+            {
+                if (EditorApplication.isPlayingOrWillChangePlaymode) return;   // Try again after the next compile, not mid-play.
+                if (Clip("Idle", CharacterImport.ModelPath) == null) return;   // Models not imported yet: the import builds them.
+                Build();
+                EditorPrefs.SetInt(key, BuildVersion);
+            };
+        }
+
         public static void RequestBuild()
         {
             if (queued) return;
@@ -47,7 +64,7 @@ namespace BloomBeyond.EditorTools
             }
             BuildToon();
             BuildHero(HeroPath, Clip("Idle", CharacterImport.ModelPath));
-            BuildHero(FightPath, Clip("Idle", CharacterImport.ModelPath));   // Side-view fights: a calm, still idle (the bouncing boxer stance read as fidgeting).
+            BuildHero(FightPath, Still(Clip("Idle", CharacterImport.ModelPath), "IdleStill"));   // Side-view fights: stand perfectly still (no breathing sway).
             BuildSensei();
             BuildFolk();
             BuildFighter();
@@ -142,9 +159,9 @@ namespace BloomBeyond.EditorTools
             ac.AddParameter("Speed", AnimatorControllerParameterType.Float);
             AnimatorStateMachine sm = ac.layers[0].stateMachine;
             // A calm breathing idle: the boxer's bouncing footwork read as enemies fidgeting around.
-            AnimatorState loco = Loco(ac, sm, "Locomotion", Clip("Idle", CharacterImport.ModelPath), new Vector3(300, 0));
+            AnimatorState loco = Loco(ac, sm, "Locomotion", Still(Clip("Idle", CharacterImport.ModelPath), "IdleStill"), new Vector3(300, 0));
             sm.defaultState = loco;
-            Loco(ac, sm, "LocoArmed", Clip("Idle", CharacterImport.ModelPath), new Vector3(300, 80));   // Armed fighters stand still too (SwordIdle swayed).
+            Loco(ac, sm, "LocoArmed", Still(Clip("Idle", CharacterImport.ModelPath), "IdleStill"), new Vector3(300, 80));   // Fighters stand perfectly still when not moving.
             (string state, string clip, float seconds)[] timed =
             {
                 ("SwordSwing", "SwordSwing", 0.12f), ("HeavySwing", "HeavySwing", 0.16f), ("ThrowRelease", "ThrowRelease", 0.3f),
@@ -276,6 +293,31 @@ namespace BloomBeyond.EditorTools
             }
             Debug.LogWarning($"[Characters] Missing clip {name}.");
             return null;
+        }
+
+        /// <summary>
+        /// A frozen pose: the first frame of a clip held forever (saved next to the animators). Used for idles that
+        /// should stand dead still: the Mixamo idles all breathe and shift their weight.
+        /// </summary>
+        private static AnimationClip Still(AnimationClip src, string name)
+        {
+            if (src == null) return null;
+            string path = Out + "/" + name + ".anim";
+            var clip = new AnimationClip { name = name, frameRate = 30f };
+            foreach (EditorCurveBinding b in AnimationUtility.GetCurveBindings(src))
+            {
+                AnimationCurve c = AnimationUtility.GetEditorCurve(src, b);
+                if (c == null || c.length == 0) continue;
+                float v = c.Evaluate(0f);
+                AnimationUtility.SetEditorCurve(clip, b, new AnimationCurve(new Keyframe(0f, v), new Keyframe(1f, v)));
+            }
+            AnimationClipSettings s = AnimationUtility.GetAnimationClipSettings(clip);
+            s.loopTime = true;
+            AnimationUtility.SetAnimationClipSettings(clip, s);
+            AnimationClip old = AssetDatabase.LoadAssetAtPath<AnimationClip>(path);
+            if (old != null) { EditorUtility.CopySerialized(clip, old); EditorUtility.SetDirty(old); return old; }
+            AssetDatabase.CreateAsset(clip, path);
+            return clip;
         }
 
         private static AnimationClip Clip(string name, string fbx)

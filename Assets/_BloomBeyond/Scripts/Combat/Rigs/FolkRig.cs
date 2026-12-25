@@ -758,10 +758,11 @@ namespace BloomBeyond.Combat.Rigs
 
             // Locomotion.
             Pose p0 = Rest;
-            p0.SpineX += Mathf.Sin(t * 2.2f) * 1.5f;
-            p0.UaL += Mathf.Sin(t * 2.2f + 0.5f) * 3f;
-            p0.UaR += Mathf.Sin(t * 2.2f + 1.1f) * 3f;
-            p0.NeckY = Mathf.Sin(t * 0.37f) * 10f;   // Looks around a little.
+            float idleSway = Style.Rim > 0f ? 0f : 1f;   // Combat characters stand still; villagers breathe and look around.
+            p0.SpineX += idleSway * Mathf.Sin(t * 2.2f) * 1.5f;
+            p0.UaL += idleSway * Mathf.Sin(t * 2.2f + 0.5f) * 3f;
+            p0.UaR += idleSway * Mathf.Sin(t * 2.2f + 1.1f) * 3f;
+            p0.NeckY = idleSway * Mathf.Sin(t * 0.37f) * 10f;   // Looks around a little.
             float run01 = Mathf.Clamp01(speedSmooth / 3.5f);
             if (run01 > 0.02f)
             {
@@ -809,7 +810,7 @@ namespace BloomBeyond.Combat.Rigs
             knL.localRotation = Quaternion.Euler(p.KnL, 0f, 0f);
             knR.localRotation = Quaternion.Euler(p.KnR, 0f, 0f);
 
-            float breath = Mathf.Sin(t * 2.2f);
+            float breath = (Style.Rim > 0f ? 0f : 1f) * Mathf.Sin(t * 2.2f);
             chest.localScale = new Vector3(1f + breath * 0.015f, 1f + breath * 0.025f, 1f + breath * 0.02f);
             ApplyFx(p, t, dt, run01);
         }

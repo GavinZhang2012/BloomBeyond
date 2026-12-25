@@ -77,6 +77,7 @@ namespace BloomBeyond.Core
             TimeControl.Reset();
             Sfx.Init(gameObject.AddComponent<AudioSource>());
             Music.Init(this);
+            Time.maximumDeltaTime = 0.1f;   // A long frame (tabbing back in, a hitch) never moves the world more than 0.1 s at once.
             gameObject.AddComponent<Hud>();
             gameObject.AddComponent<Dialogue>();
             gameObject.AddComponent<PauseMenu>();

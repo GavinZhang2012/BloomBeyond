@@ -403,15 +403,20 @@ namespace BloomBeyond.UI
             Setup();
             GUI.depth = 0;
 
-            DrawLabels();
-            DrawHearts();
-            DrawObjective();
-            DrawBossBar();
-            DrawToasts();
-            DrawPrompt();
-            DrawControls();
-            DrawInfo();
-            DrawPip();
+            if (!Cinematic)
+            {
+                letterbox = 0f;
+                DrawLabels();
+                DrawHearts();
+                DrawObjective();
+                DrawBossBar();
+                DrawToasts();
+                DrawPrompt();
+                DrawControls();
+                DrawInfo();
+                DrawPip();
+            }
+            else DrawLetterbox();
             DrawDialogue();
             DrawBanner();
             DrawMenu();
@@ -426,6 +431,23 @@ namespace BloomBeyond.UI
         }
 
         // ================= Drawing =================
+
+        /// <summary>
+        /// A cutscene is playing (CutsceneDirector): gameplay widgets hide and black bars frame the shot.
+        /// Dialogue, menus and fades still draw.
+        /// </summary>
+        public static bool Cinematic;
+        private float letterbox;
+
+        private void DrawLetterbox()
+        {
+            letterbox = Mathf.MoveTowards(letterbox, 1f, Time.unscaledDeltaTime * 4f);
+            float h = Screen.height * 0.1f * letterbox;
+            GUI.color = Color.black;
+            GUI.DrawTexture(new Rect(0, 0, Screen.width, h), pixel);
+            GUI.DrawTexture(new Rect(0, Screen.height - h, Screen.width, h), pixel);
+            GUI.color = Color.white;
+        }
 
         private float heartsBottom, controlsBottom;
 

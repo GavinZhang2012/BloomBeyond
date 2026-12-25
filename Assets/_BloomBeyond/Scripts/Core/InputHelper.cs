@@ -67,23 +67,47 @@ namespace BloomBeyond.Core
 
 #elif ENABLE_LEGACY_INPUT_MANAGER
         // ---------------- Old Input Manager ----------------
+
+        // Tabbing out: Windows often never delivers the key-up of a key held while switching away, so the game would
+        // think it is still held (the hero walks on by himself). After any focus change, a key only counts as held
+        // once it has been pressed again.
+        private static int focusEpoch;
+        private static readonly System.Collections.Generic.Dictionary<KeyCode, int> pressedIn = new System.Collections.Generic.Dictionary<KeyCode, int>();
+        private static bool hooked;
+
+        private static void Hook()
+        {
+            if (hooked) return;
+            hooked = true;
+            Application.focusChanged += _ => { focusEpoch++; Input.ResetInputAxes(); };
+        }
+
+        private static bool Key(KeyCode k)
+        {
+            Hook();
+            if (!Application.isFocused) return false;
+            if (Input.GetKeyDown(k)) pressedIn[k] = focusEpoch;
+            if (!Input.GetKey(k)) return false;
+            return focusEpoch == 0 || (pressedIn.TryGetValue(k, out int e) && e == focusEpoch);
+        }
+
         private static float Axis(KeyCode pos, KeyCode posAlt, KeyCode neg, KeyCode negAlt) =>
-            (Input.GetKey(pos) || Input.GetKey(posAlt) ? 1f : 0f) - (Input.GetKey(neg) || Input.GetKey(negAlt) ? 1f : 0f);
+            (Key(pos) || Key(posAlt) ? 1f : 0f) - (Key(neg) || Key(negAlt) ? 1f : 0f);
 
         public static Vector2 Move => Vector2.ClampMagnitude(new Vector2(
             Axis(KeyCode.D, KeyCode.RightArrow, KeyCode.A, KeyCode.LeftArrow),
             Axis(KeyCode.W, KeyCode.UpArrow, KeyCode.S, KeyCode.DownArrow)), 1f);
 
         public static Vector2 LookDelta => new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y"));
-        public static bool SprintHeld => Input.GetKey(KeyCode.LeftShift);
+        public static bool SprintHeld => Key(KeyCode.LeftShift);
         public static bool JumpPressed => Input.GetKeyDown(KeyCode.Space);
-        public static bool JumpHeld => Input.GetKey(KeyCode.Space);
+        public static bool JumpHeld => Key(KeyCode.Space);
         public static bool AttackPressed => Input.GetKeyDown(KeyCode.J) || Input.GetMouseButtonDown(0);
         public static bool KiPressed => Input.GetKeyDown(KeyCode.K);
-        public static bool KiHeld => Input.GetKey(KeyCode.K);
+        public static bool KiHeld => Key(KeyCode.K);
         public static bool HeavyPressed => Input.GetKeyDown(KeyCode.L);
         public static bool AuraPressed => Input.GetKeyDown(KeyCode.I) || Input.GetKeyDown(KeyCode.U);
-        public static bool AuraHeld => Input.GetKey(KeyCode.I) || Input.GetKey(KeyCode.U);
+        public static bool AuraHeld => Key(KeyCode.I) || Key(KeyCode.U);
         public static bool UltimatePressed => Input.GetKeyDown(KeyCode.Semicolon);
         public static bool NectarPressed => Input.GetKeyDown(KeyCode.H);
         public static bool DashPressed => Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift);
@@ -92,7 +116,7 @@ namespace BloomBeyond.Core
         public static bool RetryPressed => Input.GetKeyDown(KeyCode.R);
         public static bool EscapePressed => Input.GetKeyDown(KeyCode.Escape);
         public static bool UpPressed => Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow);
-        public static bool UpHeld => Input.GetKey(KeyCode.W) || Input.GetKey(KeyCode.UpArrow);
+        public static bool UpHeld => Key(KeyCode.W) || Key(KeyCode.UpArrow);
         public static bool DownPressed => Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.DownArrow);
         public static bool MenuConfirmPressed => ConfirmPressed || Input.GetKeyDown(KeyCode.Space);
 

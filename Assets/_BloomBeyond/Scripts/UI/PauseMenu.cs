@@ -25,6 +25,17 @@ namespace BloomBeyond.UI
             Open(scene);
         }
 
+        /// <summary>Tabbing out mid-game pauses it (nothing happens behind your back; Resume when you're back).</summary>
+        private void OnApplicationFocus(bool focused)
+        {
+            if (focused || Application.isBatchMode) return;   // (Batch-mode test runs never have focus.)
+            GameFlow flow = GameFlow.Instance;
+            if (flow == null || flow.Paused || Hud.MenuOpen || Dialogue.Active || SceneLoader.Busy) return;
+            string scene = SceneManager.GetActiveScene().name;
+            if (scene == Levels.TitleScene || scene == Levels.EndingScene) return;
+            Open(scene);
+        }
+
         private void Open(string scene)
         {
             GameFlow flow = GameFlow.Instance;
@@ -47,6 +58,7 @@ namespace BloomBeyond.UI
             {
                 Item("Return to the ship (galaxy map)", () => SceneLoader.Load(Levels.GalaxyScene));
             }
+            Item("Settings", () => { flow.Paused = true; SettingsMenu.Show(() => Open(scene)); });
             Item("Quit to title", () => SceneLoader.Load(Levels.TitleScene));
             Item("Quit game", Quit);
 

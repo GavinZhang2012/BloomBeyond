@@ -66,7 +66,7 @@ namespace BloomBeyond.UI
                 score.playOnAwake = false;
                 score.ignoreListenerPause = true;
                 score.spatialBlend = 0f;
-                score.volume = 0.9f;
+                score.volume = 0.9f * GameSettings.MusicLevel;
             }
 
             target = new RenderTexture(1280, 720, 0);

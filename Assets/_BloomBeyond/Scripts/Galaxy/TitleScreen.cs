@@ -32,16 +32,18 @@ namespace BloomBeyond.Galaxy
                 sub += $"\nPower Cores {flow.PowerCores}/{Levels.MainLevelCount}  ·  Star-shards {flow.Data.starShards}/{Levels.TotalShards}  ·  Coins {flow.Data.coins}";
 
             if (HasProgress)
-                Hud.ShowMenu("BLOOM BEYOND", sub, new[] { "Continue", "New Game", "Quit" }, i =>
+                Hud.ShowMenu("BLOOM BEYOND", sub, new[] { "Continue", "New Game", "Settings", "Quit" }, i =>
                 {
                     if (i == 0) Continue();
                     else if (i == 1) ConfirmNew();
+                    else if (i == 2) UI.SettingsMenu.Show(ShowMain);
                     else PauseMenu.Quit();
                 }, null, 0, null, true);
             else
-                Hud.ShowMenu("BLOOM BEYOND", sub, new[] { "New Game", "Quit" }, i =>
+                Hud.ShowMenu("BLOOM BEYOND", sub, new[] { "New Game", "Settings", "Quit" }, i =>
                 {
                     if (i == 0) StartNew();
+                    else if (i == 1) UI.SettingsMenu.Show(ShowMain);
                     else PauseMenu.Quit();
                 }, null, 0, null, true);
         }

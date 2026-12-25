@@ -20,7 +20,7 @@ namespace BloomBeyond.Core
     public static class Sfx
     {
         /// <summary>Overall effects volume (0..1).</summary>
-        public static float Volume = 0.9f;
+        public static float Volume => 0.9f * GameSettings.SfxLevel;   // The player's Settings apply (0 when sound is off).
 
         private static AudioSource source;
         private static readonly Dictionary<SfxType, AudioClip> clips = new Dictionary<SfxType, AudioClip>();
@@ -53,6 +53,7 @@ namespace BloomBeyond.Core
             AudioClip clip = Pick(type);
             if (clip == null) return;
             volume *= Volume;
+            if (volume <= 0f) return;   // Sound effects are off.
             if (Jitters(type)) pitch *= Random.Range(0.95f, 1.05f);
             if (Mathf.Approximately(pitch, 1f))
             {

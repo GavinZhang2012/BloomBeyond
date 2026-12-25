@@ -10,13 +10,17 @@ namespace BloomBeyond.Core
     ///
     ///   Title, Ending   "Bloom Beyond"  (menu_theme)
     ///   GalaxyMap       "Starlane"      (rocket_theme: flying the ship between planets)
+    ///   1-1 Glimmermarsh  "Glimmer Marsh" (marsh_theme)    the planet, its story fights, arenas and duels
+    ///   1-2 Cinder-4      "Cinder Forge"  (cinder_theme)
+    ///   1-3 Whisper Ring  "Whisper Ring"  (ring_theme)
+    ///   F   Hollow Core   "Hollow Core"   (core_theme)
     ///
     /// Music.Play("menu_theme") / Music.Stop() from anywhere for anything scripted.
     /// </summary>
     public static class Music
     {
-        /// <summary>Overall music volume (0..1).</summary>
-        public static float Volume = 0.55f;
+        /// <summary>Overall music volume: the mix level times the player's Settings (0 when sound is off).</summary>
+        public static float Volume => 0.55f * GameSettings.MusicLevel;
 
         private static MonoBehaviour host;
         private static AudioSource a, b;   // Two sources: one fades out while the other fades in.
@@ -65,9 +69,32 @@ namespace BloomBeyond.Core
                     Play("rocket_theme");
                     break;
                 default:
-                    Stop(1.2f);
+                    string island = IslandTheme(scene);
+                    if (island != null) Play(island);
+                    else Stop(1.2f);
                     break;
             }
+        }
+
+        /// <summary>The island a scene belongs to, from its name: Planet_1-2_Cinder4, Fight_1-1_Hideout, Duel_1-3_Kestrel, Arena_F_HollowWarden...</summary>
+        private static string IslandTheme(string scene)
+        {
+            string[] parts = scene.Split('_');
+            if (parts.Length < 2) return null;
+            switch (parts[1])
+            {
+                case "1-1": return "marsh_theme";
+                case "1-2": return "cinder_theme";
+                case "1-3": return "ring_theme";
+                case "F": return "core_theme";
+                default: return null;
+            }
+        }
+
+        /// <summary>The Settings changed: glide to the new volume (or silence) right away.</summary>
+        public static void Refresh()
+        {
+            if (host != null) Fade(0.05f);   // Near-instant: an "off" switch should go quiet at once.
         }
 
         /// <summary>Cross-fades to a theme (no restart if it's already playing).</summary>
@@ -107,12 +134,13 @@ namespace BloomBeyond.Core
         {
             while (true)
             {
-                float step = Volume * Time.unscaledDeltaTime / fadeTime;   // Real time: works while paused or in hit-stop.
+                float step = Mathf.Max(Volume, 0.2f) * Time.unscaledDeltaTime / fadeTime;   // (Never 0, or fading to silence would never finish.)   // Real time: works while paused or in hit-stop.
                 bool done = true;
                 foreach (AudioSource s in new[] { a, b })
                 {
                     if (s == null) continue;
                     float want = s == a && current != null ? Volume : 0f;
+                    if (want > 0f && !s.isPlaying && s.clip != null) s.Play();   // Music switched back on after it was stopped at 0.
                     s.volume = Mathf.MoveTowards(s.volume, want, step);
                     if (s.volume <= 0f && want <= 0f && s.isPlaying) s.Stop();
                     if (!Mathf.Approximately(s.volume, want)) done = false;

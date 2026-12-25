@@ -257,9 +257,9 @@ for i, rot in enumerate(((90, 0, 0), (60, 25, 0))):
 
 # ------------------------------------------------------------------ Planets (far, in the background)
 planets = [
-    ("Glimmermarsh", Vector((-33, 69, -4.5)), 3.0, (0.01, 0.06, 0.05), (0.05, 0.3, 0.25), (0.2, 1.0, 0.8), 2.0, 3.0, "lights", (0.25, 1.0, 0.85)),
+    ("Glimmermarsh", Vector((-33, 69, -22.8)), 3.0, (0.01, 0.06, 0.05), (0.05, 0.3, 0.25), (0.2, 1.0, 0.8), 2.0, 3.0, "lights", (0.25, 1.0, 0.85)),
     ("Cinder-4", Vector((7.5, 108, 13.5)), 3.8, (0.02, 0.01, 0.008), (0.12, 0.05, 0.03), (1.0, 0.35, 0.05), 6.0, 2.0, "cracks", (1.0, 0.55, 0.15)),
-    ("Whisper-Ring", Vector((40.5, 78, -7.5)), 3.4, (0.08, 0.06, 0.2), (0.4, 0.45, 0.9), (0.6, 0.45, 1.0), 1.5, 1.2, "bands", (0.65, 0.5, 1.0)),
+    ("Whisper-Ring", Vector((40.5, 78, -25.6)), 3.4, (0.08, 0.06, 0.2), (0.4, 0.45, 0.9), (0.6, 0.45, 1.0), 1.5, 1.2, "bands", (0.65, 0.5, 1.0)),
 ]
 planet_atmos = []
 for name, pos, rad, dark, light, gcol, gstr, sc, kind, atmo_col in planets:
@@ -276,6 +276,19 @@ for name, pos, rad, dark, light, gcol, gstr, sc, kind, atmo_col in planets:
         ring = torus("Whisper Ring Band", rad * 1.9, 0.7, rm)
         ring.location = pos; ring.scale = (1, 1, 0.04)
         ring.rotation_euler = (math.radians(72), math.radians(18), 0)
+
+
+
+def hide_during_closeup(o):
+    """The core is see-through: while the camera is close, a planet behind it looked stuck inside it. Shrink away, return for the launch."""
+    s = o.scale.copy()
+    key(o, "scale", 100, s); key(o, "scale", 116, s * 0.001)
+    key(o, "scale", FLASH + 34, s * 0.001); key(o, "scale", LAUNCH - 4, s)
+
+
+for o in list(scn.objects):
+    if o.name.startswith(("Planet ", "Atmosphere ", "Whisper Ring Band")):
+        hide_during_closeup(o)
 
 # ------------------------------------------------------------------ Star-Seeds
 seed_cols = [(0.2, 1.0, 0.8), (1.0, 0.55, 0.12), (0.62, 0.42, 1.0)]
