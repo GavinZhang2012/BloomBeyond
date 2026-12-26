@@ -78,7 +78,9 @@ namespace BloomBeyond.Combat.Rigs
             FolkStyle st;
             GameObject oldArmor = null;
             Transform person = FolkRig.FindDeep(visual, "Person");
-            if (FolkRig.FindDeep(visual, "Tusk") != null)
+            // Mudjaw: the cold open's body has tusks; elsewhere (the Hideout's "Mudjaw's Revenge") he's a generic
+            // gang brute named Mudjaw, so the name decides too, or he'd show up as a plain toad bandit.
+            if (FolkRig.FindDeep(visual, "Tusk") != null || b.name.StartsWith("Mudjaw"))
                 st = new FolkStyle { Look = FolkLook.Mudjaw, Skin = new Color(0.36f, 0.27f, 0.18f), Cloth = new Color(0.55f, 0.44f, 0.3f), Trim = new Color(0.3f, 0.22f, 0.15f), Glow = new Color(3f, 0.9f, 0.3f), Size = 1.15f, Bulk = 1.8f, Rim = 0.012f };
             else if (FolkRig.FindDeep(visual, "Magma Crack") != null)
             {
