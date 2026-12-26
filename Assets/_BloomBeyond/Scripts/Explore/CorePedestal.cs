@@ -15,6 +15,7 @@ namespace BloomBeyond.Explore
 
         private void Start()
         {
+            if (coreVisual != null) TrellisArt.Dress(coreVisual.transform, "power_core");
             bool done = PlanetStage.Instance != null && PlanetStage.Instance.StartedCleared;
             Set(done);
         }

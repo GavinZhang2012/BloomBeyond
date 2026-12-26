@@ -239,6 +239,7 @@ namespace BloomBeyond.Level
             if (px + side * 5f > 20f || px + side * 5f < 4f) side = -side;   // Keep everyone inside the brambles.
             Vector3 landAt = new Vector3(px + side * 2f, 0f, 0f);
             yield return ZipIn(landAt + Vector3.right * -side * 7f, landAt, side);
+            Cinematics.Start(new CinematicRequest(CinematicKind.RescueArrival, corvus, ambushBrute.transform));
             ambushBrute.Warp(new Vector3(px + side * 5f, 0f, 0f), -side);
             Puff(new Vector3(px + side * 4f, 1f, 0f), 2.2f);
             ArenaCamera.Shake(0.35f, 0.25f);
@@ -275,6 +276,7 @@ namespace BloomBeyond.Level
         private IEnumerator MudjawChargesCorvus(int side)
         {
             BogBrute brute = ambushBrute;
+            Cinematics.Start(new CinematicRequest(CinematicKind.RescueStandoff, corvus, brute.transform));
             for (float t = 0f; t < 0.7f; t += Time.deltaTime) { brute.Tell(t / 0.7f); yield return null; }   // The red warning.
             brute.Tell(0f);
 
@@ -296,6 +298,7 @@ namespace BloomBeyond.Level
             Vector3 home = corvus.position;
             corvus.position = home + Vector3.right * side * 0.6f;
             Vector3 contact = new Vector3((corvus.position.x + b.position.x) / 2f, 1.2f, 0f);
+            Cinematics.Start(new CinematicRequest(CinematicKind.RescueBlow, corvus, b));
             Puff(contact, 2.8f);
             Puff(contact + Vector3.up * 0.4f, 1.6f);
             Sfx.Play(SfxType.Hit, 0.9f, 0.7f);

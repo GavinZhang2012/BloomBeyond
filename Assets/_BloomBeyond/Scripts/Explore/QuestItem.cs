@@ -43,6 +43,7 @@ namespace BloomBeyond.Explore
             spin = RigKit.Joint("Spin", transform, Vector3.up * 0.8f);
             RigKit.GlowPart("Glow", spin, ActKit.S, Vector3.zero, Vector3.one * 0.35f, color);
             RigKit.GlowPart("Halo", spin, ActKit.Y, Vector3.zero, new Vector3(0.7f, 0.01f, 0.7f), color * 0.5f, new Vector3(90f, 0f, 0f));
+            TrellisArt.Dress(spin, TrellisArt.Key(itemName));   // "firefly jar" -> Resources/Trellis/firefly_jar, if it exists.
             Refresh();
         }
 

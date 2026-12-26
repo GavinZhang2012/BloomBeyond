@@ -66,7 +66,10 @@ namespace BloomBeyond.Combat.Rivals
             yield return Talk(introLines);
             Hud.Banner(title, subtitle, 2.2f, Hud.Gold);
             Hud.ShowControls(ArenaManager.ControlsHint());
-            yield return new WaitForSeconds(1.6f);
+            float start = Time.time;
+            yield return Cinematics.Play(new CinematicRequest(CinematicKind.RivalIntro, player.transform, rival.transform));
+            float left = 1.6f - (Time.time - start);
+            if (left > 0f) yield return new WaitForSeconds(left);
             GameFlow.Instance.InputLocked = false;
             state = State.Fight;
             rival.BeginFight();
@@ -76,9 +79,14 @@ namespace BloomBeyond.Combat.Rivals
         {
             state = State.Talk;
             player.Health.Invincible = true;
-            TimeControl.BaseScale = 0.3f;
-            ArenaCamera.Shake(0.45f, 0.5f);
-            yield return new WaitForSecondsRealtime(1.0f);
+            GameFlow.Instance.InputLocked = true;
+            yield return Cinematics.Play(new CinematicRequest(CinematicKind.RivalDefeat, player.transform, rival.transform));
+            if (!Cinematics.LastStarted)
+            {
+                TimeControl.BaseScale = 0.3f;
+                ArenaCamera.Shake(0.45f, 0.5f);
+                yield return new WaitForSecondsRealtime(1.0f);
+            }
             TimeControl.BaseScale = 1f;
             Sfx.Play(SfxType.Victory, 0.7f);
             GameFlow flow = GameFlow.Instance;

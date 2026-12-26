@@ -1,0 +1,17 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 98fc4335043ddb041ae4fa8565d4c549, type: 3}
+  m_Name: CinematicLibrary
+  m_EditorClassIdentifier: BloomBeyond.Cutscenes::BloomBeyond.Cutscenes.CinematicLibrary
+  victoryPose: {fileID: -203655887218126122, guid: 203f66b90dfdea04d9a170491ae532d1, type: 3}
+  cockyPose: {fileID: -203655887218126122, guid: a20d4dd1a6c8ec142a3b59329d00218d, type: 3}
+  squareUp: {fileID: -203655887218126122, guid: f85c6e0590fc62e489338ea823274e4a, type: 3}

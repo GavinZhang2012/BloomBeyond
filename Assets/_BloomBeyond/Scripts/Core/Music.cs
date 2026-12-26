@@ -15,18 +15,26 @@ namespace BloomBeyond.Core
     ///   1-3 Whisper Ring  "Whisper Ring"  (ring_theme)
     ///   F   Hollow Core   "Hollow Core"   (core_theme)
     ///
+    /// Menus and the 3D planet hubs loop their theme. Side-view levels (story fights, duels, boss arenas) play their
+    /// island's theme for the first LevelIntroSeconds only, then fade to silence so the fight sounds carry the level.
+    ///
     /// Music.Play("menu_theme") / Music.Stop() from anywhere for anything scripted.
     /// </summary>
     public static class Music
     {
         /// <summary>Overall music volume: the mix level times the player's Settings (0 when sound is off).</summary>
-        public static float Volume => 0.55f * GameSettings.MusicLevel;
+        public static float Volume => 0.3f * GameSettings.MusicLevel;
+
+        /// <summary>Side-view levels play their theme only for this long at the start, then fade out (3D hubs and menus loop).</summary>
+        public const float LevelIntroSeconds = 25f;
+        public const float LevelOutroFade = 6f;
 
         private static MonoBehaviour host;
         private static AudioSource a, b;   // Two sources: one fades out while the other fades in.
         private static string current;
         private static Coroutine fading;
         private static float fadeTime = 1.5f;
+        private static Coroutine introTimer;   // Fades a side-view level's theme out after its opening stretch.
 
         public static void Init(MonoBehaviour owner)
         {
@@ -34,6 +42,7 @@ namespace BloomBeyond.Core
             host = owner;
             current = null;
             fading = null;
+            introTimer = null;
             a = Make(owner.gameObject);
             b = Make(owner.gameObject);
             SceneManager.sceneLoaded -= OnSceneLoaded;
@@ -59,6 +68,7 @@ namespace BloomBeyond.Core
 
         private static void ForScene(string scene)
         {
+            if (introTimer != null) { host.StopCoroutine(introTimer); introTimer = null; }
             switch (scene)
             {
                 case Levels.TitleScene:
@@ -70,10 +80,19 @@ namespace BloomBeyond.Core
                     break;
                 default:
                     string island = IslandTheme(scene);
-                    if (island != null) Play(island);
-                    else Stop(1.2f);
+                    if (island == null) { Stop(1.2f); break; }
+                    Play(island);
+                    // The 3D planet hubs keep their theme; side-view levels (fights, duels, arenas) only open with it.
+                    if (!scene.StartsWith("Planet_")) introTimer = host.StartCoroutine(IntroThenFade());
                     break;
             }
+        }
+
+        private static IEnumerator IntroThenFade()
+        {
+            yield return new WaitForSecondsRealtime(LevelIntroSeconds);
+            introTimer = null;
+            Stop(LevelOutroFade);
         }
 
         /// <summary>The island a scene belongs to, from its name: Planet_1-2_Cinder4, Fight_1-1_Hideout, Duel_1-3_Kestrel, Arena_F_HollowWarden...</summary>

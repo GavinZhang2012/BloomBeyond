@@ -103,6 +103,9 @@ namespace BloomBeyond.Level
             if (bossGate != null)
             {
                 bossGate.Triggered += () => StartCoroutine(ChampionIntro());
+                // (The champion is switched off until its gate opens, so its own Awake hasn't run yet: ask for the component.)
+                if (champion != null && champion.TryGetComponent(out Health championHealth))
+                    championHealth.Died += () => StartCoroutine(ChampionDown());
                 bossGate.Cleared += () => StartCoroutine(Victory());
             }
             if (championShell != null)
@@ -139,6 +142,14 @@ namespace BloomBeyond.Level
             yield return Talk(championLines, true);
             Hud.SetObjective(championObjective);
             Busy = false;
+        }
+
+        /// <summary>The champion falls: a short finisher cutscene if they were the last foe standing (before they fade away).</summary>
+        private IEnumerator ChampionDown()
+        {
+            yield return null;   // Let the gate count the loss first.
+            if (bossGate != null && bossGate.MobsLeft == 0)
+                Cinematics.Start(new CinematicRequest(CinematicKind.ChampionDown, player.transform, champion.transform));
         }
 
         private void OnShellBlocked()

@@ -61,7 +61,7 @@ namespace BloomBeyond.EditorTools
 
             // ---- Backdrop: shrine pillars with runes, mist, a pale moon ----
             Transform b = Empty("Backdrop", null, Vector3.zero).transform;
-            NoShadow(Prim(PrimitiveType.Cube, "Back Water", b, new Vector3(0f, -0.4f, 25f), new Vector3(120f, 0.1f, 40f), Mat("Dojo_DeepWater", new Color(0.03f, 0.09f, 0.12f), 0.95f)));
+            NoShadow(Prim(PrimitiveType.Cube, "Back Water", b, new Vector3(0f, -0.4f, 25f), new Vector3(120f, 0.1f, 40f), Mat("Dojo_DeepWater", new Color(0.03f, 0.09f, 0.12f), 0.6f)));
             for (int i = 0; i < 8; i++)
             {
                 float x = LeftX + 2f + i * 4.6f;

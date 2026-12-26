@@ -20,7 +20,8 @@ namespace BloomBeyond.Explore
 
         private void Start()
         {
-            if (GameFlow.Ensure().IsCollected(id)) Destroy(gameObject);
+            if (GameFlow.Ensure().IsCollected(id)) { Destroy(gameObject); return; }
+            TrellisArt.Dress(TrellisArt.SpinOrSelf(transform), starShard ? "star_shard" : "coin");   // AI-made model, if there is one.
         }
 
         private void Update()

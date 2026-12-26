@@ -41,7 +41,8 @@ namespace BloomBeyond.EditorTools
 
             Material moss = Mat("Marsh_MossTop", new Color(0.4f, 0.66f, 0.4f), 0.15f);
             Material mud = Mat("Marsh_Mud", new Color(0.13f, 0.2f, 0.17f), 0.2f);
-            Material water = Mat("Marsh_Water", new Color(0.05f, 0.18f, 0.2f), 0.92f, new Color(0.01f, 0.06f, 0.07f));
+            // Unshaded deep water: lit water picks up the grey default sky at low angles and reads as fog, not marsh.
+            Material water = Glow("Marsh_DeepWater", new Color(0.025f, 0.075f, 0.085f));
             Material wood = Mat("Marsh_Post", new Color(0.3f, 0.24f, 0.2f), 0.2f);
             Material log = Mat("Marsh_Log", new Color(0.42f, 0.3f, 0.22f), 0.2f);
             Material pad = Mat("Marsh_LilyPad", new Color(0.35f, 0.72f, 0.42f), 0.35f);

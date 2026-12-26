@@ -76,7 +76,12 @@ namespace BloomBeyond.Combat
 
         private IEnumerator Intro()
         {
-            yield return new WaitForSeconds(introSeconds);
+            // The boss makes an entrance (a camera cutscene, if they're on), under the title card.
+            float start = Time.time;
+            yield return new WaitForSeconds(0.3f);
+            yield return Cinematics.Play(new CinematicRequest(CinematicKind.BossIntro, player.transform, boss.transform));
+            float left = introSeconds - (Time.time - start);
+            if (left > 0f) yield return new WaitForSeconds(left);
             GameFlow.Instance.InputLocked = false;
             state = State.Fight;
             boss.BeginFight();
@@ -86,11 +91,19 @@ namespace BloomBeyond.Combat
         {
             state = State.Won;
             player.Health.Invincible = true;
-            TimeControl.BaseScale = 0.25f;   // Slow-motion on the final hit.
-            ArenaCamera.Shake(0.5f, 0.6f);
-            Sfx.Play(SfxType.Explosion, 0.7f);
-            yield return new WaitForSecondsRealtime(1.2f);
+
+            // The finisher: impact frame, slow-mo knockback, the hero's power pose (CinematicFactory).
+            GameFlow.Instance.InputLocked = true;
+            yield return Cinematics.Play(new CinematicRequest(CinematicKind.BossFinisher, player.transform, boss.transform));
+            if (!Cinematics.LastStarted)
+            {
+                TimeControl.BaseScale = 0.25f;   // No cutscene: slow-motion on the final hit.
+                ArenaCamera.Shake(0.5f, 0.6f);
+                Sfx.Play(SfxType.Explosion, 0.7f);
+                yield return new WaitForSecondsRealtime(1.2f);
+            }
             TimeControl.BaseScale = 1f;
+            GameFlow.Instance.InputLocked = false;
             Sfx.Play(SfxType.Victory, 0.7f);
 
             // The Power Core pops out of the boss and floats to the middle of the arena.

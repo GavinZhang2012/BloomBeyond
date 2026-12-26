@@ -57,7 +57,7 @@ namespace BloomBeyond.EditorTools
 
             // ---- Backdrop: still water, glowing mushrooms, fireflies, a moon ----
             Transform b = Empty("Backdrop", null, Vector3.zero).transform;
-            NoShadow(Prim(PrimitiveType.Cube, "Water", b, new Vector3(mid, -0.4f, 25f), new Vector3(length + 80f, 0.1f, 40f), Mat("Test_Water", new Color(0.05f, 0.14f, 0.18f), 0.95f)));
+            NoShadow(Prim(PrimitiveType.Cube, "Water", b, new Vector3(mid, -0.4f, 25f), new Vector3(length + 80f, 0.1f, 40f), Mat("Test_Water", new Color(0.05f, 0.14f, 0.18f), 0.6f)));
             var rng = new System.Random(11);
             for (int i = 0; i < 36; i++)
             {

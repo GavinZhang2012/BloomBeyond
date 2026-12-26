@@ -35,3 +35,6 @@ Thumbs.db
 *.unitypackage
 crashlytics-build.properties
 sysinfo.txt
+
+# TRELLIS -> Mixamo export zips (generated)
+/TrellisExport/

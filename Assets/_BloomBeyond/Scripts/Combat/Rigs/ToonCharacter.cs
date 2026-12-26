@@ -33,10 +33,20 @@ namespace BloomBeyond.Combat.Rigs
             }
         }
 
-        /// <summary>Spawns the body under 'parent' (feet at its origin, facing its +Z), sized to 'height' meters.</summary>
-        public static Animator Spawn(Transform parent, string controller, float height, string name)
+        /// <summary>
+        /// A custom rigged body made from a TRELLIS model (Resources/Characters/Trellis/&lt;key&gt;, built by the editor's
+        /// TrellisCharacters tool from the Mixamo download), or null. It's pre-scaled to X Bot's height, so Spawn
+        /// sizes it the same way, and it has the same Mixamo humanoid skeleton, so every clip fits.
+        /// </summary>
+        public static GameObject CustomBody(string key) => Resources.Load<GameObject>("Characters/Trellis/" + key);
+
+        /// <summary>
+        /// Spawns the body under 'parent' (feet at its origin, facing its +Z), sized to 'height' meters.
+        /// 'body' = a custom body (CustomBody) instead of X Bot.
+        /// </summary>
+        public static Animator Spawn(Transform parent, string controller, float height, string name, GameObject body = null)
         {
-            var prefab = Resources.Load<GameObject>("Characters/XBot");
+            var prefab = body != null ? body : Resources.Load<GameObject>("Characters/XBot");
             var ctrl = Resources.Load<RuntimeAnimatorController>(controller);
             if (prefab == null || ctrl == null || ToonBase == null) return null;
             GameObject go = Object.Instantiate(prefab, parent);
@@ -167,6 +177,8 @@ namespace BloomBeyond.Combat.Rigs
     public class HeroAvatar : MonoBehaviour, IHeroMoves
     {
         private const float Height = 1.5f;
+        /// <summary>Resources/Characters/Trellis/Hero: the TRELLIS hero body, when installed.</summary>
+        public const string CustomKey = "Hero";
         private Animator anim;
         private IHeroBody body;
         private EnergyScarf scarf;
@@ -189,19 +201,23 @@ namespace BloomBeyond.Combat.Rigs
             string ctrl = body.BodyPlanar ? "Characters/HeroFightAnimator" : "Characters/HeroAnimator";
             if (Resources.Load<RuntimeAnimatorController>(ctrl) == null) return null;
             RigKit.HideOld(visual);
-            Animator a = ToonCharacter.Spawn(visual, ctrl, Height, "Hero (toon)");
+            // A TRELLIS-made hero (textured, with its own helmet and armor) if one is installed, else the X Bot one.
+            GameObject custom = ToonCharacter.CustomBody(CustomKey);
+            Animator a = ToonCharacter.Spawn(visual, ctrl, Height, custom != null ? "Hero (TRELLIS)" : "Hero (toon)", custom);
             if (a == null) return null;
 
-            // Light armor shell over a dark under-suit whose joints glow faintly cyan.
-            ToonCharacter.Paint(a,
-                ToonCharacter.Toon(new Color(0.8f, 0.85f, 0.93f), new Color(0.46f, 0.55f, 0.74f), Color.black, 0.75f, 0.0045f, 0.04f),
-                ToonCharacter.Toon(new Color(0.06f, 0.08f, 0.13f), new Color(0.6f, 0.7f, 0.9f), new Color(0f, 0.1f, 0.16f), 0.8f, 0.004f));
+            // Light armor shell over a dark under-suit whose joints glow faintly cyan (the custom body keeps its texture).
+            if (custom == null)
+                ToonCharacter.Paint(a,
+                    ToonCharacter.Toon(new Color(0.8f, 0.85f, 0.93f), new Color(0.46f, 0.55f, 0.74f), Color.black, 0.75f, 0.0045f, 0.04f),
+                    ToonCharacter.Toon(new Color(0.06f, 0.08f, 0.13f), new Color(0.6f, 0.7f, 0.9f), new Color(0f, 0.1f, 0.16f), 0.8f, 0.004f));
 
             var h = a.gameObject.AddComponent<HeroAvatar>();
             h.anim = a;
             h.body = body;
             h.Bones();
-            h.Gear();
+            if (custom == null) h.Gear();
+            else h.Scarf();   // The model has its own helmet, visor and core: only the animated scarf is added.
             // The fights flinch on every hit taken (the planet hero calls Hurt() itself).
             if (body.BodyPlanar && body.BodyHealth != null) body.BodyHealth.Damaged += h.OnDamaged;
             return h;
@@ -251,7 +267,12 @@ namespace BloomBeyond.Combat.Rigs
                 RigKit.Part("Back Nozzle", ch, S, new Vector3(0f, -0.11f, -0.17f), new Vector3(0.1f, 0.06f, 0.08f), plate);
             }
 
-            // The energy scarf: hangs off the back of the neck and streams behind (it lives outside the model).
+            Scarf();
+        }
+
+        /// <summary>The energy scarf: hangs off the back of the neck and streams behind (it lives outside the model).</summary>
+        private void Scarf()
+        {
             Transform nk = ToonCharacter.Mount(anim, HumanBodyBones.Neck, new Vector3(0f, 0.02f, -0.07f), "Scarf Mount");
             if (nk != null) scarf = EnergyScarf.Create(body.BodyRoot, nk, Vector3.zero, ScarfColor());
         }

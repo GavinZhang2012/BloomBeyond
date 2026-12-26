@@ -11,6 +11,8 @@ namespace BloomBeyond.Explore
     {
         [SerializeField] private string message = "Lantern found!";
         [SerializeField] private float radius = 1.2f;
+        [Tooltip("TRELLIS model to show instead of the built-in shapes, if one exists (Resources/Trellis/<key>).")]
+        [SerializeField] private string trellisKey = "lantern";
 
         private ExplorePlayer player;
         private string saveId;
@@ -29,6 +31,7 @@ namespace BloomBeyond.Explore
                 return;
             }
             player = FindAnyObjectByType<ExplorePlayer>();
+            TrellisArt.Dress(TrellisArt.SpinOrSelf(transform), trellisKey);
         }
 
         private void Update()

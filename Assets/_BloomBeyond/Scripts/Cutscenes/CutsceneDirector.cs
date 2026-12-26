@@ -56,8 +56,8 @@ namespace BloomBeyond.Cutscenes
         [SerializeField] private float flashRange = 14f;
 
         [Header("Events")]
-        public UnityEvent onStart;
-        public UnityEvent onEnd;
+        public UnityEvent onStart = new UnityEvent();
+        public UnityEvent onEnd = new UnityEvent();
 
         /// <summary>The cutscene playing right now (null if none).</summary>
         public static CutsceneDirector Current { get; private set; }
@@ -72,6 +72,19 @@ namespace BloomBeyond.Cutscenes
         private Volume impactVolume;
         private Light flashLight;
         private float lastImpactAt = -10f;
+
+        /// <summary>Set up from code (the runtime cutscenes in CinematicFactory build their whole rig on the fly).</summary>
+        public void Configure(Camera camera, CinemachineImpulseSource impulseSource, bool lockPlayerInput, bool canSkip, Transform fx)
+        {
+            cutsceneCamera = camera;
+            impulse = impulseSource;
+            lockInput = lockPlayerInput;
+            skippable = canSkip;
+            fxAnchor = fx;
+            if (director == null) director = GetComponent<PlayableDirector>();
+            director.playOnAwake = false;
+            if (cutsceneCamera != null) cutsceneCamera.gameObject.SetActive(false);
+        }
 
         private void Awake()
         {
@@ -114,7 +127,7 @@ namespace BloomBeyond.Cutscenes
             // Put the first shot on screen this very frame (no flash of whatever the camera pointed at before).
             director.Evaluate();
             var brain = cutsceneCamera != null ? cutsceneCamera.GetComponent<CinemachineBrain>() : null;
-            if (brain != null) brain.ManualUpdate();
+            if (brain != null && brain.UpdateMethod == CinemachineBrain.UpdateMethods.ManualUpdate) brain.ManualUpdate();
         }
 
         /// <summary>Jumps to the last frame and ends (onEnd fires).</summary>
@@ -202,8 +215,12 @@ namespace BloomBeyond.Cutscenes
         private IEnumerator SlowMoRoutine(float seconds)
         {
             TimeControl.BaseScale = slowMoScale;
-            float end = Time.unscaledTime + seconds;
-            while (Time.unscaledTime < end) yield return null;   // Real time: TimeControl.Paused just freezes it in place.
+            float left = seconds;
+            while (left > 0f)   // Real time, but the clock stops while the game is paused (tabbing out pauses it too).
+            {
+                if (!TimeControl.Paused) left -= Time.unscaledDeltaTime;
+                yield return null;
+            }
             EndSlowMo();
             slowMo = null;
         }
@@ -214,6 +231,7 @@ namespace BloomBeyond.Cutscenes
         /// </summary>
         public void ImpactFrame(int frames)
         {
+            if (GameSettings.ReduceFlashing) return;
             if (Time.unscaledTime - lastImpactAt < 0.34f) return;
             lastImpactAt = Time.unscaledTime;
             EnsureImpactVolume();
@@ -263,6 +281,7 @@ namespace BloomBeyond.Cutscenes
         /// <summary>A bright point-light pop that fades in ~0.2 s (blooms nicely under ACES).</summary>
         public void Flash(Color color)
         {
+            if (GameSettings.ReduceFlashing) return;
             if (flashLight == null)
             {
                 var go = new GameObject("Flash Light");
@@ -309,6 +328,69 @@ namespace BloomBeyond.Cutscenes
             return c != null ? c.transform.position + c.transform.forward * 4f : transform.position;
         }
 
+
+        // ------------------------------------------------------------------ Speed lines (anime focus lines)
+
+        private float speedLinesUntil;
+        private float speedLinesStart;
+        private static Texture2D lineTex;
+        private readonly System.Random lineRng = new System.Random(7);
+        private float[] lineAngles, lineInner, lineWidth;
+        private int lineFrame = -1;
+
+        /// <summary>Radial focus lines rushing toward the middle of the screen for this many real seconds.</summary>
+        public void SpeedLines(float seconds)
+        {
+            if (GameSettings.ReduceFlashing) return;
+            speedLinesStart = Time.unscaledTime;
+            speedLinesUntil = Time.unscaledTime + seconds;
+        }
+
+        private void OnGUI()
+        {
+            if (!Playing || Time.unscaledTime >= speedLinesUntil || Event.current.type != EventType.Repaint) return;
+            if (lineTex == null)
+            {
+                // A soft-ended streak: thick and bright at the screen edge, tapering to nothing toward the middle.
+                lineTex = new Texture2D(64, 4, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave };
+                for (int x = 0; x < 64; x++)
+                    for (int y = 0; y < 4; y++)
+                    {
+                        float a = Mathf.Pow(x / 63f, 1.6f) * (y == 0 || y == 3 ? 0.5f : 1f);
+                        lineTex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                    }
+                lineTex.Apply();
+            }
+            // New random lines every other frame: the flicker is what sells it.
+            if (lineAngles == null || Time.frameCount / 2 != lineFrame)
+            {
+                lineFrame = Time.frameCount / 2;
+                const int n = 56;
+                lineAngles = new float[n]; lineInner = new float[n]; lineWidth = new float[n];
+                for (int i = 0; i < n; i++)
+                {
+                    lineAngles[i] = (i + (float)lineRng.NextDouble() * 0.8f) * 360f / n;
+                    lineInner[i] = 0.32f + (float)lineRng.NextDouble() * 0.22f;
+                    lineWidth[i] = 2f + (float)lineRng.NextDouble() * 5f;
+                }
+            }
+            float left = speedLinesUntil - Time.unscaledTime;
+            float fade = Mathf.Clamp01(left / 0.15f) * Mathf.Clamp01((Time.unscaledTime - speedLinesStart) / 0.05f);
+            Vector2 c = new Vector2(Screen.width / 2f, Screen.height / 2f);
+            float reach = Mathf.Sqrt(c.x * c.x + c.y * c.y) * 1.05f;
+            Matrix4x4 m = GUI.matrix;
+            Color old = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, 0.55f * fade);
+            for (int i = 0; i < lineAngles.Length; i++)
+            {
+                float inner = reach * lineInner[i];
+                GUI.matrix = m;
+                GUIUtility.RotateAroundPivot(lineAngles[i], c);
+                GUI.DrawTexture(new Rect(c.x + inner, c.y - lineWidth[i] / 2f, reach - inner, lineWidth[i]), lineTex);
+            }
+            GUI.matrix = m;
+            GUI.color = old;
+        }
         private void EndSlowMo()
         {
             if (!slowMoActive) return;
@@ -324,6 +406,7 @@ namespace BloomBeyond.Cutscenes
             if (flashRoutine != null) { StopCoroutine(flashRoutine); flashRoutine = null; }
             if (impactVolume != null) impactVolume.weight = 0f;
             if (flashLight != null) flashLight.enabled = false;
+            speedLinesUntil = 0f;
         }
 
         private void OnDestroy()

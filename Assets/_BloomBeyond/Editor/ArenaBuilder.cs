@@ -110,7 +110,7 @@ namespace BloomBeyond.EditorTools
             Transform t = Empty("Backdrop", null, Vector3.zero).transform;
             var rng = new System.Random(5);
 
-            Material water = Mat("Marsh_Water", new Color(0.05f, 0.18f, 0.2f), 0.92f, new Color(0.01f, 0.06f, 0.07f));
+            Material water = Mat("Marsh_Water", new Color(0.05f, 0.18f, 0.2f), 0.6f, new Color(0.01f, 0.06f, 0.07f));
             NoShadow(Prim(PrimitiveType.Cube, "Swamp Water", t, new Vector3(0f, -0.35f, 40f), new Vector3(220f, 0.1f, 76f), water));
             Material ripple = Glow("Marsh_Ripple", new Color(0.3f, 1.2f, 1f));
             for (int i = 0; i < 16; i++)
@@ -143,6 +143,25 @@ namespace BloomBeyond.EditorTools
             Models.BuildAlien(Models.Species.Frog, t, new Vector3(-13.3f, 3.95f, 1.2f), 160f, 0.7f, "Frog Merchant");
             Models.BuildAlien(Models.Species.Frog, t, new Vector3(11.7f, 0f, 1.6f), 210f, 0.8f, "Frog Merchant");
 
+            // The modelled Glimmermarsh set (Blender/env/marsh_env_build.py): rocky bank lip, glowing flora, mushroom
+            // clusters, ruins, cliffs, towers and canopies. The simple shapes below are only the fallback when it
+            // hasn't been exported.
+            if (!EnvironmentKit.Place("MarshArena", t)) PlaceholderScenery(t, rng);
+
+            NoShadow(Prim(PrimitiveType.Sphere, "Moon", t, new Vector3(-5.5f, 9.4f, 34f), Vector3.one * 2.8f, Glow("Marsh_Moon", new Color(2.6f, 2.7f, 2.4f))));
+            NoShadow(Prim(PrimitiveType.Sphere, "Planet", t, new Vector3(14f, 10.4f, 36f), Vector3.one * 1.8f, Glow("Marsh_Planet", new Color(2.2f, 1f, 0.7f))));
+
+            // Fireflies drifting over the arena.
+            Particles("Fireflies", t, new Vector3(0f, 4.5f, 2f), ParticleGlow("FX_Firefly", new Color(1.4f, 1.8f, 0.6f)),
+                      new Vector3(28f, 9f, 6f), 6f, 6f, 0.18f, 0.3f, true);
+
+            // Soft colored light pools so the stage isn't flat.
+            CreateLight("Mint Glow", t, new Vector3(-8f, 4f, -3f), LightType.Point, new Color(0.45f, 1f, 0.8f), 3f, 14f);
+            CreateLight("Pink Glow", t, new Vector3(8f, 4f, -3f), LightType.Point, new Color(1f, 0.6f, 0.85f), 2.5f, 14f);
+        }
+
+        private static void PlaceholderScenery(Transform t, System.Random rng)
+        {
             // Giant glowing mushrooms (mid layer), kept away from the middle so the boss stays readable.
             Material stalk = Mat("Marsh_GiantStalk", new Color(0.55f, 0.62f, 0.6f), 0.2f);
             Material[] caps = { Glow("Marsh_GiantCapMint", new Color(0.25f, 0.9f, 0.7f)), Glow("Marsh_GiantCapPink", new Color(0.9f, 0.4f, 0.75f)) };
@@ -162,16 +181,6 @@ namespace BloomBeyond.EditorTools
             for (int i = 0; i < 7; i++)
                 NoShadow(Prim(PrimitiveType.Sphere, "Hill", t, new Vector3(-45f + i * 15f, -2f, 55f + (float)rng.NextDouble() * 15f),
                     new Vector3(26f, 12f + (float)rng.NextDouble() * 10f, 16f), hill));
-            NoShadow(Prim(PrimitiveType.Sphere, "Moon", t, new Vector3(-5.5f, 9.4f, 34f), Vector3.one * 2.8f, Glow("Marsh_Moon", new Color(2.6f, 2.7f, 2.4f))));
-            NoShadow(Prim(PrimitiveType.Sphere, "Planet", t, new Vector3(14f, 10.4f, 36f), Vector3.one * 1.8f, Glow("Marsh_Planet", new Color(2.2f, 1f, 0.7f))));
-
-            // Fireflies drifting over the arena.
-            Particles("Fireflies", t, new Vector3(0f, 4.5f, 2f), ParticleGlow("FX_Firefly", new Color(1.4f, 1.8f, 0.6f)),
-                      new Vector3(28f, 9f, 6f), 6f, 6f, 0.18f, 0.3f, true);
-
-            // Soft colored light pools so the stage isn't flat.
-            CreateLight("Mint Glow", t, new Vector3(-8f, 4f, -3f), LightType.Point, new Color(0.45f, 1f, 0.8f), 3f, 14f);
-            CreateLight("Pink Glow", t, new Vector3(8f, 4f, -3f), LightType.Point, new Color(1f, 0.6f, 0.85f), 2.5f, 14f);
         }
 
         // =====================================================================

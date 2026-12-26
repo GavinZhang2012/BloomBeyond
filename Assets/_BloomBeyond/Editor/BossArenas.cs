@@ -60,23 +60,28 @@ namespace BloomBeyond.EditorTools
             Material lava = Glow("Cinder_Lava", new Color(2.6f, 0.8f, 0.15f));
             NoShadow(Prim(PrimitiveType.Cube, "Lava River", b, new Vector3(0f, -0.5f, 30f), new Vector3(220f, 0.1f, 50f), lava));
             Material[] cliffs = { Mat("Cinder_Cliff1", new Color(0.45f, 0.26f, 0.2f), 0.1f), Mat("Cinder_Cliff2", new Color(0.32f, 0.18f, 0.16f), 0.1f) };
-            for (int i = 0; i < 12; i++)
+            // The Blender set (canyon, volcano, organ pipes, shrines...) if it has been exported; else simple blocks.
+            bool envSet = EnvironmentKit.Place("CinderArena", b);
+            if (!envSet)
             {
-                float x = -48f + i * 8.5f + (float)rng.NextDouble() * 3f;
-                float w = 7f + (float)rng.NextDouble() * 4f;
-                float h = 8f + (float)rng.NextDouble() * 10f;
-                float z = 14f + (float)rng.NextDouble() * 14f;
-                // Keep the middle open so the volcano shows (test the wall's inner EDGE, not its center:
-                // a wide wall just off-center used to cover the whole view in a flat dark slab).
-                if (Mathf.Abs(x) - w / 2f < 9f) continue;
-                NoShadow(Prim(PrimitiveType.Cube, "Canyon Wall", b, new Vector3(x, h / 2f - 0.5f, z), new Vector3(w, h, 6f), cliffs[i % 2]));
-                if (i % 3 == 0) NoShadow(Prim(PrimitiveType.Cube, "Lava Fall", b, new Vector3(x + 1f, h / 2f - 0.5f, z - 3.05f), new Vector3(0.6f, h, 0.05f), lava));
+                for (int i = 0; i < 12; i++)
+                {
+                    float x = -48f + i * 8.5f + (float)rng.NextDouble() * 3f;
+                    float w = 7f + (float)rng.NextDouble() * 4f;
+                    float h = 8f + (float)rng.NextDouble() * 10f;
+                    float z = 14f + (float)rng.NextDouble() * 14f;
+                    // Keep the middle open so the volcano shows (test the wall's inner EDGE, not its center:
+                    // a wide wall just off-center used to cover the whole view in a flat dark slab).
+                    if (Mathf.Abs(x) - w / 2f < 9f) continue;
+                    NoShadow(Prim(PrimitiveType.Cube, "Canyon Wall", b, new Vector3(x, h / 2f - 0.5f, z), new Vector3(w, h, 6f), cliffs[i % 2]));
+                    if (i % 3 == 0) NoShadow(Prim(PrimitiveType.Cube, "Lava Fall", b, new Vector3(x + 1f, h / 2f - 0.5f, z - 3.05f), new Vector3(0.6f, h, 0.05f), lava));
+                }
+                // The volcano: stacked, narrowing cylinders with a glowing crater.
+                for (int i = 0; i < 6; i++)
+                    NoShadow(Prim(PrimitiveType.Cylinder, "Volcano", b, new Vector3(0f, i * 3f, 70f), new Vector3(36f - i * 5.5f, 1.6f, 20f - i * 3f), cliffs[1]));
+                NoShadow(Prim(PrimitiveType.Sphere, "Crater Glow", b, new Vector3(0f, 17f, 70f), new Vector3(6f, 2f, 4f), lava));
             }
-            // The volcano: stacked, narrowing cylinders with a glowing crater.
-            for (int i = 0; i < 6; i++)
-                NoShadow(Prim(PrimitiveType.Cylinder, "Volcano", b, new Vector3(0f, i * 3f, 70f), new Vector3(36f - i * 5.5f, 1.6f, 20f - i * 3f), cliffs[1]));
-            NoShadow(Prim(PrimitiveType.Sphere, "Crater Glow", b, new Vector3(0f, 17f, 70f), new Vector3(6f, 2f, 4f), lava));
-            Particles("Volcano Smoke", b, new Vector3(0f, 19f, 70f), ParticleGlow("FX_Smoke", new Color(0.5f, 0.3f, 0.3f, 0.5f)), new Vector3(4f, 1f, 2f), 4f, 6f, 6f, 2f, true);
+            Particles("Volcano Smoke", b, envSet ? new Vector3(2f, 10.5f, 58f) : new Vector3(0f, 19f, 70f), ParticleGlow("FX_Smoke", new Color(0.5f, 0.3f, 0.3f, 0.5f)), new Vector3(4f, 1f, 2f), 4f, 6f, 6f, 2f, true);
             NoShadow(Prim(PrimitiveType.Sphere, "Moon", b, new Vector3(-12f, 11f, 40f), Vector3.one * 2.6f, Glow("Cinder_Moon", new Color(2.6f, 1.6f, 1.2f))));
             NoShadow(Prim(PrimitiveType.Sphere, "Small Moon", b, new Vector3(15f, 12.5f, 42f), Vector3.one * 1.2f, Glow("Cinder_Moon2", new Color(2f, 2f, 2.4f))));
             Particles("Embers", b, new Vector3(0f, 1f, 1f), ParticleGlow("FX_Ember", new Color(2.8f, 1.1f, 0.3f)), new Vector3(28f, 1f, 6f), 10f, 5f, 0.12f, 1.4f, true);
@@ -187,17 +192,21 @@ namespace BloomBeyond.EditorTools
             Material grass = Mat("Ring_Grass", new Color(0.5f, 0.8f, 0.55f), 0.2f);
             Material leaves = Mat("Ring_Leaves", new Color(0.95f, 0.6f, 0.75f), 0.2f);
             Material trunk = Mat("Wood", new Color(0.45f, 0.3f, 0.18f), 0.3f);
-            for (int i = 0; i < 7; i++)
+            bool envSet = EnvironmentKit.Place("SkyArena", b);   // Marble ruins on floating islands, if exported.
+            if (!envSet)
             {
-                float x = -40f + i * 13f + (float)rng.NextDouble() * 4f;
-                float y = 2f + (float)rng.NextDouble() * 8f;
-                float z = 30f + (float)rng.NextDouble() * 20f;
-                var isl = Empty("Floating Island", b, new Vector3(x, y, z));
-                float r = 3f + (float)rng.NextDouble() * 3f;
-                NoShadow(Prim(PrimitiveType.Sphere, "Rock", isl.transform, new Vector3(0f, -r * 0.4f, 0f), new Vector3(r * 2f, r * 1.3f, r * 2f), stone));
-                NoShadow(Prim(PrimitiveType.Cylinder, "Grass", isl.transform, Vector3.zero, new Vector3(r * 2f, 0.2f, r * 2f), grass));
-                NoShadow(Prim(PrimitiveType.Cylinder, "Trunk", isl.transform, new Vector3(0.5f, 1f, 0f), new Vector3(0.3f, 1f, 0.3f), trunk));
-                NoShadow(Prim(PrimitiveType.Sphere, "Leaves", isl.transform, new Vector3(0.5f, 2.4f, 0f), new Vector3(2.2f, 1.8f, 2.2f), leaves));
+                for (int i = 0; i < 7; i++)
+                {
+                    float x = -40f + i * 13f + (float)rng.NextDouble() * 4f;
+                    float y = 2f + (float)rng.NextDouble() * 8f;
+                    float z = 30f + (float)rng.NextDouble() * 20f;
+                    var isl = Empty("Floating Island", b, new Vector3(x, y, z));
+                    float r = 3f + (float)rng.NextDouble() * 3f;
+                    NoShadow(Prim(PrimitiveType.Sphere, "Rock", isl.transform, new Vector3(0f, -r * 0.4f, 0f), new Vector3(r * 2f, r * 1.3f, r * 2f), stone));
+                    NoShadow(Prim(PrimitiveType.Cylinder, "Grass", isl.transform, Vector3.zero, new Vector3(r * 2f, 0.2f, r * 2f), grass));
+                    NoShadow(Prim(PrimitiveType.Cylinder, "Trunk", isl.transform, new Vector3(0.5f, 1f, 0f), new Vector3(0.3f, 1f, 0.3f), trunk));
+                    NoShadow(Prim(PrimitiveType.Sphere, "Leaves", isl.transform, new Vector3(0.5f, 2.4f, 0f), new Vector3(2.2f, 1.8f, 2.2f), leaves));
+                }
             }
             // The Whisper-Ring itself: a giant ring of glowing beads across the sky.
             Material bead = Glow("Ring_Bead", new Color(2.4f, 2.2f, 2.8f));
@@ -208,7 +217,7 @@ namespace BloomBeyond.EditorTools
                 NoShadow(Prim(PrimitiveType.Sphere, "Ring Bead", b, p, Vector3.one * 0.9f, bead));
             }
             NoShadow(Prim(PrimitiveType.Sphere, "Sun", b, new Vector3(16f, 13f, 70f), Vector3.one * 7f, Glow("Ring_Sun", new Color(3f, 2.8f, 2.2f))));
-            for (int i = 0; i < 10; i++)
+            for (int i = 0; i < (envSet ? 0 : 10); i++)
                 NoShadow(Prim(PrimitiveType.Sphere, "Far Cloud", b, new Vector3(-50f + i * 11f, -2f + (float)rng.NextDouble() * 3f, 20f + (float)rng.NextDouble() * 20f),
                     new Vector3(14f, 5f, 8f), i % 2 == 0 ? cloud : cloudShade));
             Particles("Sparkles", b, new Vector3(0f, 5f, 2f), ParticleGlow("FX_Sparkle", new Color(1.6f, 1.6f, 2.4f)), new Vector3(28f, 10f, 4f), 5f, 5f, 0.14f, 0.2f, true);
@@ -292,17 +301,21 @@ namespace BloomBeyond.EditorTools
             Transform b = Empty("Backdrop", null, Vector3.zero).transform;
             NoShadow(Prim(PrimitiveType.Sphere, "Star-Heart (dim)", b, new Vector3(0f, 8f, 70f), Vector3.one * 34f, Glow("Hollow_StarHeart", new Color(0.55f, 0.35f, 0.9f))));
             NoShadow(Prim(PrimitiveType.Sphere, "Star-Heart Glow", b, new Vector3(0f, 8f, 69f), Vector3.one * 22f, Glow("Hollow_StarHeartInner", new Color(1.1f, 0.8f, 1.8f))));
-            for (int i = 0; i < 16; i++)
+            bool envSet = EnvironmentKit.Place("HollowArena", b);   // Crystal groves, warden pillars, the star ring, if exported.
+            if (!envSet)
             {
-                float x = -45f + i * 6f + (float)rng.NextDouble() * 3f;
-                if (Mathf.Abs(x) < 8f) continue;
-                float h = 6f + (float)rng.NextDouble() * 14f;
-                NoShadow(Rot(Prim(PrimitiveType.Cube, "Spire", b, new Vector3(x, h / 2f - 1f, 16f + (float)rng.NextDouble() * 20f), new Vector3(2.2f, h, 2.2f), crystal),
-                    0f, (float)rng.NextDouble() * 90f, (float)rng.NextDouble() * 16f - 8f));
+                for (int i = 0; i < 16; i++)
+                {
+                    float x = -45f + i * 6f + (float)rng.NextDouble() * 3f;
+                    if (Mathf.Abs(x) < 8f) continue;
+                    float h = 6f + (float)rng.NextDouble() * 14f;
+                    NoShadow(Rot(Prim(PrimitiveType.Cube, "Spire", b, new Vector3(x, h / 2f - 1f, 16f + (float)rng.NextDouble() * 20f), new Vector3(2.2f, h, 2.2f), crystal),
+                        0f, (float)rng.NextDouble() * 90f, (float)rng.NextDouble() * 16f - 8f));
+                }
+                for (int i = 0; i < 14; i++)
+                    NoShadow(Rot(Prim(PrimitiveType.Cube, "Floating Shard", b, new Vector3((float)rng.NextDouble() * 50f - 25f, 6f + (float)rng.NextDouble() * 10f, 10f + (float)rng.NextDouble() * 20f),
+                        Vector3.one * (0.4f + (float)rng.NextDouble() * 0.8f), crystal), (float)rng.NextDouble() * 90f, (float)rng.NextDouble() * 90f, 0f));
             }
-            for (int i = 0; i < 14; i++)
-                NoShadow(Rot(Prim(PrimitiveType.Cube, "Floating Shard", b, new Vector3((float)rng.NextDouble() * 50f - 25f, 6f + (float)rng.NextDouble() * 10f, 10f + (float)rng.NextDouble() * 20f),
-                    Vector3.one * (0.4f + (float)rng.NextDouble() * 0.8f), crystal), (float)rng.NextDouble() * 90f, (float)rng.NextDouble() * 90f, 0f));
             // The three Power Cores you placed, glowing on pedestals at the back.
             for (int i = 0; i < 3; i++)
             {

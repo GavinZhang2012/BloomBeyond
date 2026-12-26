@@ -91,6 +91,18 @@ namespace BloomBeyond.Core
             return focusEpoch == 0 || (pressedIn.TryGetValue(k, out int e) && e == focusEpoch);
         }
 
+        /// <summary>
+        /// GetKeyDown that also notes the press for Key(): a held check (KiHeld, AuraHeld...) is often first polled a
+        /// frame AFTER the press (only once the move has started), and would otherwise miss it after a focus change.
+        /// </summary>
+        private static bool Down(KeyCode k)
+        {
+            Hook();
+            if (!Input.GetKeyDown(k)) return false;
+            pressedIn[k] = focusEpoch;
+            return true;
+        }
+
         private static float Axis(KeyCode pos, KeyCode posAlt, KeyCode neg, KeyCode negAlt) =>
             (Key(pos) || Key(posAlt) ? 1f : 0f) - (Key(neg) || Key(negAlt) ? 1f : 0f);
 
@@ -100,27 +112,27 @@ namespace BloomBeyond.Core
 
         public static Vector2 LookDelta => new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y"));
         public static bool SprintHeld => Key(KeyCode.LeftShift);
-        public static bool JumpPressed => Input.GetKeyDown(KeyCode.Space);
+        public static bool JumpPressed => Down(KeyCode.Space);
         public static bool JumpHeld => Key(KeyCode.Space);
-        public static bool AttackPressed => Input.GetKeyDown(KeyCode.J) || Input.GetMouseButtonDown(0);
-        public static bool KiPressed => Input.GetKeyDown(KeyCode.K);
+        public static bool AttackPressed => Down(KeyCode.J) || Input.GetMouseButtonDown(0);
+        public static bool KiPressed => Down(KeyCode.K);
         public static bool KiHeld => Key(KeyCode.K);
-        public static bool HeavyPressed => Input.GetKeyDown(KeyCode.L);
-        public static bool AuraPressed => Input.GetKeyDown(KeyCode.I) || Input.GetKeyDown(KeyCode.U);
+        public static bool HeavyPressed => Down(KeyCode.L);
+        public static bool AuraPressed => Down(KeyCode.I) || Down(KeyCode.U);
         public static bool AuraHeld => Key(KeyCode.I) || Key(KeyCode.U);
-        public static bool UltimatePressed => Input.GetKeyDown(KeyCode.Semicolon);
-        public static bool NectarPressed => Input.GetKeyDown(KeyCode.H);
-        public static bool DashPressed => Input.GetKeyDown(KeyCode.LeftShift) || Input.GetKeyDown(KeyCode.RightShift);
-        public static bool InteractPressed => Input.GetKeyDown(KeyCode.E);
-        public static bool ConfirmPressed => Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter);
-        public static bool RetryPressed => Input.GetKeyDown(KeyCode.R);
-        public static bool EscapePressed => Input.GetKeyDown(KeyCode.Escape);
-        public static bool UpPressed => Input.GetKeyDown(KeyCode.W) || Input.GetKeyDown(KeyCode.UpArrow);
+        public static bool UltimatePressed => Down(KeyCode.Semicolon);
+        public static bool NectarPressed => Down(KeyCode.H);
+        public static bool DashPressed => Down(KeyCode.LeftShift) || Down(KeyCode.RightShift);
+        public static bool InteractPressed => Down(KeyCode.E);
+        public static bool ConfirmPressed => Down(KeyCode.E) || Down(KeyCode.Return) || Down(KeyCode.KeypadEnter);
+        public static bool RetryPressed => Down(KeyCode.R);
+        public static bool EscapePressed => Down(KeyCode.Escape);
+        public static bool UpPressed => Down(KeyCode.W) || Down(KeyCode.UpArrow);
         public static bool UpHeld => Key(KeyCode.W) || Key(KeyCode.UpArrow);
-        public static bool DownPressed => Input.GetKeyDown(KeyCode.S) || Input.GetKeyDown(KeyCode.DownArrow);
-        public static bool MenuConfirmPressed => ConfirmPressed || Input.GetKeyDown(KeyCode.Space);
+        public static bool DownPressed => Down(KeyCode.S) || Down(KeyCode.DownArrow);
+        public static bool MenuConfirmPressed => ConfirmPressed || Down(KeyCode.Space);
 
-        public static bool FunctionKeyPressed(int n) => n >= 1 && n <= 12 && Input.GetKeyDown(KeyCode.F1 + (n - 1));
+        public static bool FunctionKeyPressed(int n) => n >= 1 && n <= 12 && Down(KeyCode.F1 + (n - 1));
 
 #else
         // ---------------- No usable input backend ----------------

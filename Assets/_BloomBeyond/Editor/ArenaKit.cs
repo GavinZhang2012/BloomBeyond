@@ -323,6 +323,8 @@ namespace BloomBeyond.EditorTools
 
         public static void Save(UnityEngine.SceneManagement.Scene scene, string path)
         {
+            // Every side-view level gets its biome's Blender kit laid out around it (see EnvironmentDresser).
+            EnvironmentDresser.Dress(System.IO.Path.GetFileNameWithoutExtension(path));
             EditorSceneManager.SaveScene(scene, path);
         }
     }
