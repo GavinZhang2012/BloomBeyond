@@ -73,9 +73,11 @@ namespace BloomBeyond.Core
             {
                 case Levels.TitleScene:
                 case Levels.EndingScene:
+                case Levels.EndingScene2:
                     Play("menu_theme");
                     break;
                 case Levels.GalaxyScene:
+                case Levels.GalaxyScene2:
                     Play("rocket_theme");
                     break;
                 default:
@@ -106,9 +108,17 @@ namespace BloomBeyond.Core
                 case "1-2": return "cinder_theme";
                 case "1-3": return "ring_theme";
                 case "F": return "core_theme";
+                // Chapter 2 borrows the closest chapter 1 themes until it gets its own (drop a clip in
+                // Resources/Audio/Music named reef_theme / frost_theme / clock_theme / crown_theme to override).
+                case "2-1": return Pick("reef_theme", "marsh_theme");
+                case "2-2": return Pick("frost_theme", "ring_theme");
+                case "2-3": return Pick("clock_theme", "cinder_theme");
+                case "2F": return Pick("crown_theme", "core_theme");
                 default: return null;
             }
         }
+
+        private static string Pick(string own, string fallback) => Resources.Load<AudioClip>("Audio/Music/" + own) != null ? own : fallback;
 
         /// <summary>The Settings changed: glide to the new volume (or silence) right away.</summary>
         public static void Refresh()

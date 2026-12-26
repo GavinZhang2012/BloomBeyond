@@ -52,6 +52,8 @@ namespace BloomBeyond.EditorTools
         internal class Spec
         {
             public string Scene, LevelId, DoneFlag, ReturnSpawn;
+            public string Folder = "Story";     // Under Scenes/.
+            public string SideQuest = "";       // A SideQuests id: replayable, and the first win grants its upgrade.
             public string Title, Subtitle, Objective;
             public string[] Intro = new string[0];
             public Wave[] Waves;
@@ -61,7 +63,7 @@ namespace BloomBeyond.EditorTools
             public string VictoryTitle, VictorySubtitle, ExitLabel, ExitObjective;
             public string[] Victory = new string[0];
             public Theme Theme;
-            public string Path => Root + "/Scenes/Story/" + Scene + ".unity";
+            public string Path => Root + "/Scenes/" + Folder + "/" + Scene + ".unity";
             public string ReturnScene => Levels.Get(LevelId).PlanetScene;
         }
 
@@ -129,7 +131,7 @@ namespace BloomBeyond.EditorTools
                     {
                         "Toad Guard|Halt! This is the LOOT cave. Stolen things only!",
                         "PIP|A shield! J and K will clank off it. Wait for him to swing, then hit him while his guard is down...",
-                        "PIP|...or smash the shield for good with L!",
+                        "PIP|Be patient. He can only hide behind it until he swings!",
                     },
                     PipClear = "Look at all this stolen stuff... Lanterns, umbrellas, a bathtub?!",
                     Foes = new[] { new Foe { Kind = Kind.Guard, Dx = 3f, Hp = 5, Name = "Toad Guard" }, F(Kind.Slinger, -4f, 3, "Toad Slinger"), F(Kind.Slinger, 6.5f, 3, "Toad Slinger") },
@@ -552,12 +554,111 @@ namespace BloomBeyond.EditorTools
         public static readonly Spec[] All = { Hideout, ScorchCamp, Belfry, Gallery, Overture, Barracks, Echoes, Vanguard };
 
         // =====================================================================
+        // Side quests (gauntlets that can be replayed; the first win grants the quest's upgrade)
+        // =====================================================================
+
+        public const string IronDuelFlag = "sq:iron-duel", SkyGauntletFlag = "sq:sky-gauntlet";
+
+        public static readonly Spec IronDuel = new Spec
+        {
+            Scene = "SideQuest_IronDuel", Folder = "SideQuests", SideQuest = SideQuests.IronDuel,
+            LevelId = "1-2", DoneFlag = IronDuelFlag, ReturnSpawn = "after_ironduel", Theme = Scorch,
+            Title = "THE IRON DUEL", Subtitle = "Cinder-4  ·  the old forge proving ground", Objective = "Win the Iron Duel →",
+            Intro = new[]
+            {
+                "Forgemaster Tuff|(on the radio) This is the forge knights' proving ground. Every apprentice who wanted a hammer had to win here.",
+                "Forgemaster Tuff|Beat my apprentices, then the Iron Marshal. Win, and I'll forge you a pair of Ember Knuckles.",
+            },
+            Waves = new[]
+            {
+                new Wave
+                {
+                    Name = "The Apprentice Ring", Objective = "Beat the forge apprentices",
+                    Lines = new[] { "Forge Apprentice|A challenger! Hammers up, everyone!" },
+                    PipClear = "Apprentices down! On to the anvil wall.",
+                    Foes = new[] { F(Kind.Fighter, -3f, 4, "Forge Apprentice"), F(Kind.Fighter, 3f, 4, "Forge Apprentice"), F(Kind.Slime, 6.5f, 3, "Magma Slime") },
+                },
+                new Wave
+                {
+                    Name = "The Anvil Wall", Objective = "Beat the anvil guards",
+                    Lines = new[] { "PIP|Shields! Make them swing first... or smash right through with L!" },
+                    Foes = new[] { new Foe { Kind = Kind.Guard, Dx = 2f, Hp = 6, Name = "Anvil Guard" }, new Foe { Kind = Kind.Guard, Dx = 5f, Hp = 6, Name = "Anvil Guard" }, F(Kind.Slinger, -4f, 3, "Spark Thrower") },
+                },
+            },
+            Champion = new Foe { Kind = Kind.Brute, Dx = 6f, Hp = 22, Name = "Iron Marshal", Size = 1.5f, Shell = true },
+            ChampionName = "THE IRON MARSHAL", ChampionTitle = "Undefeated champion of the forge", ChampionObjective = "Crack the Iron Marshal's armor with L, then beat it",
+            ChampionLines = new[]
+            {
+                "Iron Marshal|CLANG. CLANG. A new challenger... steps into... the ring.",
+                "Iron Marshal|No fist... has dented... this armor... in a hundred years.",
+                "PIP|J and K will just bounce off that. L first! Then pile on!",
+            },
+            VictoryTitle = "THE IRON DUEL IS WON!", VictorySubtitle = "The proving ground has a new champion",
+            Victory = new[]
+            {
+                "Iron Marshal|...Dented. At last. A worthy... champion.",
+                "Forgemaster Tuff|(on the radio) HA! I heard that CLANG from the crater! You did it, sprout!",
+                "Forgemaster Tuff|The Ember Knuckles are yours. Your L hits harder now, and when it cracks armor... the whole room feels it.",
+            },
+            ExitLabel = "Back to the crater →", ExitObjective = "Head back to the crater →",
+        };
+
+        public static readonly Spec SkyGauntlet = new Spec
+        {
+            Scene = "SideQuest_SkyGauntlet", Folder = "SideQuests", SideQuest = SideQuests.SkyGauntlet,
+            LevelId = "1-3", DoneFlag = SkyGauntletFlag, ReturnSpawn = "after_skygauntlet", Theme = Clouds,
+            Title = "THE SKY GAUNTLET", Subtitle = "Whisper-Ring  ·  the wind knights' trial", Objective = "Clear the Sky Gauntlet →",
+            Intro = new[]
+            {
+                "Wing-Captain Aria|(on the radio) Welcome to the Sky Gauntlet! The wind knights trained here before every festival.",
+                "Wing-Captain Aria|Three trials, then me. Get through all of it, and the Golden Seed Core is yours.",
+            },
+            Waves = new[]
+            {
+                new Wave
+                {
+                    Name = "Trial of Wings", Objective = "Beat the sky cadets",
+                    Lines = new[] { "Sky Cadet|First trial! Try to keep up!" },
+                    Foes = new[] { new Foe { Kind = Kind.Fighter, Dx = -3f, Hp = 4, Name = "Sky Cadet", Dodger = true }, new Foe { Kind = Kind.Fighter, Dx = 3f, Hp = 4, Name = "Sky Cadet", Dodger = true }, F(Kind.Fighter, 6f, 4, "Sky Cadet") },
+                },
+                new Wave
+                {
+                    Name = "Trial of Arrows", Objective = "Beat the wind archers",
+                    Lines = new[] { "PIP|Archers! Bat their shots right back with J!" },
+                    Foes = new[] { F(Kind.Slinger, -4f, 3, "Wind Archer"), F(Kind.Slinger, 6.5f, 3, "Wind Archer"), new Foe { Kind = Kind.Guard, Dx = 2f, Hp = 6, Name = "Gust Shield" } },
+                },
+                new Wave
+                {
+                    Name = "Trial of Storms", Objective = "Beat the storm squad",
+                    Lines = new[] { "PIP|A big one! Watch for the red glow, then Flash-Step right through!" },
+                    Foes = new[] { F(Kind.Brute, -2f, 9, "Storm Brute", 1.15f), new Foe { Kind = Kind.Captain, Dx = 4f, Hp = 7, Name = "Gale Sergeant", Combo = 2 } },
+                },
+            },
+            Champion = new Foe { Kind = Kind.Captain, Dx = 6f, Hp = 24, Name = "Wing-Captain Aria", Size = 1.25f, Combo = 3, Dodger = true },
+            ChampionName = "WING-CAPTAIN ARIA", ChampionTitle = "Keeper of the Sky Gauntlet", ChampionObjective = "Beat Wing-Captain Aria",
+            ChampionLines = new[]
+            {
+                "Wing-Captain Aria|You made it to the top! Not bad, little sprout.",
+                "Wing-Captain Aria|But nobody gets the Golden Seed Core without beating me. En garde!",
+                "PIP|Three swings and a dodge. Stay patient and wait for your opening!",
+            },
+            VictoryTitle = "THE SKY GAUNTLET IS CLEARED!", VictorySubtitle = "Wing-Captain Aria bows",
+            Victory = new[]
+            {
+                "Wing-Captain Aria|Hah... you fight like a storm with roots. I like it.",
+                "Wing-Captain Aria|Here: the Golden Seed Core. Your Bloom Gauge can hold a second burst now. Keep charging past the top!",
+                "PIP|Two bursts back to back? Oh, this is going to be fun.",
+            },
+            ExitLabel = "Back to the landing isle →", ExitObjective = "Head back to the landing isle →",
+        };
+
+        // =====================================================================
         // Building one fight
         // =====================================================================
 
         public static void Build(Spec s)
         {
-            EnsureFolder(Root + "/Scenes/Story");
+            EnsureFolder(Root + "/Scenes/" + s.Folder);
             var scene = ArenaKit.NewScene();
             Theme th = s.Theme;
             ArenaKit.Lighting(th.Sky, th.Light * 0.7f, th.Light * 0.4f, th.Floor * 0.5f, th.Light, th.Indoor ? 0.95f : 1.25f, new Vector3(40f, -30f, 0f), 30f, 100f);
@@ -692,6 +793,7 @@ namespace BloomBeyond.EditorTools
             Add<Gauntlet>(director, so =>
             {
                 Prop(so, "doneFlag").stringValue = s.DoneFlag;
+                Prop(so, "sideQuest").stringValue = s.SideQuest ?? "";
                 Prop(so, "levelId").stringValue = s.LevelId;
                 Prop(so, "title").stringValue = s.Title;
                 Prop(so, "subtitle").stringValue = s.Subtitle;

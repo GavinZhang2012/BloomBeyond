@@ -189,6 +189,7 @@ namespace BloomBeyond.Combat
             heavyHitbox.HitHurtbox += OnHeavyHit;
             heavyHitbox.HitBlocked += h => OnBlocked(false, false, h, heavyHitbox);
             heavyHitbox.HitProjectile += p => p.Pop();
+            heavyHitbox.BrokeArmor += OnHeavyBrokeArmor;   // Ember Knuckles: a shockwave when L cracks armor or a shield.
 
             // DBZ flame aura (replaces the old flat yellow disc). Lives at the feet; flames layer behind and in front.
             ImpactFx.SetEnergy(energyColor);
@@ -624,6 +625,7 @@ namespace BloomBeyond.Combat
             if (!Unlocked(Skill.Heavy)) return true;
             if (Time.time < nextHeavy) return CooldownTooLong(nextHeavy);
             nextHeavy = Time.time + HeavyCooldown;
+            heavyHitbox.Damage = heavyDamage + (PlayerUpgrades.HasEmberKnuckles ? EmberKnucklesBonus : 0);   // (Can be earned mid-scene.)
             chainStep = 0;
             StartMove(Move.Heavy, Heavy());
             return true;
@@ -654,6 +656,26 @@ namespace BloomBeyond.Combat
             running = null;
         }
 
+        /// <summary>Ember Knuckles: L deals this much more.</summary>
+        public const int EmberKnucklesBonus = 1;
+        /// <summary>Ember Knuckles: the shockwave when L cracks armor or a shield (radius, damage).</summary>
+        public const float EmberShockRadius = 3.4f;
+        public const int EmberShockDamage = 1;
+        public int EmberShockwaves { get; private set; }
+
+        private void OnHeavyBrokeArmor(Hurtbox broken)
+        {
+            if (!PlayerUpgrades.HasEmberKnuckles) return;
+            EmberShockwaves++;
+            Vector2 center = broken != null ? (Vector2)broken.transform.position + Vector2.up * 0.8f : (Vector2)transform.position;
+            AreaHit(center, EmberShockRadius, EmberShockDamage, 0.5f, false);
+            ImpactFx.Spawn(center, Vector2.zero, ImpactTier.Heavy);
+            ImpactFx.Smash(center, center.y - 0.8f, 1.3f);
+            Sfx.Play(SfxType.Wave, 0.45f, 0.8f);
+            ArenaCamera.Shake(0.45f, 0.3f);
+            Hud.Toast("EMBER SHOCKWAVE!", Hud.Gold);
+        }
+
         private void OnHeavyHit(Hurtbox hurtbox)
         {
             gauge.Add(gainHeavy);
@@ -676,7 +698,7 @@ namespace BloomBeyond.Combat
 
         private bool TryAura()
         {
-            if (gauge.Full && PlayerSkills.Has(Skill.Burst))
+            if (gauge.Ready && PlayerSkills.Has(Skill.Burst))
             {
                 if (!CanStart) return false;   // Mid-move: burst as soon as it ends.
                 Burst();
@@ -742,7 +764,7 @@ namespace BloomBeyond.Combat
         {
             Interrupt();
             chainStep = 0;
-            gauge.SpendAll();
+            gauge.SpendBurst();   // One burst's worth (a Golden Seed Core reserve stays for a second one).
             Vector2 center = (Vector2)transform.position + Vector2.up * 0.8f;
             AreaHit(center, burstRadius, burstDamage, burstStun, false);
 

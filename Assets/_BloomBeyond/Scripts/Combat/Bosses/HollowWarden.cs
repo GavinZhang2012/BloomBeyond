@@ -10,7 +10,7 @@ namespace BloomBeyond.Combat.Bosses
     /// light. It tests everything you learned on the three planets:
     ///
     ///   ORBS (Glimmermarsh): floats high and lobs glowing orbs. Hit one back: it crashes to the
-    ///                        floor STUNNED (double damage).
+    ///                        floor STUNNED (it takes 1.5x damage).
     ///   SLIDE (Cinder-4):    drops to the floor, glows red and slides across the arena, armored.
     ///                        Jump over it! It cracks against the wall and is DAZED for a moment.
     ///   SLAM (Whisper-Ring): rises up and slams the middle of the arena: shockwaves roll out both
@@ -44,10 +44,10 @@ namespace BloomBeyond.Combat.Bosses
 
         [Header("Tuning")]
         [SerializeField] private float moveSpeed = 8f;
-        [SerializeField] private float slideSpeed = 13f;
-        [SerializeField] private float slideSpeedAngry = 15.5f;
-        [SerializeField] private float stunTime = 3f;
-        [SerializeField] private float stunTimeAngry = 2.4f;
+        [SerializeField] private float slideSpeed = 14.5f;
+        [SerializeField] private float slideSpeedAngry = 17f;
+        [SerializeField] private float stunTime = 2.2f;
+        [SerializeField] private float stunTimeAngry = 1.6f;
         [SerializeField] private float dazeTime = 1.8f;
 
         private int facing = -1;
@@ -58,7 +58,7 @@ namespace BloomBeyond.Combat.Bosses
         private int step;
         private bool toldArmor;
 
-        protected override int DefaultFightHealth => 48;
+        protected override int DefaultFightHealth => 80;   // The final boss: the longest fight in the game.
         private string move = "Idle";
         private bool toldPrism, toldCage;
         /// <summary>Read by the rig: Idle, Orbs, Slide, Slam, SlamDown, Rain, Prism, Cage.</summary>
@@ -112,7 +112,7 @@ namespace BloomBeyond.Combat.Bosses
                 else if (attack == 4) { move = "Orbs"; yield return Orbs(); }
                 else { move = "Rain"; yield return CrystalRain(); if (Phase3) { move = "Slide"; yield return Slide(); } }
                 move = "Idle";
-                yield return new WaitForSeconds(Phase3 ? 0.25f : Phase2 ? 0.4f : 0.7f);
+                yield return new WaitForSeconds(Phase3 ? 0.1f : Phase2 ? 0.25f : 0.5f);
             }
         }
 
@@ -130,7 +130,7 @@ namespace BloomBeyond.Combat.Bosses
         {
             float x = player != null ? Mathf.Clamp(-player.position.x * 0.5f, -6f, 6f) : 0f;
             yield return MoveTo(new Vector3(x, hoverY, 0f));
-            int count = Phase2 ? 3 : 2;
+            int count = Phase3 ? 4 : Phase2 ? 3 : 2;
             for (int i = 0; i < count; i++)
             {
                 if (player != null) facing = player.position.x >= transform.position.x ? 1 : -1;
@@ -300,7 +300,7 @@ namespace BloomBeyond.Combat.Bosses
             for (int i = 0; i < count; i++)
             {
                 float y = low ? 0.55f : 2.95f;
-                BossKit.Zone(new Vector2(0f, y), new Vector2(25f, low ? 0.7f : 1.3f), Phase2 ? 0.7f : 0.9f, 0.35f, new Color(1.6f, 0.9f, 3.2f), 1, 8f, null, ZoneLook.Beam);
+                BossKit.Zone(new Vector2(0f, y), new Vector2(25f, low ? 0.7f : 1.3f), Phase2 ? 0.7f : 0.9f, 0.35f, new Color(1.6f, 0.9f, 3.2f), Phase3 ? 2 : 1, 8f, null, ZoneLook.Beam);
                 ringSpin += 300f;
                 yield return new WaitForSeconds(Phase2 ? 1.0f : 1.25f);
                 low = !low;
@@ -325,8 +325,8 @@ namespace BloomBeyond.Combat.Bosses
                 const float half = 12.5f, gapW = 3.2f;
                 float leftW = gap - gapW * 0.5f + half, rightW = half - (gap + gapW * 0.5f);
                 Color c = new Color(1.3f, 0.7f, 3f);
-                if (leftW > 0.2f) BossKit.Zone(new Vector2(-half + leftW * 0.5f, 2.2f), new Vector2(leftW, 4.4f), 1.15f, 0.4f, c, 1, 9f);
-                if (rightW > 0.2f) BossKit.Zone(new Vector2(half - rightW * 0.5f, 2.2f), new Vector2(rightW, 4.4f), 1.15f, 0.4f, c, 1, 9f);
+                if (leftW > 0.2f) BossKit.Zone(new Vector2(-half + leftW * 0.5f, 2.2f), new Vector2(leftW, 4.4f), 1.15f, 0.4f, c, Phase3 ? 2 : 1, 9f);
+                if (rightW > 0.2f) BossKit.Zone(new Vector2(half - rightW * 0.5f, 2.2f), new Vector2(rightW, 4.4f), 1.15f, 0.4f, c, Phase3 ? 2 : 1, 9f);
                 yield return new WaitForSeconds(1.6f);
                 gap = Mathf.Clamp(-gap + Random.Range(-2f, 2f), -8f, 8f);
             }
@@ -372,7 +372,7 @@ namespace BloomBeyond.Combat.Bosses
             SetCore(false);
             if (bodyHurtbox != null) bodyHurtbox.Armored = false;
             if (contactHitbox != null) contactHitbox.Deactivate();
-            Health.DamageMultiplier = 2f;
+            Health.DamageMultiplier = 1.5f;
             if (dizzyStars != null) dizzyStars.SetActive(true);
             Sfx.Play(SfxType.Stun, 0.6f);
             Hud.Toast("It's down! Hit it!", Hud.Gold);

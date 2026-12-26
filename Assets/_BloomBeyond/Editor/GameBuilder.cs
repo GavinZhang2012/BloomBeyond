@@ -51,6 +51,19 @@ namespace BloomBeyond.EditorTools
             new Entry(BossArenas.PathF, BossArenas.BuildHollowWarden),
             new Entry(MenuScenes.EndingPath, MenuScenes.BuildEnding),
             new Entry(SunkenDojoBuilder.ScenePath, SunkenDojoBuilder.Build),   // Side quest (Glimmermarsh).
+            G(GauntletBuilder.IronDuel), G(GauntletBuilder.SkyGauntlet),        // Side quests (Cinder-4, Whisper-Ring).
+            // ---- Chapter 2: the Verdant Reach (through the warp gate once the Hollow Core is cleared) ----
+            new Entry(MenuScenes.Galaxy2Path, MenuScenes.BuildGalaxy2),
+            new Entry(Chapter2Planets.Path21, Chapter2Planets.BuildCoralume),
+            new Entry(Chapter2Planets.Path22, Chapter2Planets.BuildFrostveil),
+            new Entry(Chapter2Planets.Path23, Chapter2Planets.BuildClockwood),
+            new Entry(Chapter2Planets.Path2F, Chapter2Planets.BuildWitheredCrown),
+            G(Chapter2Fights.Grotto), G(Chapter2Fights.Den), G(Chapter2Fights.Gearworks), G(Chapter2Fights.ThornGuard),
+            new Entry(Chapter2Arenas.Path21, Chapter2Arenas.BuildClawdette),
+            new Entry(Chapter2Arenas.Path22, Chapter2Arenas.BuildRimefang),
+            new Entry(Chapter2Arenas.Path23, Chapter2Arenas.BuildTickTock),
+            new Entry(Chapter2Arenas.Path2F, Chapter2Arenas.BuildWiltKing),
+            new Entry(MenuScenes.Ending2Path, MenuScenes.BuildEnding2),
             new Entry(TestRoomBuilder.ScenePath, TestRoomBuilder.Build),   // Dev sandbox (last, so the game never starts there).
         };
 
@@ -180,6 +193,13 @@ namespace BloomBeyond.EditorTools
         [MenuItem("Bloom Beyond/Rebuild One Scene/Arena F Hollow Warden", priority = 39)] private static void R9() => Build(true, "Arena_F_HollowWarden");
         [MenuItem("Bloom Beyond/Rebuild One Scene/Ending", priority = 40)] private static void R10() => Build(true, "Ending");
 
+        public const string Chapter2Scenes = "GalaxyMap,GalaxyMap_Ch2,Planet_2-1_Coralume,Planet_2-2_Frostveil,Planet_2-3_Clockwood,Planet_2F_WitheredCrown," +
+            "Fight_2-1_BilgeGrotto,Fight_2-2_HowlingDen,Fight_2-3_Gearworks,Fight_2F_ThornGuard," +
+            "Arena_2-1_Clawdette,Arena_2-2_Rimefang,Arena_2-3_TickTock,Arena_2F_WiltKing,Ending,Ending_Ch2";
+
+        [MenuItem("Bloom Beyond/Rebuild Chapter 2 (the Verdant Reach)", priority = 2)]
+        private static void RebuildChapter2() => Build(true, Chapter2Scenes);
+
         [MenuItem("Bloom Beyond/Delete Save File", priority = 80)]
         private static void DeleteSave()
         {
@@ -221,7 +241,7 @@ namespace BloomBeyond.EditorTools
                 for (int i = 0; i < Scenes.Length; i++)
                 {
                     Entry e = Scenes[i];
-                    if (only != null && e.Name != only) continue;
+                    if (only != null && Array.IndexOf(only.Split(','), e.Name) < 0) continue;   // -bbonly A,B,C
                     if (!force && only == null && File.Exists(e.Path)) continue;
                     if (!Application.isBatchMode)
                         EditorUtility.DisplayProgressBar("Bloom Beyond", $"Building {e.Name}...", i / (float)Scenes.Length);

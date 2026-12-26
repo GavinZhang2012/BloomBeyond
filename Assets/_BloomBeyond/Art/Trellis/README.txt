@@ -12,6 +12,12 @@ CHARACTERS (start with the hero)
     -> Unity makes Resources/Characters/Trellis/Hero.prefab and the game uses it for the hero.
     (Delete that prefab to go back to the old X Bot hero.)
 
+ NAMES THE GAME KNOWS (name the .glb and the Mixamo .fbx exactly this):
+   Hero, Corvus, Brakka, Lumen, Obsidian
+   Any other villager or NPC: its in-game name without spaces (e.g. "Old Moss" -> OldMoss).
+   A TRELLIS body keeps its own head, armor, wings and cape; weapons (Brakka's hammer,
+   Corvus' staff) are still added by the game.
+
 PICKUPS
  Save each .glb in Pickups/ named after what it replaces:
    coin, star_shard, lantern, power_core, firefly_jar, lost_music_note, piece_of_star_coal

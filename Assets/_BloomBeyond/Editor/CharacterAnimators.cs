@@ -31,7 +31,7 @@ namespace BloomBeyond.EditorTools
         private static bool queued;
 
         /// <summary>Bump when the builder changes: the animators then rebuild by themselves on the next compile.</summary>
-        private const int BuildVersion = 2;
+        private const int BuildVersion = 3;   // 3: real Cheer and Dance states for villagers and fighters.
 
         [InitializeOnLoadMethod]
         private static void RebuildIfStale()
@@ -177,10 +177,26 @@ namespace BloomBeyond.EditorTools
             };
             for (int i = 0; i < plain.Length; i++)
                 if (ClipOf(plain[i].clip) != null) State(sm, plain[i].state, ClipOf(plain[i].clip), plain[i].speed, new Vector3(850, -300 + i * 50));
-            AnimatorState dance = State(sm, "Dance", ClipOf("Wave"), 1.5f, new Vector3(1100, 0));
-            dance.mirror = true;
-            Exit(dance, dance, 0.9f, 0.2f);
+            // Celebrations (never the mocking Taunt): a power-up flex for a cheer, and the little dance routine.
+            State(sm, "Cheer", ClipOf("PowerUp") ?? ClipOf("Wave"), 1.15f, new Vector3(1100, -80));
+            Dance(sm, new Vector3(1100, 0));
             EditorUtility.SetDirty(ac);
+        }
+
+        /// <summary>
+        /// "Dance": a short looping routine instead of one clip on repeat. A wave to one side, a power-up flex, then a
+        /// wave to the other side, and round again, at natural speed. Enter it by name ("Dance").
+        /// </summary>
+        private static void Dance(AnimatorStateMachine sm, Vector3 pos)
+        {
+            AnimationClip flex = ClipOf("PowerUp") ?? ClipOf("Wave");
+            AnimatorState a = State(sm, "Dance", ClipOf("Wave"), 1.05f, pos);
+            a.mirror = true;
+            AnimatorState b = State(sm, "Dance Flex", flex, 1.25f, pos + new Vector3(0, 60));
+            AnimatorState c = State(sm, "Dance Wave", ClipOf("Wave"), 1.05f, pos + new Vector3(0, 120));
+            Exit(a, b, 0.88f, 0.22f);
+            Exit(b, c, 0.85f, 0.22f);
+            Exit(c, a, 0.88f, 0.22f);
         }
 
         private static AnimatorState Loco(AnimatorController ac, AnimatorStateMachine sm, string name, AnimationClip idle, Vector3 pos)
@@ -228,8 +244,8 @@ namespace BloomBeyond.EditorTools
 
         // ------------------------------------------------------------------ Villagers
 
-        /// <summary>Planet villagers: an unhurried walk, talking, waving (also cheering and bowing), a happy
-        /// mirrored wave loop for spectators (Dance) and a flinch. FolkToon cross-fades into them by name.</summary>
+        /// <summary>Planet villagers: an unhurried walk, talking, waving (also pointing and bowing), a power-up cheer,
+        /// a looping dance routine for spectators and a flinch. FolkToon cross-fades into them by name.</summary>
         private static void BuildFolk()
         {
             AnimatorController ac = Fresh(FolkPath);
@@ -249,9 +265,8 @@ namespace BloomBeyond.EditorTools
             sm.defaultState = loco;
             State(sm, "Talk", ClipOf("Talk"), 1f, new Vector3(300, 120));
             Exit(State(sm, "Wave", ClipOf("Wave"), 1.15f, new Vector3(550, 0)), loco, 0.94f, 0.25f);
-            AnimatorState dance = State(sm, "Dance", ClipOf("Wave"), 1.5f, new Vector3(550, 120));
-            dance.mirror = true;
-            Exit(dance, dance, 0.9f, 0.2f);
+            Exit(State(sm, "Cheer", ClipOf("PowerUp") ?? ClipOf("Wave"), 1.15f, new Vector3(550, -80)), loco, 0.92f, 0.25f);
+            Dance(sm, new Vector3(800, 0));
             Exit(State(sm, "Hit", ClipOf("Hit"), 1.3f, new Vector3(50, 0)), loco, 0.8f, 0.15f);
             EditorUtility.SetDirty(ac);
         }

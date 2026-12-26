@@ -14,8 +14,16 @@ namespace BloomBeyond.Galaxy
         [SerializeField] private ShipController ship;
         [SerializeField] private FollowCamera followCamera;
         [SerializeField] private Transform startPoint;
+        [Tooltip("Which chapter's sector this map shows: 1 = the Bloom Sector, 2 = the Verdant Reach.")]
+        [SerializeField] private int chapter = 1;
+        [Tooltip("Where the ship appears when it arrives through the warp gate.")]
+        [SerializeField] private Transform warpArrival;
 
         public const string Pip = "PIP (ship AI)";
+        public int Chapter => chapter;
+
+        /// <summary>Set by the warp gate just before it loads the other sector's map.</summary>
+        public static bool ArrivingByWarp;
 
         private void Start()
         {
@@ -25,7 +33,12 @@ namespace BloomBeyond.Galaxy
             // Park the ship beside the planet you came from.
             PlanetNode from = null;
             foreach (PlanetNode p in FindObjectsByType<PlanetNode>()) if (p.LevelId == d.lastLevel) from = p;
-            if (from != null)
+            if (ArrivingByWarp && warpArrival != null)
+            {
+                ArrivingByWarp = false;
+                ship.Place(warpArrival.position, warpArrival.eulerAngles.y);
+            }
+            else if (from != null)
             {
                 Vector3 dir = (Vector3.zero - from.transform.position);
                 dir.y = 0f;
@@ -39,17 +52,18 @@ namespace BloomBeyond.Galaxy
 
             Hud.ShowCounters(true);
             Hud.ShowControls("WASD fly   E land / dock   Esc pause", 12f);
-            Hud.Banner("THE BLOOM SECTOR", "Galaxy map", 2.2f, Hud.Sky);
+            Hud.Banner(chapter == 2 ? "THE VERDANT REACH" : "THE BLOOM SECTOR", chapter == 2 ? "Chapter 2  ·  galaxy map" : "Galaxy map", 2.2f, chapter == 2 ? Hud.Mint : Hud.Sky);
             UpdateInfo();
 
-            Invoke(nameof(Story), 1.2f);
+            Invoke(chapter == 2 ? nameof(Story2) : nameof(Story), 1.2f);
         }
 
         private void UpdateInfo()
         {
             GameFlow flow = GameFlow.Instance;
-            LevelInfo next = Levels.Current();
-            string goal = next == null ? "Every world is blooming again. Hunt for the last star-shards!"
+            if (chapter == 2) { UpdateInfo2(); return; }
+            LevelInfo next = Levels.CurrentIn(1);
+            string goal = next == null ? (Levels.ChapterUnlocked(2) ? "The warp gate is open: fly through it to the Verdant Reach (Chapter 2)!" : "Every world is blooming again. Hunt for the last star-shards!")
                 : next.IsFinale ? "Fly to the Hollow Core and rekindle it!"
                 : $"Next: {next.Title} ({next.Label}). Beat the {next.BossName}.";
             Hud.SetObjective(goal);
@@ -109,12 +123,90 @@ namespace BloomBeyond.Galaxy
                         "Bring the cores home, Botanist. I'll keep the engine warm.",
                     },
                 };
-                Dialogue.Play(Pip, Hud.Sky, lines);
+                // The new power gets its illustrated story chapter first (once), then Pip talks.
+                BloomBeyond.Story.StoryChapters.Play("core_" + Mathf.Min(cores, 3), () => Dialogue.Play(Pip, Hud.Sky, lines));
             }
             else if (flow.IsCleared("F") && !d.endingSeen)
             {
                 d.endingSeen = true;
                 flow.Save();
+            }
+            else if (flow.IsCleared("F") && !StoryFlags.Has(Flag2Gate))
+            {
+                StoryFlags.Set(Flag2Gate);
+                Dialogue.Play(Pip, Hud.Sky, new[]
+                {
+                    "Botanist! The sprout from the Warden's seed... its first leaf is pointing at the warp gate. And the gate just switched ON.",
+                    "Something on the other side is calling for help. A whole sector, the Verdant Reach, and its star-heart is fading.",
+                    "Fly through the gate whenever you're ready. Chapter 2 starts there!",
+                });
+            }
+        }
+
+        // ================= Chapter 2: the Verdant Reach =================
+
+        public const string Flag2Gate = "ch2_gate_told", Flag2Intro = "ch2_intro_seen";
+
+        private void UpdateInfo2()
+        {
+            GameFlow flow = GameFlow.Instance;
+            LevelInfo next = Levels.CurrentIn(2);
+            string goal = next == null ? "The Evergreen Heart beats again! Hunt for the Reach's last star-shards."
+                : next.IsFinale ? "Fly to the Withered Crown and face the Wilt King!"
+                : $"Next: {next.Title} ({next.Label}). Beat {next.BossName}.";
+            Hud.SetObjective(goal);
+            Hud.SetInfo($"Verdant Seeds: {flow.VerdantSeeds}/{Levels.MainLevelsIn(2)}     Hearts: {flow.MaxHearts}     Power Cores: {flow.PowerCores}/{Levels.MainLevelCount}" +
+                        "\nEach Verdant Seed grows you an extra heart.   The warp gate leads back to the Bloom Sector.");
+        }
+
+        private void Story2()
+        {
+            GameFlow flow = GameFlow.Instance;
+            SaveData d = flow.Data;
+            if (!StoryFlags.Has(Flag2Intro))
+            {
+                StoryFlags.Set(Flag2Intro);
+                d.seedsAnnounced = flow.VerdantSeeds;
+                flow.Save();
+                // The chapter's illustrated opening, then PIP gets you oriented.
+                BloomBeyond.Story.StoryChapters.Play("chapter2", () => Dialogue.Play(Pip, Hud.Sky, new[]
+                {
+                    "Warp complete! Welcome to the Verdant Reach. Ooh. It's... greener than the readings said. And browner. Mostly browner.",
+                    "Its star-heart, the Evergreen Heart, grows inside a giant world-tree: the Withered Crown. Something is draining it dry.",
+                    "Corvus sent a message: \"The Wilt King. He calls himself a gardener. He is not. Watch the three worlds he's poisoning.\"",
+                    "Each world's boss guards a VERDANT SEED. Bring all three to the Crown and it might bloom again.",
+                    "Coralume first: the reef world. Fly close and press E to land.",
+                }));
+                return;
+            }
+
+            int seeds = flow.VerdantSeeds;
+            if (seeds > d.seedsAnnounced)
+            {
+                d.seedsAnnounced = seeds;
+                flow.Save();
+                string[] lines = seeds switch
+                {
+                    1 => new[]
+                    {
+                        "Verdant Seed number one! It's warm. And... is it purring? I think it's purring.",
+                        "And look at your hearts: the seed took root in you. One more heart!",
+                        "Next stop: Frostveil, the snow world. Lumen's home! The moths there have gone quiet...",
+                    },
+                    2 => new[]
+                    {
+                        "Two Verdant Seeds! Your hearts keep growing. So does my respect.",
+                        "Next: Clockwood. A forest of gears. Somebody wound it up and threw away the key.",
+                        "Corvus says the Wilt King built that place's guardian. Ticks a lot. Bites more.",
+                    },
+                    _ => new[]
+                    {
+                        "All three Verdant Seeds! The Withered Crown is open.",
+                        "The Wilt King is waiting inside the world-tree. He's been drinking its heart for a long time.",
+                        "Plant the seeds, Botanist. Then show him what a REAL gardener does.",
+                    },
+                };
+                BloomBeyond.Story.StoryChapters.Play("seed_" + Mathf.Min(seeds, 3), () => Dialogue.Play(Pip, Hud.Sky, lines));
             }
         }
     }

@@ -81,6 +81,54 @@ EditorBuildSettings:
     path: Assets/_BloomBeyond/Scenes/SideQuests/SideQuest_SunkenDojo.unity
     guid: ba5376ae7b1a30a4cb48142846f04585
   - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/SideQuests/SideQuest_IronDuel.unity
+    guid: a104ce477b7661544a765098d26120ea
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/SideQuests/SideQuest_SkyGauntlet.unity
+    guid: c11fc8b2696adb0408c7a11c79a80a9d
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Menus/GalaxyMap_Ch2.unity
+    guid: a0a49a47db8e2644298dd65a182563d0
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Planets/Planet_2-1_Coralume.unity
+    guid: 1caba98a2b5d416438403e03b575f099
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Planets/Planet_2-2_Frostveil.unity
+    guid: f52c59b13fead9c44827476001e183fa
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Planets/Planet_2-3_Clockwood.unity
+    guid: 228bd0b740af33649b6b8180c572b97b
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Planets/Planet_2F_WitheredCrown.unity
+    guid: e98e4ff4cd4c7724ba2b92103e3c68b1
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Story/Fight_2-1_BilgeGrotto.unity
+    guid: 4a9982d613a2ada4abae0ada79f10162
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Story/Fight_2-2_HowlingDen.unity
+    guid: e35d0300fe6824d45bfec2b88283b0aa
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Story/Fight_2-3_Gearworks.unity
+    guid: 7a3920b6c5a61a34c8ef47adcbd707bc
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Story/Fight_2F_ThornGuard.unity
+    guid: 98d7faa0dd1497d45b846d15d9f31ffd
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Arenas/Arena_2-1_Clawdette.unity
+    guid: 65b7d329b2bcd3c46886ee947af7d7d0
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Arenas/Arena_2-2_Rimefang.unity
+    guid: d8b0f1bd409c4b742ba43a96868741f7
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Arenas/Arena_2-3_TickTock.unity
+    guid: ece2d769d9a49cc4789f6a013c56d686
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Arenas/Arena_2F_WiltKing.unity
+    guid: 534fbe7ad098bff4ca0d20c0dde87b33
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Menus/Ending_Ch2.unity
+    guid: fa9e16ec622832c4fa35395b3c4f02bd
+  - enabled: 1
     path: Assets/_BloomBeyond/Scenes/Test/TestRoom_Phase1.unity
     guid: 417888822b4b2634a87ca3cf68084709
   m_configObjects: {}

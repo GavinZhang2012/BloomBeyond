@@ -15,6 +15,7 @@ namespace BloomBeyond.Explore
         [SerializeField] private Light glow;
         [SerializeField] private Transform swing;
         [SerializeField] private string message = "Wind chime rung!";
+        [SerializeField] private string prompt = "[E] Ring the wind chime";
 
         private bool rung;
         private float sway;
@@ -25,7 +26,7 @@ namespace BloomBeyond.Explore
             if (PlanetStage.Instance != null && PlanetStage.Instance.StartedCleared) LightUp(false);
         }
 
-        public string GetPrompt(PlayerInteractor player) => rung ? null : "[E] Ring the wind chime";
+        public string GetPrompt(PlayerInteractor player) => rung ? null : prompt;
 
         public void Interact(PlayerInteractor player) => Hit(player.transform.position);
 

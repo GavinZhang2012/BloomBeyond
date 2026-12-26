@@ -455,7 +455,8 @@ namespace BloomBeyond.UI
         {
             heartsBottom = 22f * s;
             if (player == null) return;
-            float size = 40f * s, gap = 8f * s, pad = 14f * s;
+            // Chapter 2's Verdant Seeds add hearts: past 8 the row shrinks so it stays a tidy single row.
+            float size = (player.Max > 8 ? 32f : 40f) * s, gap = (player.Max > 8 ? 6f : 8f) * s, pad = 14f * s;
             var panel = new Rect(24f * s, 22f * s, pad * 2 + player.Max * size + (player.Max - 1) * gap, size + pad * 2);
             heartsRect = panel;
             gaugeRect = skillsRect = Rect.zero;
@@ -488,9 +489,16 @@ namespace BloomBeyond.UI
             var bar = new Rect(r.x + 12f * s, r.y + 9f * s, r.width - 24f * s, r.height - 18f * s);
             Box(bar, new Color(1f, 1f, 1f, 0.08f));
             float k = gauge.Fraction;
-            Color fill = gauge.Full ? Color.Lerp(Gold, Color.white, 0.25f + 0.25f * Mathf.Sin(Time.unscaledTime * 8f))
+            Color fill = gauge.Ready ? Color.Lerp(Gold, Color.white, 0.25f + 0.25f * Mathf.Sin(Time.unscaledTime * 8f))
                        : gauge.CanFire ? new Color(1f, 0.55f, 0.85f) : new Color(0.6f, 0.5f, 0.75f, 0.8f);
             if (k > 0f) Box(new Rect(bar.x, bar.y, bar.width * k, bar.height), fill);
+            if (BloomGauge.Capacity > BloomGauge.Max)   // Golden Seed Core: a thin reserve bar along the bottom (a second burst).
+            {
+                var reserve = new Rect(bar.x, bar.yMax - 4f * s, bar.width, 4f * s);
+                Box(reserve, new Color(0f, 0f, 0f, 0.45f));
+                float rk = gauge.ReserveFraction;
+                if (rk > 0f) Box(new Rect(reserve.x, reserve.y, reserve.width * rk, reserve.height), rk >= 1f ? Color.Lerp(Gold, Color.white, 0.4f) : new Color(1f, 0.85f, 0.35f));
+            }
             // A tick at 25: the least V needs.
             float tick = bar.x + bar.width * (BloomGauge.MinToFire / BloomGauge.Max);
             Box(new Rect(tick - 1f * s, bar.y - 3f * s, 2f * s, bar.height + 6f * s), new Color(1f, 1f, 1f, 0.5f));
@@ -530,7 +538,7 @@ namespace BloomBeyond.UI
                 wasCooling[skill] = cooling;
 
                 Color bg = Panel;
-                if (PlayerSkills.Has(Skill.Burst) && skill == Skill.Burst && gauge != null && gauge.Full)   // I is ready to burst.
+                if (PlayerSkills.Has(Skill.Burst) && skill == Skill.Burst && gauge != null && gauge.Ready)   // I is ready to burst.
                     bg = Color.Lerp(new Color(0.45f, 0.15f, 0.35f, 0.85f), new Color(0.6f, 0.45f, 0.1f, 0.9f), 0.5f + 0.5f * Mathf.Sin(now * 8f));
                 if (on && ult && !cooling)   // The ultimate is ready: a slow golden pulse.
                     bg = Color.Lerp(new Color(0.35f, 0.25f, 0.05f, 0.85f), new Color(0.65f, 0.48f, 0.1f, 0.92f), 0.5f + 0.5f * Mathf.Sin(now * 4f));

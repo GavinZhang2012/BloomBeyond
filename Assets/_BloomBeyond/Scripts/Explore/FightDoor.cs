@@ -23,10 +23,12 @@ namespace BloomBeyond.Explore
         [SerializeField] private GameObject[] hideWhenDone = new GameObject[0];
         [Tooltip("Switched on once the fight is won.")]
         [SerializeField] private GameObject[] showWhenDone = new GameObject[0];
+        [Tooltip("A side-quest door: never goes away (the fight can be replayed).")]
+        [SerializeField] private bool alwaysOpen;
 
         public string FightScene => fightScene;
         /// <summary>Won (or the whole planet was already cleared on an older save).</summary>
-        public bool Done => StoryFlags.Has(doneFlag) || (PlanetStage.Instance != null && PlanetStage.Instance.StartedCleared);
+        public bool Done => !alwaysOpen && (StoryFlags.Has(doneFlag) || (PlanetStage.Instance != null && PlanetStage.Instance.StartedCleared));
 
         private void Start()
         {
@@ -47,6 +49,7 @@ namespace BloomBeyond.Explore
             Sfx.Play(SfxType.Gate, 0.5f, 0.9f);
             Hud.Toast(action + "...", Hud.Coral);
             Level.Door2D.PendingSpawn = fightSpawn;
+            Level.Door2D.CameFrom = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;   // For "back where I came from" exits.
             SceneLoader.Load(fightScene);
         }
     }

@@ -215,18 +215,47 @@ vis(core, 1, True); vis(core, FLASH + 6, False)
 key(core_light_d, "energy", FLASH - 1, 3000); key(core_light_d, "energy", FLASH + 1, 60000); key(core_light_d, "energy", FLASH + 20, 0)
 
 for i, r in enumerate(rings):
-    e0 = r.rotation_euler.copy()
-    key(r, "rotation_euler", 1, e0)
-    spin = Euler((e0.x, e0.y, e0.z + math.radians(160 + i * 40)))
-    key(r, "rotation_euler", FLASH, spin)
-    key(r, "rotation_euler", FLASH + 40, Euler((spin.x, spin.y, spin.z + math.radians(120))))
+    # (Orientation is keyed after the camera, in ring_orbits(): it depends on where the camera is.)
     key(r, "scale", FLASH, Vector((1, 1, 1))); key(r, "scale", FLASH + 30, Vector((5, 5, 5)))
     key_emit(ring_mats[i], 1, 6.0); key_emit(ring_mats[i], FLASH - 2, 30.0); key_emit(ring_mats[i], FLASH + 30, 0.0)
     vis(r, 1, True); vis(r, FLASH + 30, False)
-    ad = r.animation_data
-    for fc in _fcurves(ad.action):
-        if fc.data_path == "rotation_euler":
-            for k in fc.keyframe_points: k.interpolation = "LINEAR"
+
+
+def ring_orbits():
+    """
+    The energy rings precess around the core like an atom's orbits, always tilted a fixed amount away from the
+    camera. (They used to spin about the world's Z while the camera circled the core, so they kept turning edge-on:
+    a ring collapsed to a bright line and snapped open on the other side, which read as the rings teleporting.)
+    Each ring's normal stays THETA from the line to the camera and swings round it; it never goes edge-on.
+    """
+    THETA = (52.0, 64.0)          # Tilt from facing the camera (90 would be edge-on).
+    PHASE = (0.0, 150.0)          # Where each ring starts swinging, degrees.
+    SPIN = (1.0, -1.0)            # They precess in opposite directions, so they cross.
+    last = [None, None]
+    for r in rings: r.rotation_mode = "QUATERNION"
+    # Read the camera path straight from its curves (frame_set doesn't evaluate a non-active scene in background).
+    cam_loc = {fc.array_index: fc for fc in _fcurves(cam.animation_data.action) if fc.data_path == "location"}
+    for f in range(1, FLASH + 31):
+        cam_at = Vector([cam_loc[a].evaluate(f) for a in range(3)])
+        to_cam = (cam_at - rings[0].location).normalized()
+        u = to_cam.cross(Vector((0, 0, 1))).normalized()
+        v = u.cross(to_cam).normalized()
+        # Slow and calm at first, quickening towards the shatter, whirling during the blast.
+        if f <= FLASH: swing = 0.35 * f + 0.55 * f * f / FLASH
+        else: swing = 0.35 * FLASH + 0.55 * FLASH + 3.0 * (f - FLASH)
+        for i, r in enumerate(rings):
+            phi = math.radians(PHASE[i] + SPIN[i] * swing)
+            th = math.radians(THETA[i])
+            n = to_cam * math.cos(th) + (u * math.cos(phi) + v * math.sin(phi)) * math.sin(th)
+            q = Vector((0, 0, 1)).rotation_difference(n)
+            if last[i] is not None and last[i].dot(q) < 0: q.negate()   # Stay on the same side (no flip on blend).
+            last[i] = q.copy()
+            r.rotation_quaternion = q
+            r.keyframe_insert("rotation_quaternion", frame=f)
+    for r in rings:
+        for fc in _fcurves(r.animation_data.action):
+            if fc.data_path == "rotation_quaternion":
+                for k in fc.keyframe_points: k.interpolation = "LINEAR"
 
 for o, c, n in shards:
     speed = random.uniform(0.7, 1.4)
@@ -372,6 +401,7 @@ for f in range(120, FLASH + 40):
     else: amp = 0.6 * math.exp(-(f - FLASH) / 8.0)
     key(shake, "location", f, Vector((random.uniform(-amp, amp), random.uniform(-amp, amp), random.uniform(-amp, amp))))
 key(shake, "location", FLASH + 41, Vector((0, 0, 0)))
+ring_orbits()   # Now that the camera moves, keep the rings open towards it.
 
 # Fade in from black, fade out at the end (exposure).
 vs = scn.view_settings

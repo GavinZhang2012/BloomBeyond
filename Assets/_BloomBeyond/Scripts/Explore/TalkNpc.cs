@@ -22,12 +22,15 @@ namespace BloomBeyond.Explore
 
         private Quaternion baseRotation;
         private Quaternion wantRotation;
+        private Combat.Rigs.NpcLife life;   // A wandering villager: it does its own facing and talk gestures.
 
         private void Awake()
         {
             baseRotation = transform.rotation;
             wantRotation = baseRotation;
         }
+
+        private bool Wanders => life != null || (life = GetComponent<Combat.Rigs.NpcLife>()) != null;
 
         public string GetPrompt(PlayerInteractor player) => $"[E] Talk to {speaker}";
 
@@ -43,12 +46,22 @@ namespace BloomBeyond.Explore
             if (cleared && linesWhenCleared.Length > 0) say = linesWhenCleared;
             else if (stage != null && stage.Open && linesWhenOpen.Length > 0) say = linesWhenOpen;
 
-            Dialogue.Play(speaker, color, say, () => wantRotation = baseRotation, chimes);
+            // Gesture while talking (wandering villagers already do: NpcLife holds Talk during dialogue).
+            Combat.Rigs.FolkRig rig = Wanders ? null : GetComponentInChildren<Combat.Rigs.FolkRig>();
+            if (rig != null) rig.Hold(Combat.Rigs.FolkAct.Talk);
+            Dialogue.Play(speaker, color, say, () =>
+            {
+                wantRotation = baseRotation;
+                if (rig != null) rig.Hold(Combat.Rigs.FolkAct.Idle);
+            }, chimes);
         }
 
         private void Update()
         {
-            transform.rotation = Quaternion.RotateTowards(transform.rotation, wantRotation, 360f * Time.deltaTime);
+            // A wandering villager turns itself (to walk, and to face you); turning it back here made it walk sideways.
+            if (Wanders) return;
+            // An eased turn (about 0.3 s) instead of a snap.
+            transform.rotation = Quaternion.Slerp(transform.rotation, wantRotation, 1f - Mathf.Exp(-10f * Time.deltaTime));
         }
     }
 }

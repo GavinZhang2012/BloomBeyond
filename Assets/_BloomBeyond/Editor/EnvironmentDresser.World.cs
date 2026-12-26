@@ -80,23 +80,56 @@ namespace BloomBeyond.EditorTools
                 Biome = "Hollow", Platforms = "Chamber Floor|Obsidian Isle|Beyond the Door", Walls = "Crystal Wall|Back of the Passage",
                 Beyond = "None", SkylineY = -3f, SkylineScale = 1.4f, CoverEvery = 2,
             },
+            // ---- Chapter 2: the Verdant Reach (reusing the chapter 1 kits) ----
+            ["Planet_2-1_Coralume"] = new WorldRecipe
+            {
+                Biome = "Marsh", Platforms = "Isle|Atoll|Reef Shelf", Beyond = "Water", WaterY = -0.55f, SkylineY = -1.2f, CoverEvery = 3,
+            },
+            ["Planet_2-2_Frostveil"] = new WorldRecipe
+            {
+                Biome = "Sky", Platforms = "Isle|Snowfield|Grove", Beyond = "Void", SkylineY = -10f, SkylineScale = 1.4f, CoverEvery = 3,
+            },
+            ["Planet_2-3_Clockwood"] = new WorldRecipe
+            {
+                Biome = "Cinder", Platforms = "Floor|Plateau|Glade", Walls = "Forest Wall", Beyond = "None", SkylineY = -2f, SkylineScale = 1.5f, CoverEvery = 3, Scatter = 0.8f,
+            },
+            ["Planet_2F_WitheredCrown"] = new WorldRecipe
+            {
+                Biome = "Hollow", Platforms = "Heartwood Floor|Beyond the Door", Walls = "Trunk Wall|Back of the Passage",
+                Beyond = "None", SkylineY = -3f, SkylineScale = 1.4f, CoverEvery = 2,
+            },
         };
 
         private struct Plat
         {
             public string Name; public bool Round; public Vector3 Center; public float Top; public float Radius;
             public Vector2 Half; public Quaternion Rot; public Collider Col;
+            public Vector3[] Rim;   // world-space outer edge of an organic outline (null = a plain circle / box)
+
+            /// <summary>Edge radius in the direction of p (the organic outline, or the circle).</summary>
+            public float RadiusToward(Vector3 p)
+            {
+                if (Rim == null) return Radius;
+                float a = Mathf.Atan2(p.z - Center.z, p.x - Center.x);
+                if (a < 0f) a += Mathf.PI * 2f;
+                float f = a / (Mathf.PI * 2f) * Rim.Length;
+                int i0 = Mathf.FloorToInt(f) % Rim.Length, i1 = (i0 + 1) % Rim.Length;
+                float r0 = new Vector2(Rim[i0].x - Center.x, Rim[i0].z - Center.z).magnitude;
+                float r1 = new Vector2(Rim[i1].x - Center.x, Rim[i1].z - Center.z).magnitude;
+                return Mathf.Lerp(r0, r1, f - Mathf.Floor(f));
+            }
+
             public bool Contains(Vector3 p, float pad)
             {
                 Vector3 d = p - Center;
-                if (Round) return new Vector2(d.x, d.z).magnitude < Radius + pad;
+                if (Round) return new Vector2(d.x, d.z).magnitude < RadiusToward(p) + pad;
                 Vector3 l = Quaternion.Inverse(Rot) * d;
                 return Mathf.Abs(l.x) < Half.x + pad && Mathf.Abs(l.z) < Half.y + pad;
             }
             public float EdgeDistance(Vector3 p)   // > 0 outside
             {
                 Vector3 d = p - Center;
-                if (Round) return new Vector2(d.x, d.z).magnitude - Radius;
+                if (Round) return new Vector2(d.x, d.z).magnitude - RadiusToward(p);
                 Vector3 l = Quaternion.Inverse(Rot) * d;
                 float dx = Mathf.Abs(l.x) - Half.x, dz = Mathf.Abs(l.z) - Half.y;
                 return dx > 0 && dz > 0 ? new Vector2(dx, dz).magnitude : Mathf.Max(dx, dz);
@@ -109,19 +142,52 @@ namespace BloomBeyond.EditorTools
             var t = c.transform;
             Vector3 s = t.lossyScale;
             var mf = c.GetComponent<MeshFilter>();
-            bool round = c is MeshCollider && mf != null && mf.sharedMesh != null && mf.sharedMesh.name.StartsWith("Cylinder");
+            bool round = c is MeshCollider && mf != null && mf.sharedMesh != null &&
+                         (mf.sharedMesh.name.StartsWith("Cylinder") || mf.sharedMesh.name.StartsWith(OrganicGround.Prefix));
             if (!(c is BoxCollider) && !round) return false;
             p = new Plat
             {
                 Name = c.name, Round = round, Center = t.position, Top = c.bounds.max.y, Radius = s.x / 2f,
                 Half = new Vector2(s.x / 2f, s.z / 2f), Rot = Quaternion.Euler(0f, t.eulerAngles.y, 0f), Col = c,
             };
+            // A hand-made outline (OrganicGround): follow its real edge, not the circle it started as.
+            Vector3[] rim = round ? OrganicGround.Outline(mf.sharedMesh) : null;
+            if (rim != null && rim.Length > 2)
+            {
+                p.Rim = new Vector3[rim.Length];
+                for (int i = 0; i < rim.Length; i++) p.Rim[i] = t.TransformPoint(rim[i]);
+            }
             return true;
         }
 
         /// <summary>Points along a platform's edge, each with its outward normal.</summary>
         private static IEnumerable<(Vector3 pos, Vector3 n)> Perimeter(Plat p, float step)
         {
+            if (p.Round && p.Rim != null)
+            {
+                // Walk the organic outline at even spacing; the normal points away from the polyline (outward).
+                int m = p.Rim.Length;
+                var flat = new Vector3[m];
+                for (int i = 0; i < m; i++) flat[i] = new Vector3(p.Rim[i].x, p.Center.y, p.Rim[i].z);
+                float carry = step * 0.5f;
+                for (int i = 0; i < m; i++)
+                {
+                    Vector3 a = flat[i], b = flat[(i + 1) % m];
+                    float len = Vector3.Distance(a, b);
+                    if (len < 1e-4f) continue;
+                    Vector3 tangent = (b - a) / len;
+                    Vector3 n = Vector3.Cross(Vector3.up, tangent);
+                    Vector3 mid = (a + b) * 0.5f - p.Center; mid.y = 0f;
+                    if (Vector3.Dot(n, mid) < 0f) n = -n;
+                    while (carry <= len)
+                    {
+                        yield return (a + tangent * carry, n);
+                        carry += step;
+                    }
+                    carry -= len;
+                }
+                yield break;
+            }
             if (p.Round)
             {
                 int k = Mathf.Max(6, Mathf.RoundToInt(2f * Mathf.PI * p.Radius / step));

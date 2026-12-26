@@ -27,7 +27,7 @@ namespace BloomBeyond.Combat.Rivals
         private static readonly Color Laser = new Color(3f, 0.5f, 0.35f);
         private Projectile missile;
 
-        protected override int DefaultFightHealth => 28;
+        protected override int DefaultFightHealth => 36;
 
         protected override FolkStyle Style => new FolkStyle
         {

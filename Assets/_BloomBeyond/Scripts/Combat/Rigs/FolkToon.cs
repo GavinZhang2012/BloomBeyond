@@ -25,7 +25,7 @@ namespace BloomBeyond.Combat.Rigs
         private static Scene lastScene;
         private static bool planet;
 
-        /// <summary>True when 'style' should be a toon character here (a villager, in a 3D planet scene).</summary>
+        /// <summary>True when 'style' should be a toon character here (a villager, in a 3D planet scene or the Ending).</summary>
         public static bool Wanted(FolkStyle style)
         {
             FolkLook l = style.Look;
@@ -34,18 +34,20 @@ namespace BloomBeyond.Combat.Rigs
             if (s != lastScene)
             {
                 lastScene = s;
-                planet = Object.FindAnyObjectByType<Explore.ExplorePlayer>(FindObjectsInactive.Include) != null;
+                planet = Object.FindAnyObjectByType<Explore.ExplorePlayer>(FindObjectsInactive.Include) != null
+                         || s.name == Core.Levels.EndingScene;   // The friends on the Ending's hilltop too.
             }
             return planet && ToonCharacter.Available && Resources.Load<RuntimeAnimatorController>("Characters/FolkAnimator") != null;
         }
 
-        public static FolkToon Build(Transform parent, FolkStyle st)
+        /// <param name="custom">A TRELLIS body (ToonCharacter.CustomBody): used as it is, with no code-built head or colors.</param>
+        public static FolkToon Build(Transform parent, FolkStyle st, GameObject custom = null)
         {
             float height = 1.75f * Mathf.Max(0.3f, st.Size);
-            Animator a = ToonCharacter.Spawn(parent, "Characters/FolkAnimator", height, st.Look + " (toon)");
+            Animator a = ToonCharacter.Spawn(parent, "Characters/FolkAnimator", height, st.Look + (custom != null ? " (TRELLIS)" : " (toon)"), custom);
             if (a == null) return null;
             var t = new FolkToon { Anim = a };
-            switch (st.Look)
+            if (custom == null) switch (st.Look)
             {
                 case FolkLook.Frog: t.Frog(st); break;
                 case FolkLook.Nomad: t.Nomad(st); break;
@@ -212,14 +214,15 @@ namespace BloomBeyond.Combat.Rigs
         }
 
         /// <summary>Spawns a fighter body under 'rig' (already scaled to the style's Size), 1.75 rig units tall.</summary>
-        public static FolkToon BuildFighter(Transform rig, FolkStyle st)
+        public static FolkToon BuildFighter(Transform rig, FolkStyle st, GameObject custom = null)
         {
-            Animator a = ToonCharacter.Spawn(rig, "Characters/FighterAnimator", 1.75f, st.Look + " (toon)");
+            Animator a = ToonCharacter.Spawn(rig, "Characters/FighterAnimator", 1.75f, st.Look + (custom != null ? " (TRELLIS)" : " (toon)"), custom);
             if (a == null) return null;
             FolkLook l = st.Look;
             float bulk = Mathf.Max(st.Bulk, l == FolkLook.Mudjaw || l == FolkLook.Golem ? 1.7f : l == FolkLook.Forge ? 1.3f : 1f);
-            float wide = Mathf.Lerp(1f, bulk, 0.55f);
-            a.transform.localScale = Vector3.Scale(a.transform.localScale, new Vector3(wide, l == FolkLook.Mudjaw || l == FolkLook.Golem ? 0.92f : 1f, wide));
+            float wide = custom != null ? 1f : Mathf.Lerp(1f, bulk, 0.55f);   // A TRELLIS body already has its own build.
+            if (custom == null)
+                a.transform.localScale = Vector3.Scale(a.transform.localScale, new Vector3(wide, l == FolkLook.Mudjaw || l == FolkLook.Golem ? 0.92f : 1f, wide));
             var t = new FolkToon
             {
                 Anim = a, fighter = true,
@@ -283,7 +286,7 @@ namespace BloomBeyond.Combat.Rigs
                 if (g != null && g != Base)
                 {
                     actState = g;
-                    actUntil = Time.time + (g == "Hit" ? 0.5f : g == "ThrowRelease" ? 0.45f : 2.2f);
+                    actUntil = Time.time + (g == "Hit" ? 0.5f : g == "ThrowRelease" ? 0.45f : Mathf.Max(2.2f, actHold));   // A long hold (a dance) lasts.
                     Go(g, Quick(g), true);
                     return;
                 }
@@ -320,7 +323,8 @@ namespace BloomBeyond.Combat.Rigs
                 case FolkAct.Spin: return "Spin";
                 case FolkAct.Talk: return "Talk";
                 case FolkAct.Dance: return "Dance";
-                case FolkAct.Cheer: case FolkAct.Point: case FolkAct.Bow: return "Taunt";
+                case FolkAct.Cheer: return Has("Cheer") ? "Cheer" : "Taunt";   // A power-up flex, not the mocking taunt.
+                case FolkAct.Point: case FolkAct.Bow: return "Talk";
                 default: return Base;   // Idle, Pant.
             }
         }
@@ -334,15 +338,23 @@ namespace BloomBeyond.Combat.Rigs
             switch (a)
             {
                 case FolkAct.Talk: return "Talk";
-                case FolkAct.Cheer: case FolkAct.Point: case FolkAct.Bow: return "Wave";
+                case FolkAct.Cheer: return "Cheer";
+                case FolkAct.Point: case FolkAct.Bow: return "Wave";
                 case FolkAct.Dance: return "Dance";
                 case FolkAct.Hurt: case FolkAct.Stunned: return "Hit";
                 default: return "Locomotion";
             }
         }
 
+        private bool Has(string state) => Anim.HasState(0, Animator.StringToHash(state));
+
         private void Go(string state, float blend, bool restart = false)
         {
+            if (!Has(state))   // An older controller without this state (e.g. Cheer before the animators rebuild).
+            {
+                state = Has("Wave") ? "Wave" : Has("Taunt") ? "Taunt" : null;
+                if (state == null) return;
+            }
             if (state == shown && !restart) return;
             shown = state;
             if (restart && Anim.GetCurrentAnimatorStateInfo(0).IsName(state)) Anim.Play(state, 0, 0f);

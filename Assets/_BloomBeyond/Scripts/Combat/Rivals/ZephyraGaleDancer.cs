@@ -27,7 +27,7 @@ namespace BloomBeyond.Combat.Rivals
         private static readonly Color Wind = new Color(1.4f, 2.8f, 2.6f);
         private Projectile blade;
 
-        protected override int DefaultFightHealth => 28;
+        protected override int DefaultFightHealth => 32;
 
         protected override FolkStyle Style => new FolkStyle
         {

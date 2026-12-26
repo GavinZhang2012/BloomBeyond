@@ -39,10 +39,19 @@ namespace BloomBeyond.Galaxy
             if (label != null && info != null)
             {
                 label.Text = unlocked
-                    ? $"{info.Label}  {info.Title.ToUpperInvariant()}   ·   shards {flow.ShardsFound(levelId)}/{Levels.ShardsPerLevel}{(cleared ? "   ·   CLEARED" : "")}"
+                    ? $"{info.Label}  {info.Title.ToUpperInvariant()}   ·   shards {flow.ShardsFound(levelId)}/{Levels.ShardsPerLevel}{(cleared ? "   ·   CLEARED" : "")}{SideQuestTag()}"
                     : $"{info.Label}  ???   (locked)";
                 label.Color = unlocked ? info.Color : new Color(0.7f, 0.7f, 0.75f);
             }
+        }
+
+        /// <summary>"   ·   side quest" (or "SIDE QUEST DONE") when this planet has a playable side quest.</summary>
+        private string SideQuestTag()
+        {
+            foreach (SideQuestInfo q in SideQuests.All)
+                if (q.Planet == levelId && !string.IsNullOrEmpty(q.Scene))
+                    return SideQuests.Status(q.Id) == QuestStatus.Completed ? "   ·   SIDE QUEST DONE" : "   ·   side quest";
+            return "";
         }
 
         public string GetPrompt(PlayerInteractor player)

@@ -19,6 +19,21 @@ namespace BloomBeyond.EditorTools
             if (!string.IsNullOrEmpty(path)) Build(path);
         }
 
+        [MenuItem("Bloom Beyond/Make Windows Release Build", priority = 61)]
+        private static void ReleaseFromMenu()
+        {
+            string path = EditorUtility.SaveFilePanel("Save Windows release build", "", "BloomBeyond", "exe");
+            if (!string.IsNullOrEmpty(path)) Build(path, false);
+        }
+
+        /// <summary>The finished game (no development overlay): -executeMethod BloomBeyond.EditorTools.DevBuild.BuildWindowsRelease [-bbout path]</summary>
+        public static void BuildWindowsRelease()
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            int i = Array.IndexOf(args, "-bbout");
+            Build(i >= 0 && i + 1 < args.Length ? args[i + 1] : "Builds/Windows/BloomBeyond.exe", false);
+        }
+
         public static void BuildWindows()
         {
             string[] args = Environment.GetCommandLineArgs();
@@ -26,17 +41,17 @@ namespace BloomBeyond.EditorTools
             Build(i >= 0 && i + 1 < args.Length ? args[i + 1] : "Builds/Windows/BloomBeyond.exe");
         }
 
-        private static void Build(string path)
+        private static void Build(string path, bool development = true)
         {
             var options = new BuildPlayerOptions
             {
                 scenes = Array.ConvertAll(EditorBuildSettings.scenes, s => s.path),
                 locationPathName = path,
                 target = BuildTarget.StandaloneWindows64,
-                options = BuildOptions.Development,
+                options = development ? BuildOptions.Development : BuildOptions.None,
             };
             BuildReport report = BuildPipeline.BuildPlayer(options);
-            Debug.Log($"[Bloom Beyond] Build {report.summary.result}: {path} ({report.summary.totalErrors} errors, {report.summary.totalTime})");
+            Debug.Log($"[Bloom Beyond] {(development ? "Dev build" : "Release build")} {report.summary.result}: {path} ({report.summary.totalErrors} errors, {report.summary.totalTime})");
         }
     }
 }

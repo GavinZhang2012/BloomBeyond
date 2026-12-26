@@ -4,8 +4,8 @@ namespace BloomBeyond.Core
     public enum Upgrade
     {
         TwinPetalCharge,  // Glimmermarsh: holding I charges the Bloom Gauge 40% faster.            (WIRED UP)
-        EmberKnuckles,    // Cinder-4: stronger L, plus a small shockwave when it breaks a guard.    (placeholder)
-        GoldenSeedCore,   // Whisper-Ring: bigger Bloom Gauge (2 bursts stored / longer beam).       (placeholder)
+        EmberKnuckles,    // Cinder-4 (The Iron Duel): L +1 damage, plus a shockwave when L cracks armor.  (WIRED UP)
+        GoldenSeedCore,   // Whisper-Ring (The Sky Gauntlet): the Bloom Gauge stores a second burst.    (WIRED UP)
     }
 
     /// <summary>

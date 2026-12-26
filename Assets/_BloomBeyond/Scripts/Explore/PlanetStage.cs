@@ -57,11 +57,12 @@ namespace BloomBeyond.Explore
         {
             GameFlow flow = GameFlow.Instance;
             flow.Data.lastLevel = levelId;
-            LevelInfo info = Info;
 
             Hud.ShowCounters(true);
-            if (info != null && !Returning) Hud.Banner($"{info.Label}  ·  {info.Title.ToUpperInvariant()}", info.Kind, 3f, info.Color);
-            Hud.ShowControls("WASD move   Mouse look   Space jump (land on critters to bop them)   E talk / use" + (flow.HasMove("dash") ? "   Shift dash (barge through critters)" : "") + "   Esc pause", 16f);
+            // First landing: the planet's illustrated story chapter plays first (once), then the banner. The arrival
+            // lines below wait on game time, which stands still while the chapter plays.
+            if (!Returning && !StartedCleared) BloomBeyond.Story.StoryChapters.Play("planet_" + levelId, ShowArrival);
+            else ShowArrival();
 
             if (StartedCleared)
             {
@@ -74,6 +75,14 @@ namespace BloomBeyond.Explore
                 if (arrivalLines != null && arrivalLines.Length > 0 && !Returning)
                     Invoke(nameof(SayArrival), 1.6f);
             }
+        }
+
+        private void ShowArrival()
+        {
+            GameFlow flow = GameFlow.Instance;
+            LevelInfo info = Info;
+            if (info != null && !Returning) Hud.Banner($"{info.Label}  ·  {info.Title.ToUpperInvariant()}", info.Kind, 3f, info.Color);
+            Hud.ShowControls("WASD move   Mouse look   Space jump (land on critters to bop them)   E talk / use" + (flow.HasMove("dash") ? "   Shift dash (barge through critters)" : "") + "   Esc pause", 16f);
         }
 
         private void SayArrival()

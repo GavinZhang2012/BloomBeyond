@@ -269,6 +269,7 @@ namespace BloomBeyond.Level
             yield return new WaitForSeconds(0.6f);
             ambushGate.ResetGate();
             ambushGate.Disarm();
+            yield return BloomBeyond.Story.StoryChapters.PlayAndWait("training");   // The illustrated chapter (once), over the black.
             yield return Training(true);
         }
 

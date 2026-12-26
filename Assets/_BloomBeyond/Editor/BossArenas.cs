@@ -82,8 +82,6 @@ namespace BloomBeyond.EditorTools
                 NoShadow(Prim(PrimitiveType.Sphere, "Crater Glow", b, new Vector3(0f, 17f, 70f), new Vector3(6f, 2f, 4f), lava));
             }
             Particles("Volcano Smoke", b, envSet ? new Vector3(2f, 10.5f, 58f) : new Vector3(0f, 19f, 70f), ParticleGlow("FX_Smoke", new Color(0.5f, 0.3f, 0.3f, 0.5f)), new Vector3(4f, 1f, 2f), 4f, 6f, 6f, 2f, true);
-            NoShadow(Prim(PrimitiveType.Sphere, "Moon", b, new Vector3(-12f, 11f, 40f), Vector3.one * 2.6f, Glow("Cinder_Moon", new Color(2.6f, 1.6f, 1.2f))));
-            NoShadow(Prim(PrimitiveType.Sphere, "Small Moon", b, new Vector3(15f, 12.5f, 42f), Vector3.one * 1.2f, Glow("Cinder_Moon2", new Color(2f, 2f, 2.4f))));
             Particles("Embers", b, new Vector3(0f, 1f, 1f), ParticleGlow("FX_Ember", new Color(2.8f, 1.1f, 0.3f)), new Vector3(28f, 1f, 6f), 10f, 5f, 0.12f, 1.4f, true);
 
             // Rock nomads watching from a safe distance.
@@ -216,7 +214,6 @@ namespace BloomBeyond.EditorTools
                 Vector3 p = new Vector3(Mathf.Cos(a) * 46f, 10f + Mathf.Sin(a) * 8f, 85f + Mathf.Sin(a) * 30f);
                 NoShadow(Prim(PrimitiveType.Sphere, "Ring Bead", b, p, Vector3.one * 0.9f, bead));
             }
-            NoShadow(Prim(PrimitiveType.Sphere, "Sun", b, new Vector3(16f, 13f, 70f), Vector3.one * 7f, Glow("Ring_Sun", new Color(3f, 2.8f, 2.2f))));
             for (int i = 0; i < (envSet ? 0 : 10); i++)
                 NoShadow(Prim(PrimitiveType.Sphere, "Far Cloud", b, new Vector3(-50f + i * 11f, -2f + (float)rng.NextDouble() * 3f, 20f + (float)rng.NextDouble() * 20f),
                     new Vector3(14f, 5f, 8f), i % 2 == 0 ? cloud : cloudShade));

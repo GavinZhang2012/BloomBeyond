@@ -16,6 +16,8 @@ namespace BloomBeyond.EditorTools
         public const string TitlePath = Root + "/Scenes/Menus/Title.unity";
         public const string GalaxyPath = Root + "/Scenes/Menus/GalaxyMap.unity";
         public const string EndingPath = Root + "/Scenes/Menus/Ending.unity";
+        public const string Galaxy2Path = Root + "/Scenes/Menus/GalaxyMap_Ch2.unity";
+        public const string Ending2Path = Root + "/Scenes/Menus/Ending_Ch2.unity";
 
         private static readonly Color Space = new Color(0.03f, 0.03f, 0.08f);
 
@@ -37,25 +39,6 @@ namespace BloomBeyond.EditorTools
             data.renderPostProcessing = true;
             data.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
             return cam;
-        }
-
-        private static void Stars(Transform parent, int count, float radius, int seed)
-        {
-            var rng = new System.Random(seed);
-            var root = Empty("Stars", parent, Vector3.zero).transform;
-            Material[] mats =
-            {
-                Glow("Star_White", new Color(2.5f, 2.5f, 2.8f)), Glow("Star_Gold", new Color(2.6f, 2f, 1f)),
-                Glow("Star_Blue", new Color(1.2f, 1.8f, 3f)), Glow("Star_Pink", new Color(2.6f, 1.2f, 2f)),
-            };
-            for (int i = 0; i < count; i++)
-            {
-                Vector3 d = new Vector3((float)rng.NextDouble() * 2f - 1f, (float)rng.NextDouble() * 2f - 1f, (float)rng.NextDouble() * 2f - 1f);
-                if (d.sqrMagnitude < 0.01f) continue;
-                d = d.normalized * radius * (0.7f + (float)rng.NextDouble() * 0.3f);
-                float s = 0.4f + (float)rng.NextDouble() * 1.2f;
-                NoShadow(Prim(PrimitiveType.Sphere, "Star", root, d, Vector3.one * s, mats[i % mats.Length]));
-            }
         }
 
         private static GameObject PlanetBall(Transform parent, Vector3 pos, float radius, Color color, Color glow, string name)
@@ -104,7 +87,6 @@ namespace BloomBeyond.EditorTools
             ship.Root.transform.localScale = Vector3.one * 1.4f;
             var trail = Particles("Ship Trail", ship.Thruster, Vector3.zero, ParticleGlow("FX_ShipFlame", new Color(0.8f, 2.4f, 2.6f)), Vector3.zero, 40f, 1.2f, 0.4f, 0.3f, true);
 
-            Stars(w, 220, 140f, 7);
             CreateLight("Fill", w, new Vector3(-10f, 5f, 0f), LightType.Point, new Color(0.6f, 0.7f, 1f), 2f, 40f);
             MakeCamera("Main Camera", null, new Vector3(0f, 0f, -14f), Vector3.zero, Space, 55f);
             Add<TitleScreen>(new GameObject("Title Screen"));
@@ -117,14 +99,23 @@ namespace BloomBeyond.EditorTools
         // Galaxy map (seen from above: X/Z plane)
         // =====================================================================
 
-        public static void BuildGalaxy()
+        public static void BuildGalaxy() => BuildGalaxyFor(1);
+        public static void BuildGalaxy2() => BuildGalaxyFor(2);
+
+        private static void BuildGalaxyFor(int chapter)
         {
             var scene = ArenaKit.NewScene();
             ArenaKit.Lighting(Space, new Color(0.45f, 0.5f, 0.7f), new Color(0.3f, 0.3f, 0.45f), new Color(0.1f, 0.1f, 0.15f),
                               new Color(1f, 0.95f, 0.88f), 1.25f, new Vector3(60f, -30f, 0f), 200f, 600f);
             Transform w = Empty("World", null, Vector3.zero).transform;
 
-            (string id, Vector3 pos, float r, Color color, Color glow)[] planets =
+            (string id, Vector3 pos, float r, Color color, Color glow)[] planets = chapter == 2 ? new[]
+            {
+                ("2-1", new Vector3(-20f, 0f, -10f), 3.5f, new Color(0.25f, 0.6f, 0.8f), new Color(0.05f, 0.18f, 0.3f)),
+                ("2-2", new Vector3(-14f, 0f, 16f), 3.5f, new Color(0.85f, 0.9f, 0.98f), new Color(0.15f, 0.2f, 0.35f)),
+                ("2-3", new Vector3(16f, 0f, 14f), 3.5f, new Color(0.75f, 0.55f, 0.28f), new Color(0.3f, 0.18f, 0.04f)),
+                ("2F", new Vector3(2f, 0f, 1f), 5f, new Color(0.4f, 0.55f, 0.25f), new Color(0.1f, 0.25f, 0.05f)),
+            } : new[]
             {
                 ("1-1", new Vector3(-20f, 0f, -10f), 3.5f, new Color(0.25f, 0.55f, 0.45f), new Color(0.05f, 0.2f, 0.15f)),
                 ("1-2", new Vector3(-14f, 0f, 16f), 3.5f, new Color(0.7f, 0.35f, 0.22f), new Color(0.35f, 0.08f, 0.02f)),
@@ -186,6 +177,8 @@ namespace BloomBeyond.EditorTools
                 });
             }
 
+            WarpGateAt(w, chapter == 2 ? 1 : 2, new Vector3(chapter == 2 ? -27f : 27f, 0f, 2f));
+
             // Route dots: 1-1 -> 1-2 -> 1-3 -> F.
             Material dot = Glow("Galaxy_Route", new Color(0.8f, 0.9f, 1.4f));
             for (int k = 0; k < planets.Length - 1; k++)
@@ -243,76 +236,178 @@ namespace BloomBeyond.EditorTools
             var follow = Add<FollowCamera>(cam.gameObject, so => Ref(so, "target", shipGo.transform));
 
             var start = Empty("Start Point", w, new Vector3(-20f, 0f, -18f));
+            var warpArrival = Empty("Warp Arrival", w, new Vector3(chapter == 2 ? -27f : 27f, 0f, -5f));
             Add<GalaxyMap>(new GameObject("Galaxy Map"), so =>
             {
                 Ref(so, "ship", ship);
                 Ref(so, "followCamera", follow);
                 Ref(so, "startPoint", start.transform);
+                Ref(so, "warpArrival", warpArrival.transform);
+                Prop(so, "chapter").intValue = chapter;
             });
 
-            // Space dressing: stars below the map plane, nebula puffs, a distant sun.
-            Stars(w, 260, 160f, 11);
-            Material[] nebula = { Glow("Nebula_Pink", new Color(0.09f, 0.03f, 0.08f)), Glow("Nebula_Blue", new Color(0.03f, 0.05f, 0.11f)) };
+            // Space dressing: faint nebula puffs below the map plane (no stars or sun: a clean, calm backdrop).
+            Material[] nebula = chapter == 2
+                ? new[] { Glow("Nebula_Green", new Color(0.03f, 0.08f, 0.04f)), Glow("Nebula_Teal", new Color(0.02f, 0.07f, 0.09f)) }
+                : new[] { Glow("Nebula_Pink", new Color(0.09f, 0.03f, 0.08f)), Glow("Nebula_Blue", new Color(0.03f, 0.05f, 0.11f)) };
             var nrng = new System.Random(5);
             for (int i = 0; i < 10; i++)
                 NoShadow(Prim(PrimitiveType.Sphere, "Nebula", w, new Vector3((float)nrng.NextDouble() * 140f - 70f, -60f, (float)nrng.NextDouble() * 120f - 50f),
                     new Vector3(34f, 2f, 24f), nebula[i % 2]));
-            NoShadow(Prim(PrimitiveType.Sphere, "Distant Sun", w, new Vector3(-50f, -30f, 60f), Vector3.one * 16f, Glow("Galaxy_Sun", new Color(3f, 2.4f, 1.4f))));
-            GlobalVolume("Volume_Galaxy", new Look { Bloom = 1.0f, BloomThreshold = 0.9f, Saturation = 15f, Contrast = 8f, PostExposure = 0.2f, Vignette = 0.28f });
-            ArenaKit.Save(scene, GalaxyPath);
+            GlobalVolume(chapter == 2 ? "Volume_Galaxy_Ch2" : "Volume_Galaxy", new Look { Bloom = 1.0f, BloomThreshold = 0.9f, Saturation = 15f, Contrast = 8f, PostExposure = 0.2f, Vignette = 0.28f });
+            ArenaKit.Save(scene, chapter == 2 ? Galaxy2Path : GalaxyPath);
+        }
+
+        /// <summary>The warp gate to the other sector: a ring of stones, its portal lit (and spinning) once that chapter is open.</summary>
+        private static void WarpGateAt(Transform w, int toChapter, Vector3 pos)
+        {
+            var root = Empty(toChapter == 2 ? "Warp Gate (to Chapter 2)" : "Warp Gate (to Chapter 1)", w, pos);
+            var col = root.AddComponent<SphereCollider>();
+            col.isTrigger = true;
+            col.radius = 5f;
+            Material frame = Mat("Warp_Frame", new Color(0.55f, 0.55f, 0.65f), 0.7f, null, 0.8f);
+            Material on = Glow(toChapter == 2 ? "Warp_OnGreen" : "Warp_OnBlue", toChapter == 2 ? new Color(0.7f, 2.6f, 1.2f) : new Color(0.8f, 1.4f, 2.8f));
+            Material off = Mat("Warp_Off", new Color(0.2f, 0.2f, 0.25f), 0.4f);
+            // Tilted up toward the camera, which looks down at the map from the south.
+            var tilt = Empty("Tilt", root.transform, Vector3.up * 1.5f);
+            tilt.transform.localRotation = Quaternion.Euler(-35f, 0f, 0f);
+            var ring = Empty("Ring", tilt.transform, Vector3.zero);
+            var open = Empty("Open", tilt.transform, Vector3.zero);
+            var closed = Empty("Closed", tilt.transform, Vector3.zero);
+            for (int i = 0; i < 16; i++)
+            {
+                float a = i / 16f * Mathf.PI * 2f;
+                Vector3 p = new Vector3(Mathf.Cos(a) * 3.2f, Mathf.Sin(a) * 3.2f, 0f);
+                Rot(Prim(PrimitiveType.Cube, "Gate Stone", ring.transform, p, new Vector3(0.9f, 0.6f, 0.6f), frame), 0f, 0f, a * Mathf.Rad2Deg);
+                NoShadow(Prim(PrimitiveType.Sphere, "Gate Light", ring.transform, p * 0.86f, Vector3.one * 0.3f, on));
+            }
+            NoShadow(Rot(Prim(PrimitiveType.Cylinder, "Portal", open.transform, Vector3.zero, new Vector3(5.4f, 0.02f, 5.4f), on), 90f, 0f, 0f));
+            NoShadow(Rot(Prim(PrimitiveType.Cylinder, "Dark Portal", closed.transform, Vector3.zero, new Vector3(5.4f, 0.02f, 5.4f), off), 90f, 0f, 0f));
+            CreateLight("Gate Glow", open.transform, Vector3.back, LightType.Point, toChapter == 2 ? new Color(0.5f, 1f, 0.6f) : new Color(0.6f, 0.8f, 1f), 3f, 12f);
+            WorldLabel label = P.Label(root.transform, new Vector3(0f, 0f, -4.8f), "WARP GATE", Hud.Mint, 400f);
+            Add<WarpGate>(root, so =>
+            {
+                Prop(so, "toChapter").intValue = toChapter;
+                Ref(so, "openVisual", open);
+                Ref(so, "closedVisual", closed);
+                Ref(so, "ring", ring.transform);
+                Ref(so, "label", label);
+            });
         }
 
         // =====================================================================
         // Ending: a hill on Glimmermarsh at sunrise, everyone together, flowers everywhere
         // =====================================================================
 
-        public static void BuildEnding()
+        // The friends' hill: a squashed sphere, top 3 m up, meeting the meadow about 15.6 m out
+        // (inside the kit scenery ring EnvironmentDresser lays from 16 m).
+        private const float HillRx = 20f, HillRy = 8f, HillCy = -5f;
+
+        /// <summary>The point on the hill (or the meadow, past its foot) at x, z.</summary>
+        private static Vector3 OnHill(float x, float z)
+        {
+            float d = Mathf.Sqrt(x * x + z * z) / HillRx;
+            float y = d >= 1f ? 0f : Mathf.Max(0f, HillCy + HillRy * Mathf.Sqrt(1f - d * d));
+            return new Vector3(x, y, z);
+        }
+
+        public static void BuildEnding() => BuildEndingFor(1);
+        public static void BuildEnding2() => BuildEndingFor(2);
+
+        private static void BuildEndingFor(int chapter)
         {
             var scene = ArenaKit.NewScene();
-            Color sky = new Color(0.98f, 0.72f, 0.62f);
+            Color sky = chapter == 2 ? new Color(0.8f, 0.92f, 0.72f) : new Color(0.98f, 0.72f, 0.62f);
             ArenaKit.Lighting(sky, new Color(1f, 0.85f, 0.8f), new Color(0.8f, 0.6f, 0.6f), new Color(0.35f, 0.3f, 0.3f),
                               new Color(1f, 0.85f, 0.7f), 1.35f, new Vector3(20f, -40f, 0f), 40f, 160f);
             Transform w = Empty("World", null, Vector3.zero).transform;
             Material grass = Mat("Ending_Grass", new Color(0.45f, 0.75f, 0.45f), 0.2f);
             NoShadow(Prim(PrimitiveType.Cube, "Meadow", w, new Vector3(0f, -0.5f, 0f), new Vector3(200f, 1f, 200f), grass));
-            Prim(PrimitiveType.Sphere, "Hill", w, new Vector3(0f, -6f, 0f), new Vector3(22f, 12.6f, 22f), grass);
+            // A low, wide dome: everything standing on it is placed with OnHill, so nothing floats or sinks.
+            GameObject hill = Prim(PrimitiveType.Sphere, "Hill", w, new Vector3(0f, HillCy, 0f), new Vector3(HillRx * 2f, HillRy * 2f, HillRx * 2f), grass);
+            Object.DestroyImmediate(hill.GetComponent<Collider>());   // Scenery only (a squashed sphere collider is wrong anyway).
 
-            // Flowers: they grow in one by one.
+            // Who stands where on the hilltop (x, z, facing): the hero in front, friends in an arc, all facing the camera (-Z).
+            Vector3[] spots =
+            {
+                new Vector3(0f, -0.6f, 180f), new Vector3(-1.5f, 0.1f, 168f), new Vector3(1.6f, 0.2f, 192f),
+                new Vector3(-2.9f, 1.1f, 158f), new Vector3(2.9f, 1.1f, 202f),
+            };
+            const float shipX = 0.6f, shipZ = 4.4f;
+
+            // Flowers: they grow in one by one, all over the hill and the meadow, leaving room for the friends and the ship.
             var blooms = new System.Collections.Generic.List<Object>();
             var rng = new System.Random(77);
             Color[] petals = { new Color(1f, 0.55f, 0.75f), new Color(1f, 0.85f, 0.35f), new Color(0.6f, 0.75f, 1f), new Color(0.85f, 0.6f, 1f), new Color(1f, 0.6f, 0.45f) };
-            for (int i = 0; i < 46; i++)
+            for (int i = 0, placed = 0; placed < 64 && i < 400; i++)
             {
                 float a = (float)rng.NextDouble() * Mathf.PI * 2f;
-                float d = 2.2f + (float)rng.NextDouble() * 14f;
-                Vector3 p = new Vector3(Mathf.Cos(a) * d, 0f, Mathf.Sin(a) * d);
-                p.y = d < 10.5f ? Mathf.Sqrt(Mathf.Max(0f, 1f - (d / 11f) * (d / 11f))) * 6.3f - 0.05f : 0f;
-                GameObject f = Models.BuildFlower(w, p, petals[i % petals.Length], 0.8f + (float)rng.NextDouble() * 0.9f, i);
+                float d = 1.6f + Mathf.Sqrt((float)rng.NextDouble()) * 15f;   // Evenly spread over the area.
+                float x = Mathf.Cos(a) * d, z = Mathf.Sin(a) * d;
+                bool crowded = new Vector2(x - shipX, (z - shipZ) * 1.6f).magnitude < 3.2f;
+                crowded |= z < -0.8f && z > -11f && Mathf.Abs(x) < 2.2f - z * 0.35f;   // The camera's view of the friends.
+                foreach (Vector3 s in spots) crowded |= new Vector2(x - s.x, z - s.y).magnitude < 0.9f;
+                if (crowded) continue;
+                GameObject f = Models.BuildFlower(w, OnHill(x, z) - Vector3.up * 0.04f, petals[placed % petals.Length], 0.8f + (float)rng.NextDouble() * 0.9f, placed);
                 blooms.Add(f.transform);
+                placed++;
             }
 
-            // Everyone together on the hilltop.
-            Transform top = Empty("Friends", w, new Vector3(0f, 6.3f, 0f)).transform;
-            Models.BuildHero(Empty("Hero", top, Vector3.zero, 180f).transform);
-            Models.BuildAlien(Models.Species.Frog, top, new Vector3(-1.6f, 0f, 0.4f), 160f, 1.2f, "Elder Ribbit");
-            Models.BuildAlien(Models.Species.Nomad, top, new Vector3(1.7f, 0f, 0.5f), 200f, 1.1f, "Grumblestone");
-            Models.BuildAlien(Models.Species.Bird, top, new Vector3(-2.9f, 0f, 1.6f), 150f, 1f, "Maestro Trill");
-            Models.BuildAlien(Models.Species.Moth, top, new Vector3(2.9f, 0f, 1.6f), 210f, 1f, "Lumen");
+            // Everyone together on the hilltop. The hero becomes the real animated hero (EndingHero), the friends the
+            // animated villagers (AlienIdle -> FolkRig); the code-built models stay underneath as the fallback.
+            Transform top = Empty("Friends", w, Vector3.zero).transform;
+            var heroSpot = Empty("Hero", top, OnHill(spots[0].x, spots[0].y), spots[0].z);
+            Models.BuildHero(heroSpot.transform);
+            heroSpot.AddComponent<EndingHero>();
+            if (chapter == 2)
+            {
+                Models.BuildAlien(Models.Species.Frog, top, OnHill(spots[1].x, spots[1].y), spots[1].z, 1.2f, "Queen Nacre");
+                Models.BuildAlien(Models.Species.Nomad, top, OnHill(spots[2].x, spots[2].y), spots[2].z, 1.1f, "Master Cogsworth");
+                Chapter2Models.BuildCorvus(top, OnHill(spots[3].x, spots[3].y), spots[3].z, 1.05f);
+            }
+            else
+            {
+                Models.BuildAlien(Models.Species.Frog, top, OnHill(spots[1].x, spots[1].y), spots[1].z, 1.2f, "Elder Ribbit");
+                Models.BuildAlien(Models.Species.Nomad, top, OnHill(spots[2].x, spots[2].y), spots[2].z, 1.1f, "Grumblestone");
+                Models.BuildAlien(Models.Species.Bird, top, OnHill(spots[3].x, spots[3].y), spots[3].z, 1f, "Maestro Trill");
+            }
+            Models.BuildAlien(Models.Species.Moth, top, OnHill(spots[4].x, spots[4].y), spots[4].z, 1f, "Lumen");
+            // The ship, landed just behind them (hovering a hand's width over the grass on its thrusters).
             var ship = Models.BuildShip(top);
-            ship.Root.transform.localPosition = new Vector3(0f, 1.5f, 3.6f);
+            ship.Root.transform.localPosition = OnHill(shipX, shipZ) + Vector3.up * 0.95f;
             ship.Root.transform.localRotation = Quaternion.Euler(0f, 100f, 0f);
 
-            // The Hollow Core, shining in the sky now.
-            NoShadow(Prim(PrimitiveType.Sphere, "Star-Heart (shining)", w, new Vector3(-30f, 40f, 90f), Vector3.one * 18f, Glow("Ending_StarHeart", new Color(3f, 2.6f, 1.6f))));
-            Particles("Petals", w, new Vector3(0f, 8f, 0f), ParticleGlow("FX_Petal", new Color(2.4f, 1.3f, 1.8f)), new Vector3(30f, 4f, 30f), 18f, 6f, 0.25f, 0.6f, true);
+            // Lanterns around the hilltop (the frogs have theirs back): glowing only, no real lights (cheap on laptops).
+            Material post = Mat("Ending_LanternPost", new Color(0.22f, 0.17f, 0.14f), 0.2f);
+            Material glass = Glow("Ending_Lantern", new Color(3.2f, 2.1f, 0.7f));
+            for (int i = 0; i < 6; i++)
+            {
+                float a = Mathf.Lerp(0.05f, 0.95f, i / 5f) * Mathf.PI;   // An arc behind and beside the friends.
+                float x = Mathf.Cos(a) * 5.4f, z = Mathf.Sin(a) * 4.6f + 0.6f;
+                Transform l = Empty("Lantern", w, OnHill(x, z)).transform;
+                Prim(PrimitiveType.Cylinder, "Post", l, Vector3.up * 0.55f, new Vector3(0.11f, 0.55f, 0.11f), post);
+                Prim(PrimitiveType.Cube, "Arm", l, new Vector3(0f, 1.08f, 0.14f), new Vector3(0.06f, 0.06f, 0.34f), post);
+                NoShadow(Prim(PrimitiveType.Sphere, "Glow", l, new Vector3(0f, 0.86f, 0.3f), new Vector3(0.24f, 0.3f, 0.24f), glass));
+                Prim(PrimitiveType.Cylinder, "Cap", l, new Vector3(0f, 1.03f, 0.3f), new Vector3(0.22f, 0.03f, 0.22f), post);
+                l.rotation = Quaternion.LookRotation(new Vector3(-x, 0f, -z));   // The lamp hangs toward the friends.
+            }
 
-            // The camera slowly circles the hill.
-            var pivot = Empty("Camera Orbit", w, new Vector3(0f, 6.3f, 0f));
-            Add<Orbiter>(pivot, so => Prop(so, "degreesPerSecond").floatValue = 6f);
-            MakeCamera("Main Camera", pivot.transform, new Vector3(0f, 3.2f, -11f), new Vector3(12f, 0f, 0f), sky, 50f);
-            Add<EndingSequence>(new GameObject("Ending Sequence"), so => Refs(so, "blooms", blooms));
+            Particles("Petals", w, new Vector3(0f, 7f, 0f), ParticleGlow("FX_Petal", new Color(2.4f, 1.3f, 1.8f)), new Vector3(30f, 4f, 30f), 18f, 6f, 0.25f, 0.6f, true);
+            Particles("Fireflies", w, OnHill(0f, 0f) + Vector3.up * 1.2f, ParticleGlow("FX_EndingFirefly", new Color(1.6f, 2.6f, 0.9f)), new Vector3(14f, 2f, 12f), 9f, 5f, 0.09f, 0.25f, true);
+
+            // The camera: a pivot over the hilltop, the camera on its -Z side. EndingSequence pushes it in from a wide
+            // shot and then sways it gently from side to side, so the friends always face it.
+            var pivot = Empty("Camera Rig", w, OnHill(0f, 0f) + Vector3.up * 1.1f);
+            Camera cam = MakeCamera("Main Camera", pivot.transform, new Vector3(0f, 0.75f, -8.5f), new Vector3(5f, 0f, 0f), sky, 45f);
+            Add<EndingSequence>(new GameObject("Ending Sequence"), so =>
+            {
+                Refs(so, "blooms", blooms);
+                Ref(so, "cameraRig", pivot.transform);
+                Ref(so, "cameraShot", cam.transform);
+                Prop(so, "chapter").intValue = chapter;
+            });
             GlobalVolume("Volume_Ending", new Look { Bloom = 0.8f, BloomThreshold = 1.0f, Saturation = 12f, Contrast = 6f, PostExposure = 0.1f, Vignette = 0.2f });
-            ArenaKit.Save(scene, EndingPath);
+            ArenaKit.Save(scene, chapter == 2 ? Ending2Path : EndingPath);
         }
     }
 }

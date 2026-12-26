@@ -298,6 +298,19 @@ namespace BloomBeyond.EditorTools
             });
         }
 
+        /// <summary>A side-quest door: like a fight door, but it never goes away (rematches), and it says where it leads.</summary>
+        public static Explore.FightDoor SideQuestDoor(Transform parent, Vector3 pos, float yaw, string scene, string action, string label,
+                                                      Material frame, Material glow, string fightSpawn = "")
+        {
+            Explore.FightDoor door = FightDoor(parent, pos, yaw, scene, action, "", label, frame, glow);
+            TestRoomBuilder.Set(door, so =>
+            {
+                Prop(so, "alwaysOpen").boolValue = true;
+                Prop(so, "fightSpawn").stringValue = fightSpawn;
+            });
+            return door;
+        }
+
         /// <summary>A see-through cage of glowing bars around something (a chime, a pedestal, a lantern) until a fight is won.</summary>
         public static GameObject Cage(Transform parent, string name, Vector3 floorCenter, float halfSize, float height, Material bars, string label = null)
         {

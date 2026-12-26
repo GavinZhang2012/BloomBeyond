@@ -30,6 +30,8 @@ namespace BloomBeyond.Level
         [SerializeField] private string[] introLines = new string[0];
         [Tooltip("One entry per wave: its lines, separated by new lines (empty = none).")]
         [SerializeField] private string[] waveLines = new string[0];
+        [Tooltip("Optional: this fight is a side quest (SideQuests id). Winning it the first time completes the quest and grants its upgrade; it can be replayed any time as a rematch.")]
+        [SerializeField] private string sideQuest = "";
 
         [Header("Fights")]
         [SerializeField] private PlayerController2D player;
@@ -83,7 +85,9 @@ namespace BloomBeyond.Level
             Hud.ShowControls(ArenaManager.ControlsHint(), 14f);
             player.Health.Died += OnPlayerDied;
 
-            if (StoryFlags.Has(doneFlag))
+            bool isSideQuest = !string.IsNullOrEmpty(sideQuest);
+            if (isSideQuest) SideQuests.Start(sideQuest);
+            if (StoryFlags.Has(doneFlag) && !isSideQuest)   // (A side quest is always open for a rematch.)
             {
                 foreach (AmbushGate g in waves) g.Disarm();
                 if (bossGate != null) bossGate.Disarm();
@@ -177,11 +181,20 @@ namespace BloomBeyond.Level
             Hud.TrackBoss(null, null);
             StoryFlags.Set(doneFlag);
             GameFlow.Instance.Save();
-            Hud.Banner(victoryTitle, victorySubtitle, 3f, Hud.Gold);
+            bool reward = !string.IsNullOrEmpty(sideQuest) && SideQuests.Complete(sideQuest);   // True the first time only.
+            bool rematch = !string.IsNullOrEmpty(sideQuest) && !reward;
+            if (rematch) Hud.Banner("REMATCH WON!", "Still got it!", 3f, Hud.Gold);
+            else Hud.Banner(victoryTitle, victorySubtitle, 3f, Hud.Gold);
+            if (reward)
+            {
+                SideQuestInfo q = SideQuests.Get(sideQuest);
+                Hud.Toast($"Side quest complete! New upgrade: {PlayerUpgrades.Name(q.Reward)}. {PlayerUpgrades.Hint(q.Reward)}", Hud.Gold);
+                Sfx.Play(SfxType.Chime, 0.6f);
+            }
             Sfx.Play(SfxType.Victory, 0.6f);
             yield return new WaitForSeconds(1.6f);
             if (exitDoor != null) exitDoor.SetActive(true);
-            yield return Talk(victoryLines, false);
+            if (!rematch) yield return Talk(victoryLines, false);
             Hud.SetObjective(exitObjective);
             Busy = false;
         }

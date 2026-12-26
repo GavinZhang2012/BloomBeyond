@@ -5,7 +5,7 @@ using BloomBeyond.Interaction;
 namespace BloomBeyond.Explore
 {
     /// <summary>
-    /// A cracked boulder (Cinder-4). Hit it with your blade (J, or E when close) a few times to smash it.
+    /// A cracked boulder (Cinder-4). Press E next to it a few times to smash it (the planet hero has no J attack).
     /// It's solid until then, so boulders can block a path.
     /// With a saveId it stays smashed (saved), so leaving the planet for a side fight doesn't undo your work.
     /// </summary>
@@ -18,6 +18,7 @@ namespace BloomBeyond.Explore
         [SerializeField] private GameObject breakEffect;
         [Tooltip("If set, stays smashed for good once smashed (saved as story flag 'broken:<id>').")]
         [SerializeField] private string saveId;
+        [SerializeField] private string prompt = "[E] Smash the cracked boulder";
 
         private int left;
         private float shake;
@@ -37,7 +38,7 @@ namespace BloomBeyond.Explore
             }
         }
 
-        public string GetPrompt(PlayerInteractor player) => broken ? null : "[J] Smash the cracked boulder";
+        public string GetPrompt(PlayerInteractor player) => broken ? null : prompt;
 
         public void Interact(PlayerInteractor player) => Hit(player.transform.position);
 

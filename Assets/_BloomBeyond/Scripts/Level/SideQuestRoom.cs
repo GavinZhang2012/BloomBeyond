@@ -7,7 +7,7 @@ using BloomBeyond.UI;
 namespace BloomBeyond.Level
 {
     /// <summary>
-    /// Runs a side-quest room (The Sunken Dojo now; The Iron Duel and The Sky Gauntlet later):
+    /// Runs a side-quest room (The Sunken Dojo; The Iron Duel and The Sky Gauntlet are replayable Gauntlets instead):
     ///   - the quest giver arms the boss gate once you accept
     ///   - losing in the arena never ends the game: fade out, the fight resets, and you stand just
     ///     outside the gate with full hearts, ready to go again
@@ -39,8 +39,8 @@ namespace BloomBeyond.Level
         {
             GameFlow flow = GameFlow.Ensure();
             flow.InputLocked = false;
-            // Today the only way in is the test course (all moves). Arriving with no attacks at all means a
-            // fresh save that skipped Corvus's training: lend every move for this room so it's playable.
+            // The way in is the mossy doorway on Glimmermarsh's Fen Isle (or the dev test course). Arriving with no attacks
+            // at all means a save that skipped Corvus's training: lend every move for this room so it's playable.
             if (PlayerSkills.NoMovesYet) { PlayerSkills.SandboxAll = true; lentMoves = true; }
             player.Health.SetMax(flow.MaxHearts);
             var gauge = player.GetComponent<PlayerCombat>().Gauge;
@@ -48,7 +48,11 @@ namespace BloomBeyond.Level
             Hud.TrackGauge(gauge);
             Hud.ShowSkills(true);
             Hud.ShowCounters(true);
-            Hud.ShowControls(ArenaManager.ControlsHint() + "\nE talk / enter   F1 heal   F7 fill gauge", 20f);
+#if UNITY_EDITOR || DEBUG
+            Hud.ShowControls(ArenaManager.ControlsHint() + "\nE talk / enter   [dev] F1 heal   F7 fill gauge", 20f);
+#else
+            Hud.ShowControls(ArenaManager.ControlsHint() + "\nE talk / enter", 20f);
+#endif
 
             if (rewardCoins != null) rewardCoins.SetActive(false);
             if (rewardOrb != null) rewardOrb.gameObject.SetActive(false);
@@ -78,8 +82,10 @@ namespace BloomBeyond.Level
 
         private void Update()
         {
+#if UNITY_EDITOR || DEBUG   // Dev shortcuts: the editor and development builds only.
             if (InputHelper.FunctionKeyPressed(1)) { player.Health.ResetHealth(); Hud.Toast("Full health"); }
             if (InputHelper.FunctionKeyPressed(7)) { player.GetComponent<PlayerCombat>().Gauge.Add(BloomGauge.Max); Hud.Toast("Bloom Gauge full"); }
+#endif
             if (!Dialogue.Active && Time.frameCount % 30 == 0) UpdateObjective();   // Picks up the "thanked" flag.
         }
 

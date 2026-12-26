@@ -29,7 +29,9 @@ namespace BloomBeyond.Galaxy
             GameFlow flow = GameFlow.Instance;
             string sub = "A little botanist's space adventure";
             if (HasProgress)
-                sub += $"\nPower Cores {flow.PowerCores}/{Levels.MainLevelCount}  ·  Star-shards {flow.Data.starShards}/{Levels.TotalShards}  ·  Coins {flow.Data.coins}";
+                sub += $"\nPower Cores {flow.PowerCores}/{Levels.MainLevelCount}" +
+                       (Levels.ChapterUnlocked(2) ? $"  ·  Verdant Seeds {flow.VerdantSeeds}/{Levels.MainLevelsIn(2)}" : "") +
+                       $"  ·  Star-shards {flow.Data.starShards}/{Levels.TotalShards}  ·  Coins {flow.Data.coins}";
 
             if (HasProgress)
                 Hud.ShowMenu("BLOOM BEYOND", sub, new[] { "Continue", "New Game", "Settings", "Quit" }, i =>
@@ -59,14 +61,15 @@ namespace BloomBeyond.Galaxy
 
         private static void Continue()
         {
-            SceneLoader.Load(Levels.GalaxyScene);
+            SceneLoader.Load(Levels.HomeGalaxy);   // The sector you were last in.
         }
 
         private static void StartNew()
         {
             GameFlow.Instance.NewGame();
             // Cutscene #1: the Hollow Core shatters into the three Star-Seeds. Skip returns straight to the game.
-            CutscenePlayer.Play("intro.mp4", () => SceneLoader.Load(Levels.GalaxyScene));
+            // Then the illustrated story slides (Story/StoryIntroDirector), which go on to the Galaxy Map.
+            CutscenePlayer.Play("intro.mp4", () => Story.StoryIntroDirector.Play(Levels.GalaxyScene));
         }
     }
 }

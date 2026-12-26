@@ -65,7 +65,7 @@ namespace BloomBeyond.Combat.Bosses
         private Vector3 visualBaseScale = Vector3.one, sacBaseScale = Vector3.one;
 
         /// <summary>2.5x the old 12: a real first boss fight (the later bosses have 36-48).</summary>
-        protected override int DefaultFightHealth => 30;
+        protected override int DefaultFightHealth => 28;
 
         protected override void Awake()
         {

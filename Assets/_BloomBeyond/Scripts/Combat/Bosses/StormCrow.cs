@@ -69,7 +69,7 @@ namespace BloomBeyond.Combat.Bosses
         [Tooltip("Swap the placeholder for the code-built rock-star crow rig.")]
         [SerializeField] private bool bossRig = true;
 
-        protected override int DefaultFightHealth => 36;
+        protected override int DefaultFightHealth => 40;
 
         protected override void Awake()
         {

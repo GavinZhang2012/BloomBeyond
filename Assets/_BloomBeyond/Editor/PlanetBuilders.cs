@@ -173,7 +173,6 @@ namespace BloomBeyond.EditorTools
                 NoShadow(Prim(PrimitiveType.Cylinder, "Far Stalk", w, p + Vector3.up * (h / 2f), new Vector3(1.2f, h / 2f, 1.2f), stalk));
                 NoShadow(Prim(PrimitiveType.Sphere, "Far Cap", w, p + Vector3.up * h, new Vector3(9f, 3f, 9f), i % 2 == 0 ? capMint : capPink));
             }
-            NoShadow(Prim(PrimitiveType.Sphere, "Moon", w, new Vector3(-40f, 45f, 90f), Vector3.one * 12f, Glow("Marsh_Moon", new Color(2.6f, 2.7f, 2.4f))));
             Particles("Fireflies", w, new Vector3(0f, 2.5f, 18f), ParticleGlow("FX_Firefly", new Color(1.4f, 1.8f, 0.6f)), new Vector3(50f, 5f, 50f), 14f, 6f, 0.2f, 0.3f, true);
 
             // Checkpoints, coins, ship, NPCs, player.
@@ -229,7 +228,7 @@ namespace BloomBeyond.EditorTools
                     player, new[] { brambles }, new[] { litLanterns }, new[]
                     {
                         "The frog village! Glimmermarsh is supposed to glow... the Bandit's gang must have done this.",
-                        "Talk to the frogs with E and find out what happened. Out here, jump on critters to bop them. J, K and L are for real fights!",
+                        "Talk to the frogs with E and find out what happened. Out here, jump on critters to bop them. J and K are for real fights!",
                     });
             _ = new[] { lantern1, lantern2, lantern3 };
             P.Volume("Volume_Planet_1-1", new Look { Bloom = 0.9f, BloomThreshold = 0.95f, Saturation = 12f, Contrast = 8f, PostExposure = 0.25f, Vignette = 0.25f });
@@ -695,7 +694,6 @@ namespace BloomBeyond.EditorTools
                 float a = i / 72f * Mathf.PI * 2f;
                 NoShadow(Prim(PrimitiveType.Sphere, "Ring Bead", w, new Vector3(Mathf.Cos(a) * 140f, 40f + Mathf.Sin(a) * 30f, 60f + Mathf.Sin(a) * 90f), Vector3.one * 3f, bead));
             }
-            NoShadow(Prim(PrimitiveType.Sphere, "Sun", w, new Vector3(60f, 70f, 140f), Vector3.one * 20f, Glow("Ring_Sun", new Color(3f, 2.8f, 2.2f))));
 
             P.Checkpoint(w, new Vector3(22.5f, 3.2f, -1.5f), 270f);
             P.Checkpoint(w, new Vector3(-21.5f, 5f, 9f), 90f);
@@ -850,7 +848,7 @@ namespace BloomBeyond.EditorTools
             {
                 "Oh! Light! Real light! I'm Lumen, the last Snow Moth of Frostveil. I followed the dimming all the way here.",
                 "The Warden sleeps behind that crystal door. It only opens for three Power Cores.",
-                "Place one on each pedestal with E. One is up high: you'll have to climb!",
+                "Place one on each pedestal with E. Two of them sit up high: you'll have to climb!",
                 "But the pedestals are locked in crystal. The Hollow Knights feed the locks. Once, they guarded the Star-Heart. Now they guard the dark.",
                 "Three doors, three halls, three locks. I'm sorry, Botanist. It's a lot to ask.",
             }, new[]

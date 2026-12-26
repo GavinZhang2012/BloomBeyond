@@ -33,6 +33,8 @@ namespace BloomBeyond.Combat
         public event Action<Projectile> HitProjectile;
         /// <summary>Fired when this hitbox bounces off an armored hurtbox.</summary>
         public event Action<Hurtbox> HitBlocked;
+        /// <summary>This (heavy) hit just cracked a target's armor or shield open.</summary>
+        public event Action<Hurtbox> BrokeArmor;
 
         public bool Active { get; private set; }
         public bool MarksReflected { get; set; }
@@ -91,7 +93,10 @@ namespace BloomBeyond.Combat
                 {
                     if (!continuous && alreadyHit.Contains(hurtbox.Health)) continue;
                     if (hurtbox.Armored && !MarksReflected && heavy && hurtbox.BreakableByHeavy)
+                    {
                         hurtbox.BreakArmor();   // Crack! The armor is gone and this hit goes through.
+                        BrokeArmor?.Invoke(hurtbox);
+                    }
                     bool tough = hurtbox.OnlyHeavyOrShots && !heavy && !IsShot;   // Cracked walls: J clanks off.
                     if ((hurtbox.Armored || tough) && !MarksReflected)
                     {

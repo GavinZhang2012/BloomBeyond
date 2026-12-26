@@ -12,7 +12,7 @@ namespace BloomBeyond.EditorTools
 {
     /// <summary>
     /// Side quest "The Sunken Dojo" (Glimmermarsh): a hidden mossy shrine.
-    ///   x -20      doorway back out (to the test course for now; the 2.5D Glimmermarsh later)
+    ///   x -20      doorway back out (to wherever you came from: Glimmermarsh's Fen Isle, or the dev test course)
     ///   x -15.5    the Old Bullfrog Hermit (gives the quest)
     ///   x -13.5    where you respawn after a loss (outside the gate)
     ///   x -8.5     the arena gate: brambles rise at x -11 and x 12
@@ -70,7 +70,6 @@ namespace BloomBeyond.EditorTools
                 NoShadow(Prim(PrimitiveType.Cube, "Rune", b, new Vector3(x, h * 0.6f, 4.5f), new Vector3(0.35f, 0.6f, 0.05f), rune));
                 NoShadow(Prim(PrimitiveType.Sphere, "Moss Cap", b, new Vector3(x, h, 5f), new Vector3(1.4f, 0.5f, 1.4f), moss));
             }
-            NoShadow(Prim(PrimitiveType.Sphere, "Moon", b, new Vector3(6f, 11f, 40f), Vector3.one * 2.6f, Glow("Test_Moon", new Color(2.2f, 2.4f, 2.6f))));
             Particles("Swamp Spores", b, new Vector3(mid, 3f, 1.5f), ParticleGlow("FX_Spore", new Color(0.6f, 2.4f, 1.6f)), new Vector3(length, 5f, 3f), 10f, 7f, 0.12f, 0.3f, true);
             CreateLight("Rune Glow", b, new Vector3(-12f, 3f, -3f), LightType.Point, new Color(0.4f, 1f, 0.9f), 2f, 16f);
             CreateLight("Arena Glow", b, new Vector3(0.5f, 4f, -3f), LightType.Point, new Color(0.6f, 0.5f, 1f), 2.5f, 18f);

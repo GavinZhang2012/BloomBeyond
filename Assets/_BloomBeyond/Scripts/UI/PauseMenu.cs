@@ -21,7 +21,7 @@ namespace BloomBeyond.UI
             if (!InputHelper.EscapePressed) return;
 
             string scene = SceneManager.GetActiveScene().name;
-            if (scene == Levels.TitleScene || scene == Levels.EndingScene) return;
+            if (scene == Levels.TitleScene || Levels.IsEndingScene(scene)) return;
             Open(scene);
         }
 
@@ -32,7 +32,7 @@ namespace BloomBeyond.UI
             GameFlow flow = GameFlow.Instance;
             if (flow == null || flow.Paused || Hud.MenuOpen || Dialogue.Active || SceneLoader.Busy) return;
             string scene = SceneManager.GetActiveScene().name;
-            if (scene == Levels.TitleScene || scene == Levels.EndingScene) return;
+            if (scene == Levels.TitleScene || Levels.IsEndingScene(scene)) return;
             Open(scene);
         }
 
@@ -52,11 +52,11 @@ namespace BloomBeyond.UI
             {
                 Item("Retry the fight", SceneLoader.Reload);
                 if (level != null) Item($"Back to {level.Title}", () => SceneLoader.Load(level.PlanetScene));
-                Item("Galaxy map", () => SceneLoader.Load(Levels.GalaxyScene));
+                Item("Galaxy map", () => SceneLoader.Load(level != null ? level.GalaxyScene : Levels.GalaxyScene));
             }
             else if (Levels.IsPlanetScene(scene))
             {
-                Item("Return to the ship (galaxy map)", () => SceneLoader.Load(Levels.GalaxyScene));
+                Item("Return to the ship (galaxy map)", () => SceneLoader.Load(level != null ? level.GalaxyScene : Levels.GalaxyScene));
             }
             Item("Settings", () => { flow.Paused = true; SettingsMenu.Show(() => Open(scene)); });
             Item("Quit to title", () => SceneLoader.Load(Levels.TitleScene));

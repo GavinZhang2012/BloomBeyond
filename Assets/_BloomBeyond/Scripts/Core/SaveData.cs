@@ -35,6 +35,7 @@ namespace BloomBeyond.Core
 
         /// <summary>How many Power Cores PIP has already congratulated you on (galaxy map story beats).</summary>
         public int coresAnnounced;
+        public int seedsAnnounced;        // Chapter 2: Verdant Seeds PIP has already celebrated.
 
         public bool introSeen;
         public bool endingSeen;

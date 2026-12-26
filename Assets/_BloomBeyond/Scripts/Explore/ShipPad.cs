@@ -13,7 +13,8 @@ namespace BloomBeyond.Explore
         {
             Sfx.Play(SfxType.Confirm, 0.5f);
             Sfx.Play(SfxType.Warp, 0.5f);
-            SceneLoader.Load(Levels.GalaxyScene);
+            LevelInfo here = PlanetStage.Instance != null ? PlanetStage.Instance.Info : null;
+            SceneLoader.Load(here != null ? here.GalaxyScene : Levels.HomeGalaxy);
         }
     }
 }

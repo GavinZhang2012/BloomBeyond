@@ -17,7 +17,7 @@ namespace BloomBeyond.Level
         [SerializeField] private string fallbackScene = "TestRoom_Phase1";
 
         /// <summary>The scene the last door was taken from.</summary>
-        public static string CameFrom { get; private set; }
+        public static string CameFrom { get; set; }
 
         /// <summary>Which spawn point the next scene should put the player at (null = its default).</summary>
         public static string PendingSpawn { get; set; }

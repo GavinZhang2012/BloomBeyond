@@ -192,10 +192,15 @@ namespace BloomBeyond.Explore
 
         public void Hit(Vector3 from) => Strike(from, 1);
 
+        private float carry = 0.5f;   // The player deals 20% less damage (Health.PlayerDamageScale); fractions carry over.
+
         public void Strike(Vector3 from, int damage)
         {
             if (hp <= 0) return;
-            hp -= Mathf.Max(1, damage);
+            float raw = Mathf.Max(1, damage) * BloomBeyond.Combat.Health.PlayerDamageScale + carry;
+            int dealt = Mathf.FloorToInt(raw);
+            carry = raw - dealt;
+            hp -= dealt;
             flash = 1f;
             Vector3 away = transform.position - from; away.y = 0f;
             velocity = (away.sqrMagnitude > 0.01f ? away.normalized : -transform.forward) * (6f + damage * 2f);

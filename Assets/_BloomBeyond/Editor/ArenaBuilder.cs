@@ -148,8 +148,6 @@ namespace BloomBeyond.EditorTools
             // hasn't been exported.
             if (!EnvironmentKit.Place("MarshArena", t)) PlaceholderScenery(t, rng);
 
-            NoShadow(Prim(PrimitiveType.Sphere, "Moon", t, new Vector3(-5.5f, 9.4f, 34f), Vector3.one * 2.8f, Glow("Marsh_Moon", new Color(2.6f, 2.7f, 2.4f))));
-            NoShadow(Prim(PrimitiveType.Sphere, "Planet", t, new Vector3(14f, 10.4f, 36f), Vector3.one * 1.8f, Glow("Marsh_Planet", new Color(2.2f, 1f, 0.7f))));
 
             // Fireflies drifting over the arena.
             Particles("Fireflies", t, new Vector3(0f, 4.5f, 2f), ParticleGlow("FX_Firefly", new Color(1.4f, 1.8f, 0.6f)),

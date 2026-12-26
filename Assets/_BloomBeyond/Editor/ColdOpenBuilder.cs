@@ -67,7 +67,6 @@ namespace BloomBeyond.EditorTools
                 NoShadow(Prim(PrimitiveType.Cylinder, "Shroom Stem", b, new Vector3(x, h / 2f, z), new Vector3(0.35f, h / 2f, 0.35f), moss));
                 NoShadow(Prim(PrimitiveType.Sphere, "Shroom Cap", b, new Vector3(x, h, z), new Vector3(1.8f, 0.7f, 1.8f), shroom));
             }
-            NoShadow(Prim(PrimitiveType.Sphere, "Moon", b, new Vector3(20f, 12f, 45f), Vector3.one * 3f, Glow("Test_Moon", new Color(2.2f, 2.4f, 2.6f))));
             Particles("Fireflies", b, new Vector3(mid, 3f, 2f), ParticleGlow("FX_Firefly", new Color(1.6f, 2.6f, 0.8f)), new Vector3(length, 5f, 4f), 22f, 6f, 0.1f, 0.4f, true);
             for (float lx = LeftX + 6f; lx < RightX; lx += 18f)
                 CreateLight("Shroom Glow", b, new Vector3(lx, 3f, -3f), LightType.Point, new Color(0.4f, 1f, 0.8f), 2f, 18f);

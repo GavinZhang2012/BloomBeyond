@@ -131,6 +131,7 @@ namespace BloomBeyond.Combat.Rigs
         private float actAge, actHold;
         private float seed;
         private FolkToon toon;
+        private GameObject custom;   // TRELLIS body prefab, if this character has one.
 
         // ---------------------------------------------------------------- Building
 
@@ -145,10 +146,11 @@ namespace BloomBeyond.Combat.Rigs
             if (style.Bulk <= 0f) style.Bulk = 1f;
             rig.Style = style;
             rig.seed = UnityEngine.Random.value * 10f;
+            rig.custom = TrellisBody(parent, style);
             if (FolkToon.Wanted(style))
             {
                 // 3D planets: a Mixamo-animated toon villager instead of the code-built body.
-                rig.toon = FolkToon.Build(go.transform, style);
+                rig.toon = FolkToon.Build(go.transform, style, rig.custom);
                 if (rig.toon != null)
                 {
                     rig.neck = rig.toon.Head;
@@ -161,12 +163,34 @@ namespace BloomBeyond.Combat.Rigs
             {
                 // Story fighters and rivals: the Mixamo body, dressed in their own head, wings, armor and weapon.
                 go.transform.localScale = Vector3.one * style.Size;
-                rig.toon = FolkToon.BuildFighter(go.transform, style);
+                rig.toon = FolkToon.BuildFighter(go.transform, style, rig.custom);
                 if (rig.toon != null && rig.DressToon()) return rig;
                 if (rig.toon != null) { Destroy(rig.toon.Anim.gameObject); rig.toon = null; }
             }
             rig.Assemble();
             return rig;
+        }
+
+        /// <summary>
+        /// The character's TRELLIS body (Resources/Characters/Trellis, made by the editor's TrellisCharacters tool),
+        /// or null: the rivals by their look (Corvus, Brakka), anyone else by their object's name, so a villager
+        /// called "Lumen" uses Lumen.prefab. "Corvus (Ember Pass)" counts as "Corvus"; spaces are dropped.
+        /// </summary>
+        private static GameObject TrellisBody(Transform parent, FolkStyle style)
+        {
+            if (style.Look == FolkLook.Corvus) return ToonCharacter.CustomBody("Corvus");
+            if (style.Look == FolkLook.Forge) return ToonCharacter.CustomBody("Brakka");
+            for (Transform t = parent; t != null; t = t.parent)
+            {
+                string n = t.name;
+                int cut = n.IndexOf(" (");
+                if (cut > 0) n = n.Substring(0, cut);
+                n = n.Replace(" ", "");
+                if (n.Length == 0 || n == HeroAvatar.CustomKey) continue;   // Never the hero's body on someone else.
+                GameObject body = ToonCharacter.CustomBody(n);
+                if (body != null) return body;
+            }
+            return null;
         }
 
         private static readonly PrimitiveType S = PrimitiveType.Sphere, C = PrimitiveType.Capsule, B = PrimitiveType.Cube, Y = PrimitiveType.Cylinder;
@@ -310,7 +334,8 @@ namespace BloomBeyond.Combat.Rigs
             Material trim = RigKit.Lit(Style.Trim, 0.5f, 0.6f);
             Material dark = RigKit.Lit(new Color(0.04f, 0.04f, 0.06f), 0.2f, 0.7f);
             bool rim = Style.Rim > 0f;
-            ToonCharacter.Paint(toon.Anim, armored ? trim : brute ? skin : cloth, brute ? RigKit.Lit(Color.Lerp(Style.Skin, Color.black, 0.35f), 0.05f, 0.4f) : dark);
+            if (custom == null)
+                ToonCharacter.Paint(toon.Anim, armored ? trim : brute ? skin : cloth, brute ? RigKit.Lit(Color.Lerp(Style.Skin, Color.black, 0.35f), 0.05f, 0.4f) : dark);
 
             // Joint heights match the code body (hips 0.8, chest 0.88, shoulders +0.5, neck +0.58 in rig units).
             hips = toon.At(HumanBodyBones.Hips, 0.8f, "Hips");
@@ -318,7 +343,7 @@ namespace BloomBeyond.Combat.Rigs
             spine = chest;
             neck = toon.At(HumanBodyBones.Neck, 1.46f, "Neck");
             // The heads were sized for the chunky code bodies: on the slimmer Mixamo body they need to be smaller.
-            if (neck != null) neck.localScale *= look == FolkLook.Forge || look == FolkLook.Golem || look == FolkLook.Mudjaw ? 0.6f : 0.74f;
+            if (neck != null && custom == null) neck.localScale *= look == FolkLook.Forge || look == FolkLook.Golem || look == FolkLook.Mudjaw ? 0.6f : 0.74f;
             shL = toon.Along(HumanBodyBones.LeftUpperArm, HumanBodyBones.LeftLowerArm, "Shoulder L");
             shR = toon.Along(HumanBodyBones.RightUpperArm, HumanBodyBones.RightLowerArm, "Shoulder R");
             elL = toon.Along(HumanBodyBones.LeftLowerArm, HumanBodyBones.LeftHand, "Elbow L");
@@ -331,6 +356,16 @@ namespace BloomBeyond.Combat.Rigs
             knR = toon.Along(HumanBodyBones.RightLowerLeg, HumanBodyBones.RightFoot, "Knee R");
             if (hips == null || chest == null || neck == null || handR == null || handL == null || elL == null) return false;
             hipsBase = hips.localPosition;
+            if (custom != null)
+            {
+                // The TRELLIS model already has its own head, armor, wings and cape: only the weapon and tell go on.
+                BuildGear(Style.Gear, trim, dark);
+                Transform tellAt = GearTip != null ? GearTip : handR;
+                tellGlow = RigKit.GlowPart("Tell Glow", tellAt, PrimitiveType.Sphere, Vector3.zero, Vector3.one * 0.5f, new Color(3f, 0.45f, 0.3f));
+                tellGlow.gameObject.SetActive(false);
+                blinkAt = Time.time + 1f + seed % 3f;
+                return true;
+            }
             toon.HideHead();
             Dress(look, skin, cloth, trim, dark, rim);
             return true;

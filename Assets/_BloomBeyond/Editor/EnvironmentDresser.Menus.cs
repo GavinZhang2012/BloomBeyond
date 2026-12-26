@@ -25,6 +25,8 @@ namespace BloomBeyond.EditorTools
             ["Title"] = new MenuRecipe { Planets = { ["Title World"] = "Marsh" } },
             ["GalaxyMap"] = new MenuRecipe { Planets = { ["Planet 1-1"] = "Marsh", ["Planet 1-2"] = "Cinder", ["Planet 1-3"] = "Sky", ["Planet F"] = "Hollow" } },
             ["Ending"] = new MenuRecipe { RingBiome = "Sky", RingCenter = Vector3.zero, RingInner = 16f },
+            // Chapter 2: its planets keep their own code-built looks (so they don't read as chapter 1's worlds).
+            ["Ending_Ch2"] = new MenuRecipe { RingBiome = "Marsh", RingCenter = Vector3.zero, RingInner = 16f },
         };
 
         private static int DressMenu(string sceneName)

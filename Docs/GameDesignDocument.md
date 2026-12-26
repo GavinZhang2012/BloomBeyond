@@ -264,6 +264,29 @@ All three later bosses have more health, new attacks, and a **third phase** with
   double swoops and waves from both walls.
 - **Hollow Warden** (48 HP, was 18). Phase 2 adds Crystal Rain. Phase 3 (The Core Awakens) chains its attacks with no rest.
 
+## 7a. Chapter 2: The Verdant Reach
+Unlocked by clearing the Hollow Core. The Warden's seed sprouts, and its first leaf points at the **warp gate** on the
+galaxy map (east side). The Chapter 1 ending offers "Begin Chapter 2". The gate also leads back to the Bloom Sector.
+The Reach has its own map (`GalaxyMap_Ch2`) with a warp gate back on its west side.
+
+**Story.** The Reach's star-heart, the **Evergreen Heart**, grows inside a giant world-tree, the Withered Crown. The
+**Wilt King**, a self-crowned "gardener" afraid the light will run out, is draining it. He has hired or built a boss for
+each of three worlds. **Corvus**, redeemed, is an uneasy ally on the radio and joins you in person for the finale.
+Each boss guards a **Verdant Seed**. Each seed is **+1 max heart**, and planting all three opens the Crown. Illustrated
+chapters play: `chapter2`, `planet_2-x`, `seed_1..3`. They use their own art (`Resources/Story/ch2_*`) when it exists,
+and fall back to chapter 1 pictures until then.
+
+| World | Planet (objective) | Story fight (unlocks the 3rd objective) | Boss |
+|---|---|---|---|
+| 2-1 Coralume | glowing reef atoll: find 3 **Moon Pearls** | Bilge Grotto (First Mate Barnacle) | **Captain Clawdette** (44 HP): bubble volleys (reflect to stun), claw-snap columns, armored shell spin (jump it), riptide waves + low sweep |
+| 2-2 Frostveil (Lumen's home) | floating snow islands: smash 3 **ice prisons** | Howling Den (Frost-Fang Alpha, ice armor) | **Rimefang** (50 HP): pounces, snowballs (reflect), icicle rain with a moving gap, alternating low/high frost breath, howl waves |
+| 2-3 Clockwood | clockwork forest: ring 3 **clock bells** | Gearworks (Foreman Sprocket) | **Tick-Tock Mantis** (56 HP, flies): gear toss (reflect), pendulum beams on the beat, scythe dive, marching clock-hand columns with one safe tick |
+| 2F The Withered Crown | inside the world-tree: plant 3 **Verdant Seeds** | Thorn Guard (Sir Bramblethorn, with Corvus): one fight frees all three root-beds | **Wilt King** (96 HP, flies): spore pods (reflect) + thorn pods (dodge), thorn slam waves, marching roots, bramble rush, vine cage with one gap |
+
+All four share `VerdantBoss` (`Scripts/Combat/Bosses/Chapter2/`): telegraphed zones, waves, reflect-to-stun, armored
+charges that end in a daze, and three phases. Builders: `Chapter2Planets`, `Chapter2Arenas`, `Chapter2Fights`,
+`Chapter2Models`, and `MenuScenes` (galaxy and ending by chapter). Menu: *Bloom Beyond → Rebuild Chapter 2*.
+
 ## 7b. Side quests and upgrades (optional, hard)
 There is one per planet. They **never block the main story**: nothing on the main path checks them. Each one
 gives a combat upgrade.

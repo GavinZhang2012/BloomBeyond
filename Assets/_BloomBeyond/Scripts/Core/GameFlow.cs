@@ -45,18 +45,21 @@ namespace BloomBeyond.Core
         public static string SavePath => Path.Combine(Application.persistentDataPath, "bloombeyond_save.json");
         public static bool SaveExists => File.Exists(SavePath);
 
-        /// <summary>Power Cores = main planets cleared (the finale doesn't give one).</summary>
-        public int PowerCores
+        /// <summary>Power Cores = chapter 1's main planets cleared (the finale doesn't give one).</summary>
+        public int PowerCores => RewardsIn(1);
+
+        /// <summary>Verdant Seeds = chapter 2's main planets cleared. Each one also grows an extra heart.</summary>
+        public int VerdantSeeds => RewardsIn(2);
+
+        /// <summary>Main planets cleared in one chapter.</summary>
+        public int RewardsIn(int chapter)
         {
-            get
-            {
-                int n = 0;
-                foreach (LevelInfo l in Levels.All) if (!l.IsFinale && IsCleared(l.Id)) n++;
-                return n;
-            }
+            int n = 0;
+            foreach (LevelInfo l in Levels.All) if (l.Chapter == chapter && !l.IsFinale && IsCleared(l.Id)) n++;
+            return n;
         }
 
-        public int MaxHearts => Levels.BaseHearts + Mathf.Clamp(Data.heartUpgrades, 0, Levels.MaxHeartUpgrades);
+        public int MaxHearts => Levels.BaseHearts + Mathf.Clamp(Data.heartUpgrades, 0, Levels.MaxHeartUpgrades) + VerdantSeeds;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void AutoCreate() => Ensure();

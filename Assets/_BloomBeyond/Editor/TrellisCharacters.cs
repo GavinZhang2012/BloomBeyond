@@ -329,6 +329,19 @@ namespace BloomBeyond.EditorTools
         /// <summary>BakeMesh(…, true) already applies the renderer's scale: only its position and rotation are left.</summary>
         private static Matrix4x4 BakedToWorld(SkinnedMeshRenderer r) => Matrix4x4.TRS(r.transform.position, r.transform.rotation, Vector3.one);
 
+        /// <summary>Which painted color glows on each character (its visor, lava cracks, core), and how much. 0 = none.</summary>
+        private static (Color key, float amount) Glow(string name)
+        {
+            Color cyan = new Color(0.3f, 1f, 1f), lava = new Color(1f, 0.45f, 0.1f);
+            switch (name)
+            {
+                case "Hero": return (cyan, 1f);         // Visor, collar and suit lines.
+                case "Brakka": return (lava, 1.5f);     // Furnace core and eye slit.
+                case "Obsidian": return (lava, 1.5f);   // Lava cracks.
+                default: return (cyan, 0f);             // Corvus' gold trim and Lumen's pale fluff would glow too much.
+            }
+        }
+
         private static Material ToonMaterial(string name, Texture tex)
         {
             string path = $"{OutputFolder}/{name}_Toon.mat";
@@ -343,8 +356,9 @@ namespace BloomBeyond.EditorTools
                 m.SetFloat("_RimStrength", 0.75f);
                 m.SetFloat("_OutlineWidth", 0.0045f);
                 m.SetFloat("_HighlightSize", 0.04f);
-                m.SetColor("_GlowKey", new Color(0.3f, 1f, 1f));
-                m.SetFloat("_GlowFromTexture", 1.5f);
+                (Color key, float amount) glow = Glow(name);
+                m.SetColor("_GlowKey", glow.key);
+                m.SetFloat("_GlowFromTexture", glow.amount);
             }
             else if (m.shader != shader) m.shader = shader;
             m.SetTexture("_BaseMap", tex);

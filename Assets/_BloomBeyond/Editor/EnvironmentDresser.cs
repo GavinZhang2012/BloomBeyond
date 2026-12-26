@@ -62,7 +62,14 @@ namespace BloomBeyond.EditorTools
             ["Duel_1-3_Zephyra"] = new Recipe { Biome = "Sky", Frame = false, BackGround = false, MidNear = 6f, Strip = new[] { "Far Cloud" } },
             ["Duel_1-3_Kestrel"] = new Recipe { Biome = "Sky", Lip = false, Frame = false, Low = false, BackGround = false, MidNear = 13f, Strip = new[] { "Cloud Sea" } },
             ["SideQuest_SunkenDojo"] = new Recipe { Biome = "Marsh", BackGround = false, MidNear = 6.5f },
+            ["SideQuest_IronDuel"] = new Recipe { Biome = "Cinder", Strip = GauntletStrip },
+            ["SideQuest_SkyGauntlet"] = new Recipe { Biome = "Sky", BackGround = false, Strip = GauntletStrip },
             ["TestRoom_Phase1"] = new Recipe { Biome = "Marsh", BackGround = false, Strip = new[] { "Shroom Stem", "Shroom Cap" } },
+            // Chapter 2 story fights reuse the chapter 1 kits.
+            ["Fight_2-1_BilgeGrotto"] = new Recipe { Biome = "Marsh", Indoor = true, Density = 0.75f, Strip = GauntletStrip },
+            ["Fight_2-2_HowlingDen"] = new Recipe { Biome = "Sky", BackGround = false, Strip = GauntletStrip },
+            ["Fight_2-3_Gearworks"] = new Recipe { Biome = "Cinder", Indoor = true, Strip = GauntletStrip },
+            ["Fight_2F_ThornGuard"] = new Recipe { Biome = "Hollow", Indoor = true, Strip = GauntletStrip },
         };
 
         public static bool Has(string sceneName) => Recipes.ContainsKey(sceneName);

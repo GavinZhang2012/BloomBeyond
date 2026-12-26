@@ -31,8 +31,8 @@ namespace BloomBeyond.Core
         {
             new SideQuestInfo { Id = SunkenDojo, Name = "The Sunken Dojo", Planet = "1-1", Giver = "Old Bullfrog Hermit",
                                 Reward = Upgrade.TwinPetalCharge, Scene = "SideQuest_SunkenDojo" },
-            new SideQuestInfo { Id = IronDuel, Name = "The Iron Duel", Planet = "1-2", Giver = "(TBD)", Reward = Upgrade.EmberKnuckles },
-            new SideQuestInfo { Id = SkyGauntlet, Name = "The Sky Gauntlet", Planet = "1-3", Giver = "(TBD)", Reward = Upgrade.GoldenSeedCore },
+            new SideQuestInfo { Id = IronDuel, Name = "The Iron Duel", Planet = "1-2", Giver = "Forgemaster Tuff", Reward = Upgrade.EmberKnuckles, Scene = "SideQuest_IronDuel" },
+            new SideQuestInfo { Id = SkyGauntlet, Name = "The Sky Gauntlet", Planet = "1-3", Giver = "Wing-Captain Aria", Reward = Upgrade.GoldenSeedCore, Scene = "SideQuest_SkyGauntlet" },
         };
 
         public static SideQuestInfo Get(string id) => Array.Find(All, q => q.Id == id);

@@ -13,7 +13,7 @@ namespace BloomBeyond.EditorTools
     {
         public const string Root = "Assets/_BloomBeyond/Art/Environment/";
 
-        public override uint GetVersion() => 1;
+        public override uint GetVersion() => 2;   // 2: smoothed normals (re-imports every set)
 
         private void OnPreprocessModel()
         {
@@ -33,7 +33,12 @@ namespace BloomBeyond.EditorTools
             mi.meshCompression = ModelImporterMeshCompression.Low;
             mi.optimizeMeshPolygons = true;
             mi.optimizeMeshVertices = true;
-            mi.importNormals = ModelImporterNormals.Import;   // Faceted (flat) shading, as modelled.
+            // Smooth shading up to 55 degrees: rough rock, cliff and mushroom facets blend, real corners (steps, pillars,
+            // frames) stay crisp.
+            mi.importNormals = ModelImporterNormals.Calculate;
+            mi.normalCalculationMode = ModelImporterNormalCalculationMode.AreaAndAngleWeighted;
+            mi.normalSmoothingSource = ModelImporterNormalSmoothingSource.FromAngle;
+            mi.normalSmoothingAngle = 55f;
             mi.importTangents = ModelImporterTangents.None;    // No normal maps on this set.
             mi.generateSecondaryUV = false;
             mi.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;

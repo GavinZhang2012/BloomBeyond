@@ -16,8 +16,13 @@ namespace BloomBeyond.Core
         public string RewardText;    // "POWER CORE #1"
         public bool IsFinale;
         public Color Color;
+        public int Chapter = 1;      // 1 = the Bloom Sector, 2 = the Verdant Reach.
 
-        public string Label => IsFinale ? "FINALE" : "WORLD " + Id;
+        public string Label => IsFinale ? (Chapter == 1 ? "FINALE" : $"CHAPTER {Chapter} FINALE") : "WORLD " + Id;
+        /// <summary>The galaxy map this level is reached from (and returns to).</summary>
+        public string GalaxyScene => Levels.GalaxyForChapter(Chapter);
+        /// <summary>What a chapter's levels reward: Power Cores (chapter 1), Verdant Seeds (chapter 2).</summary>
+        public string RewardName => Chapter == 1 ? "Power Core" : "Verdant Seed";
     }
 
     /// <summary>
@@ -25,13 +30,44 @@ namespace BloomBeyond.Core
     /// and what each one unlocks. The galaxy map, planet stages and arenas all read from here.
     ///
     ///   Title -> Galaxy Map -> Planet stage -> Boss arena -> back to the Galaxy Map
+    ///   CHAPTER 1, the Bloom Sector:
     ///   1-1 Glimmermarsh -> 1-2 Cinder-4 -> 1-3 Whisper-Ring -> Finale: the Hollow Core -> Ending
+    ///   CHAPTER 2, the Verdant Reach (opens after the Hollow Core; its own galaxy map, reached by the warp gate):
+    ///   2-1 Coralume -> 2-2 Frostveil -> 2-3 Clockwood -> Finale: the Withered Crown -> Ending_Ch2
     /// </summary>
     public static class Levels
     {
         public const string TitleScene = "Title";
         public const string GalaxyScene = "GalaxyMap";
         public const string EndingScene = "Ending";
+        public const string GalaxyScene2 = "GalaxyMap_Ch2";
+        public const string EndingScene2 = "Ending_Ch2";
+        public const int Chapters = 2;
+
+        public static string GalaxyForChapter(int chapter) => chapter == 2 ? GalaxyScene2 : GalaxyScene;
+        public static string EndingForChapter(int chapter) => chapter == 2 ? EndingScene2 : EndingScene;
+        public static bool IsGalaxyScene(string scene) => scene == GalaxyScene || scene == GalaxyScene2;
+        public static bool IsEndingScene(string scene) => scene == EndingScene || scene == EndingScene2;
+
+        /// <summary>Chapter 2 opens once chapter 1's finale (the Hollow Core) is cleared.</summary>
+        public static bool ChapterUnlocked(int chapter) =>
+            chapter <= 1 || (GameFlow.Instance != null && GameFlow.Instance.IsCleared(FinaleOf(chapter - 1)?.Id ?? ""));
+
+        public static LevelInfo FinaleOf(int chapter)
+        {
+            foreach (LevelInfo l in All) if (l.Chapter == chapter && l.IsFinale) return l;
+            return null;
+        }
+
+        /// <summary>The galaxy map to go back to: the one of the last level you visited.</summary>
+        public static string HomeGalaxy
+        {
+            get
+            {
+                LevelInfo l = GameFlow.Instance != null ? Get(GameFlow.Instance.Data.lastLevel) : null;
+                return l != null ? l.GalaxyScene : GalaxyScene;
+            }
+        }
         /// <summary>The first landing on Glimmermarsh: ambushed with no attacks, rescued and trained by Corvus.</summary>
         public const string ColdOpenScene = "Story_1-1_ColdOpen";
         /// <summary>Cinder-4's mid-level side fight (reached through the lava maze): magma slimes and Clinker the slag golem.</summary>
@@ -72,12 +108,66 @@ namespace BloomBeyond.Core
                 BossName = "Hollow Warden", Requires = "1-3", RewardText = "THE HOLLOW CORE",
                 IsFinale = true, Color = new Color(0.8f, 0.6f, 1f),
             },
+
+            // ---------------- CHAPTER 2: THE VERDANT REACH ----------------
+            new LevelInfo
+            {
+                Id = "2-1", Title = "Coralume", Kind = "glowing reef world", Chapter = 2,
+                PlanetScene = "Planet_2-1_Coralume", ArenaScene = "Arena_2-1_Clawdette",
+                BossName = "Captain Clawdette", Requires = "F", RewardText = "VERDANT SEED #1",
+                Color = new Color(0.35f, 0.85f, 1f),
+            },
+            new LevelInfo
+            {
+                Id = "2-2", Title = "Frostveil", Kind = "snowbound moth world", Chapter = 2,
+                PlanetScene = "Planet_2-2_Frostveil", ArenaScene = "Arena_2-2_Rimefang",
+                BossName = "Rimefang", Requires = "2-1", RewardText = "VERDANT SEED #2",
+                Color = new Color(0.75f, 0.9f, 1f),
+            },
+            new LevelInfo
+            {
+                Id = "2-3", Title = "Clockwood", Kind = "clockwork forest world", Chapter = 2,
+                PlanetScene = "Planet_2-3_Clockwood", ArenaScene = "Arena_2-3_TickTock",
+                BossName = "Tick-Tock Mantis", Requires = "2-2", RewardText = "VERDANT SEED #3",
+                Color = new Color(1f, 0.75f, 0.35f),
+            },
+            new LevelInfo
+            {
+                Id = "2F", Title = "The Withered Crown", Kind = "the Reach's dying world-tree", Chapter = 2,
+                PlanetScene = "Planet_2F_WitheredCrown", ArenaScene = "Arena_2F_WiltKing",
+                BossName = "Wilt King", Requires = "2-3", RewardText = "THE EVERGREEN HEART",
+                IsFinale = true, Color = new Color(0.55f, 1f, 0.45f),
+            },
         };
 
-        /// <summary>The three main planets (each gives a Power Core).</summary>
-        public static int MainLevelCount => All.Length - 1;
+        /// <summary>Chapter 1's three main planets (each gives a Power Core).</summary>
+        public static int MainLevelCount => MainLevelsIn(1);
+
+        /// <summary>The main (non-finale) planets of one chapter.</summary>
+        public static int MainLevelsIn(int chapter)
+        {
+            int n = 0;
+            foreach (LevelInfo l in All) if (l.Chapter == chapter && !l.IsFinale) n++;
+            return n;
+        }
 
         public static int TotalShards => All.Length * ShardsPerLevel;
+
+        /// <summary>Star-shards a chapter holds (3 per level).</summary>
+        public static int ShardsIn(int chapter)
+        {
+            int n = 0;
+            foreach (LevelInfo l in All) if (l.Chapter == chapter) n += ShardsPerLevel;
+            return n;
+        }
+
+        /// <summary>The first unlocked, uncleared level of one chapter (where its story continues), or null.</summary>
+        public static LevelInfo CurrentIn(int chapter)
+        {
+            foreach (LevelInfo l in All)
+                if (l.Chapter == chapter && IsUnlocked(l.Id) && GameFlow.Instance != null && !GameFlow.Instance.IsCleared(l.Id)) return l;
+            return null;
+        }
 
         public static LevelInfo Get(string id)
         {

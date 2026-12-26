@@ -323,7 +323,10 @@ namespace BloomBeyond.EditorTools
 
         public static void Save(UnityEngine.SceneManagement.Scene scene, string path)
         {
-            // Every side-view level gets its biome's Blender kit laid out around it (see EnvironmentDresser).
+            // Round off every cylinder and give islands / pads / stones a hand-made outline (see OrganicGround),
+            // then lay the biome's Blender kit around it (see EnvironmentDresser), which follows those outlines.
+            int rounded = OrganicGround.Apply();
+            Debug.Log($"[Bloom Beyond] {System.IO.Path.GetFileNameWithoutExtension(path)}: rounded / reshaped {rounded} shapes");
             EnvironmentDresser.Dress(System.IO.Path.GetFileNameWithoutExtension(path));
             EditorSceneManager.SaveScene(scene, path);
         }

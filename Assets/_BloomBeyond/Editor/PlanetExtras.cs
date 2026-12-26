@@ -85,8 +85,58 @@ namespace BloomBeyond.EditorTools
         // 1-1 GLIMMERMARSH: FIREFLY FEN (east of the landing isle)
         // =====================================================================
 
+        // ---------------- Side-quest doors (always open: the fights can be replayed) ----------------
+
+        /// <summary>Glimmermarsh, Fen Isle: the way down to the Sunken Dojo, and a frog who points it out.</summary>
+        private static void SunkenDojoDoor(Transform w)
+        {
+            Transform x = Empty("Side Quest: The Sunken Dojo", w, Vector3.zero).transform;
+            P.SideQuestDoor(x, new Vector3(20f, 0f, -2f), 0f, "SideQuest_SunkenDojo", "Climb down to the Sunken Dojo", "THE SUNKEN DOJO  (side quest)",
+                            Mat("Dojo_Stone", new Color(0.3f, 0.33f, 0.3f), 0.15f), Glow("Dojo_Rune", new Color(0.4f, 2.2f, 1.8f)), "dojo-entrance");
+            P.ReturnSpawn(x, "dojo-return", new Vector3(20f, 0.1f, -5.5f), 180f);
+            P.Npc(Models.Species.Frog, x, new Vector3(17.2f, 0f, -4.2f), 120f, "Old Croaker", new Color(0.6f, 1f, 0.7f), new[]
+            {
+                "Shh! You'll scare the fish. ...Not that there are any fish.",
+                "See that mossy doorway? It goes down to a sunken dojo. The Old Bullfrog Hermit lives there.",
+                "Something sour haunts the water down there. Calm it, and the hermit says its gift will make your bloom charge faster.",
+            });
+        }
+
+        /// <summary>Cinder-4, the crater's west wall: the forge knights' proving ground (The Iron Duel).</summary>
+        private static void IronDuelDoor(Transform w)
+        {
+            Transform x = Empty("Side Quest: The Iron Duel", w, Vector3.zero).transform;
+            P.SideQuestDoor(x, new Vector3(-35.6f, 0f, 6f), 90f, GauntletBuilder.IronDuel.Scene, "Enter the Iron Duel", "THE IRON DUEL  (side quest)",
+                            Mat("Ember_Slag", new Color(0.12f, 0.1f, 0.1f), 0.45f), Glow("Ember_Crack", new Color(3f, 1.1f, 0.2f)));
+            P.ReturnSpawn(x, GauntletBuilder.IronDuel.ReturnSpawn, new Vector3(-31.6f, 0.1f, 6f), 90f);
+            P.Npc(Models.Species.Nomad, x, new Vector3(-33f, 0f, 10.5f), 200f, "Forgemaster Tuff", new Color(1f, 0.65f, 0.35f), new[]
+            {
+                "Name's Tuff. Forgemaster, back when the forge was hot.",
+                "That old door in the rim leads to the forge knights' proving ground: the Iron Duel.",
+                "Win it, and I'll forge you EMBER KNUCKLES. Your L hits harder, and cracking armor sends out a shockwave.",
+                "Fair warning: the Iron Marshal's armor laughs at fists. Bring your L.",
+            });
+        }
+
+        /// <summary>Whisper-Ring, the Landing Isle's west edge: the wind knights' trial (The Sky Gauntlet).</summary>
+        private static void SkyGauntletDoor(Transform w)
+        {
+            Transform x = Empty("Side Quest: The Sky Gauntlet", w, Vector3.zero).transform;
+            P.SideQuestDoor(x, new Vector3(-6.9f, 0f, 0f), 90f, GauntletBuilder.SkyGauntlet.Scene, "Take on the Sky Gauntlet", "THE SKY GAUNTLET  (side quest)",
+                            Mat("Ring_Stone", new Color(0.78f, 0.76f, 0.85f), 0.3f), Glow("Festival_Wind", new Color(1.4f, 2.8f, 2.6f)));
+            P.ReturnSpawn(x, GauntletBuilder.SkyGauntlet.ReturnSpawn, new Vector3(-3.6f, 0.1f, 0f), 90f);
+            P.Npc(Models.Species.Bird, x, new Vector3(-4.6f, 0f, 3f), 140f, "Wing-Captain Aria", new Color(0.7f, 0.9f, 1f), new[]
+            {
+                "Wing-Captain Aria, of the wind knights. You look like you could use a challenge.",
+                "That door leads up to the Sky Gauntlet: three trials, and then me.",
+                "Clear it and I'll give you the GOLDEN SEED CORE. Your Bloom Gauge will hold a second burst.",
+                "I'll be waiting at the top. Don't keep me waiting, sprout!",
+            });
+        }
+
         public static void Glimmermarsh(Transform w)
         {
+            SunkenDojoDoor(w);
             Material moss = Mat("Marsh_MossTop", new Color(0.4f, 0.66f, 0.4f), 0.15f);
             Material mud = Mat("Marsh_Mud", new Color(0.13f, 0.2f, 0.17f), 0.2f);
             Material wood = Mat("Marsh_Post", new Color(0.3f, 0.24f, 0.2f), 0.2f);
@@ -176,7 +226,7 @@ namespace BloomBeyond.EditorTools
             Lore(w, new Vector3(-26f, 0f, 0.5f), 120f, "Bandit Graffiti", new Color(1f, 0.5f, 0.4f),
                  "\"GROGG WOZ ERE\"", "\"Lanterns = SHINY = OURS\"", "(Someone has drawn a very rude frog.)");
             Lore(x, new Vector3(35f, 0f, -13f), 270f, "Fisher's Note", Gold,
-                 "Gone fishing. The big Gloops take two extra hits.", "Pro tip: stomp the big ones, then bounce right onto the next one. Hold Space to bounce higher.");
+                 "Gone fishing. The big Gloops are tougher: they take an extra stomp.", "Pro tip: stomp the big ones, then bounce right onto the next one. Hold Space to bounce higher.");
             Chest(w, new Vector3(18.5f, 0f, 23.5f), 210f, "1-1:chest:grove", 10, false, null, "Mossy chest");
             P.Npc(Models.Species.Frog, x, new Vector3(21f, 0f, -10f), 330f, "Lulu", new Color(0.9f, 0.7f, 1f), new[]
             {
@@ -192,6 +242,7 @@ namespace BloomBeyond.EditorTools
 
         public static void Cinder4(Transform w)
         {
+            IronDuelDoor(w);
             Material sand = Mat("Cinder_Sand", new Color(0.62f, 0.42f, 0.32f), 0.15f);
             Material basalt = Mat("Cinder_Basalt", new Color(0.18f, 0.14f, 0.14f), 0.3f);
             Material cliff = Mat("Cinder_Cliff1", new Color(0.45f, 0.26f, 0.2f), 0.1f);
@@ -313,6 +364,7 @@ namespace BloomBeyond.EditorTools
 
         public static void WhisperRing(Transform w)
         {
+            SkyGauntletDoor(w);
             Material grass = Mat("Ring_Grass", new Color(0.5f, 0.8f, 0.55f), 0.2f);
             Material stone = Mat("Ring_Stone", new Color(0.78f, 0.76f, 0.85f), 0.3f);
             Material cloud = Mat("Cloud_White", new Color(0.97f, 0.97f, 1f), 0.1f);

@@ -75,7 +75,11 @@ namespace BloomBeyond.Core
             Hud.CloseMenu();
 
             Log($"new game: moves [{string.Join(", ", flow.Data.unlockedMoves)}]");
-            yield return TestRoomPhase1();
+            // BB_ONLY="1-2,1-3": a shorter tour of just those planets (and the ending), skipping the test room, shop and cold open.
+            string only = Environment.GetEnvironmentVariable("BB_ONLY");
+            bool partial = !string.IsNullOrEmpty(only);
+            if (partial) Log($"partial tour: {only}");
+            if (!partial) yield return TestRoomPhase1();
 
             yield return Go(Levels.GalaxyScene, 3f);
             Log($"galaxy: dialogue active {Dialogue.Active}, planets {FindObjectsByType<Galaxy.PlanetNode>().Length}");
@@ -83,12 +87,13 @@ namespace BloomBeyond.Core
             Dialogue.Finish();
             yield return new WaitForSecondsRealtime(0.5f);
             yield return Capture("02_galaxy");
-            yield return TestShop();
+            if (!partial) yield return TestShop();
 
-            yield return TestColdOpen();
+            if (!partial) yield return TestColdOpen();
 
             foreach (LevelInfo level in Levels.All)
             {
+                if (partial && Array.IndexOf(only.Split(','), level.Id) < 0) continue;
                 yield return TestPlanet(level);
                 if (level.Id == "1-2") yield return TestEmberPass();
                 yield return TestGauntlets(level);
@@ -100,13 +105,40 @@ namespace BloomBeyond.Core
             yield return Capture("90_galaxy_after");
             Dialogue.Finish();
 
-            yield return Go(Levels.EndingScene, 7f);
-            yield return Capture("95_ending");
-            yield return new WaitForSecondsRealtime(1f);
-            Dialogue.Finish();
-            yield return new WaitForSecondsRealtime(14f);
-            yield return Capture("96_ending_credits");
-            Log($"ending: menu open {Hud.MenuOpen}");
+            // Chapter 2 in the tour: its own galaxy map (the warp gate back) and its own ending.
+            bool ch2 = !partial ? false : Array.Exists(only.Split(','), id => Levels.Get(id) != null && Levels.Get(id).Chapter == 2);
+            if (ch2)
+            {
+                Galaxy.GalaxyMap.ArrivingByWarp = true;
+                yield return Go(Levels.GalaxyScene2, 3f);
+                var gates = FindObjectsByType<Galaxy.WarpGate>();
+                Log($"galaxy ch2: planets {FindObjectsByType<Galaxy.PlanetNode>().Length} (4), warp gates {gates.Length} (1), seeds {flow.VerdantSeeds}, hearts {flow.MaxHearts}, dialogue {Dialogue.Active}");
+                yield return Capture("91_galaxy_ch2");
+                Dialogue.Finish();
+                yield return new WaitForSecondsRealtime(0.5f);
+                yield return Capture("92_galaxy_ch2_after");
+                yield return Go(Levels.EndingScene2, 7f);
+                yield return Capture("93_ending_ch2");
+                Dialogue.Finish();
+                yield return new WaitForSecondsRealtime(12f);
+                yield return Capture("94_ending_ch2_credits");
+                yield return new WaitForSecondsRealtime(24f);
+                Log($"ending ch2: menu open {Hud.MenuOpen}");
+                Hud.CloseMenu();
+            }
+
+            // A chapter 2 tour stops at its own ending (the chapter 1 ending is checked by the full tour).
+            if (!ch2)
+            {
+                yield return Go(Levels.EndingScene, 7f);
+                yield return Capture("95_ending");
+                yield return new WaitForSecondsRealtime(1f);
+                Dialogue.Finish();
+                yield return new WaitForSecondsRealtime(12f);
+                yield return Capture("96_ending_credits");
+                yield return new WaitForSecondsRealtime(24f);   // The rest of the credits roll (7 cards), then THE END.
+                Log($"ending: menu open {Hud.MenuOpen}");
+            }
 
             Log($"DONE. errors: {errors.Count}");
             var all = new List<string>(report) { "", "---- errors ----" };
@@ -160,7 +192,8 @@ namespace BloomBeyond.Core
             Dialogue.Finish();
             GameFlow.Instance.InputLocked = false;
             PlanetStage stage = PlanetStage.Instance;
-            var door = FindAnyObjectByType<FightDoor>();
+            FightDoor door = null;   // Cinder-4 has several fight doors now (the Iron Duel side quest too): pick the pass.
+            foreach (FightDoor d in FindObjectsByType<FightDoor>(FindObjectsInactive.Include)) if (d.FightScene == Levels.EmberPassScene) door = d;
             GameObject maze = GameObject.Find("The Ember Maze");
             Log($"1-2 maze: maze pieces {(maze != null ? maze.transform.childCount : 0)}, pass door {door != null}, done already {door?.Done} (False)");
             if (door == null || stage == null) yield break;
@@ -276,7 +309,13 @@ namespace BloomBeyond.Core
             var g = FindAnyObjectByType<Level.Gauntlet>();
             var player = FindAnyObjectByType<PlayerController2D>();
             Log($"{fightScene}: landed in {SceneManager.GetActiveScene().name}, director {g != null}, waves {g?.Waves.Length}, done before {wasDone}");
-            if (g == null || player == null) { Log($"{fightScene}: ERROR no gauntlet"); yield break; }
+            if (g == null || player == null)
+            {
+                // Rival duels and the Sunken Dojo are not gauntlets (the dojo has its own test): loading them is the check here.
+                bool other = fightScene.StartsWith("Duel_") || fightScene == "SideQuest_SunkenDojo";
+                Log(other ? $"{fightScene}: not a gauntlet, loaded OK" : $"{fightScene}: ERROR no gauntlet");
+                yield break;
+            }
             var combat = player.GetComponent<PlayerCombat>();
             player.Health.Invincible = true;
             yield return Advance(() => !Dialogue.Active, 10f);
@@ -363,9 +402,90 @@ namespace BloomBeyond.Core
             FightDoor back = null;
             foreach (FightDoor d in FindObjectsByType<FightDoor>(FindObjectsInactive.Include, FindObjectsSortMode.None)) if (d.FightScene == fightScene) back = d;
             var stage = PlanetStage.Instance;
-            Log($"{fightScene}: back in {SceneManager.GetActiveScene().name} at {stage?.Player.transform.position}, door done {back?.Done} (True), door hidden {back != null && !back.gameObject.activeInHierarchy} (True)");
+            string quest = fightScene == GauntletScenes.IronDuel ? SideQuests.IronDuel : fightScene == GauntletScenes.SkyGauntlet ? SideQuests.SkyGauntlet : null;
+            if (quest == null)
+                Log($"{fightScene}: back in {SceneManager.GetActiveScene().name} at {stage?.Player.transform.position}, door done {back?.Done} (True), door hidden {back != null && !back.gameObject.activeInHierarchy} (True)");
+            else
+            {
+                SideQuestInfo info = SideQuests.Get(quest);
+                Log($"{fightScene}: back in {SceneManager.GetActiveScene().name} at {stage?.Player.transform.position}, side quest {SideQuests.Status(quest)} (Completed), upgrade {PlayerUpgrades.Name(info.Reward)} {PlayerUpgrades.Has(info.Reward)} (True), door still open {back != null && back.gameObject.activeInHierarchy} (True)");
+            }
             yield return Capture(fightScene + "_e_back");
+            if (quest != null) yield return TestSideQuestRematch(level, fightScene, quest);
         }
+
+        /// <summary>
+        /// A side-quest gauntlet played a second time: it must be open again (a rematch), give no second reward, and
+        /// the upgrade won the first time must work: Ember Knuckles' shockwave (Iron Duel), two stored bursts (Sky Gauntlet).
+        /// </summary>
+        private IEnumerator TestSideQuestRematch(LevelInfo level, string fightScene, string quest)
+        {
+            yield return Go(level.PlanetScene, 2.5f);
+            Dialogue.Finish();
+            FightDoor door = null;
+            foreach (FightDoor d in FindObjectsByType<FightDoor>(FindObjectsInactive.Include, FindObjectsSortMode.None)) if (d.FightScene == fightScene) door = d;
+            if (door == null || !door.gameObject.activeInHierarchy) { Log($"{fightScene} rematch: ERROR the side-quest door is gone"); yield break; }
+            door.Enter();
+            yield return null;
+            while (SceneLoader.Busy) yield return null;
+            yield return new WaitForSecondsRealtime(1.5f);
+            var g = FindAnyObjectByType<Level.Gauntlet>();
+            var player = FindAnyObjectByType<PlayerController2D>();
+            if (g == null || player == null) { Log($"{fightScene} rematch: ERROR no gauntlet"); yield break; }
+            var combat = player.GetComponent<PlayerCombat>();
+            player.Health.Invincible = true;
+            yield return Advance(() => !Dialogue.Active, 10f);
+            Log($"{fightScene} rematch: open again {!g.Won && g.Waves[0].State != Level.AmbushGate.GateState.Cleared} (True)");
+            foreach (var gate in g.Waves)
+            {
+                PlaceAt(player, gate.transform.position.x);
+                yield return new WaitForSecondsRealtime(0.8f);
+                yield return Advance(() => !Dialogue.Active, 10f);
+                for (float t = 0f; t < 12f && gate.State != Level.AmbushGate.GateState.Cleared; t += 0.4f)
+                {
+                    foreach (var m in FindObjectsByType<Combat.Mobs.Mob>(FindObjectsSortMode.None))
+                        if (m.gameObject.activeInHierarchy && m != g.Champion && m.Health != null && !m.Health.IsDead) m.Health.ForceDamage(99, Team.Player);
+                    yield return new WaitForSecondsRealtime(0.4f);
+                }
+            }
+            PlaceAt(player, g.BossGate.transform.position.x);
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return Advance(() => g.Champion.gameObject.activeInHierarchy && !g.Busy && !Dialogue.Active, 20f);
+            if (quest == SideQuests.IronDuel && g.ChampionShell != null)
+            {
+                g.Champion.Stun(3f);
+                player.Teleport(new Vector3(g.Champion.transform.position.x - 2.4f, 0.05f, 0f), 1);
+                yield return new WaitForSecondsRealtime(0.3f);
+                int hp = g.Champion.Health.Current, waves = combat.EmberShockwaves;
+                combat.DevPerform(Skill.Heavy);
+                yield return new WaitForSecondsRealtime(0.7f);
+                Log($"{fightScene} rematch: Ember Knuckles: L cracked the armor {g.ShellCracked} (True), shockwaves {waves} -> {combat.EmberShockwaves} (more), Marshal HP {hp} -> {g.Champion.Health.Current} (lower)");
+            }
+            if (quest == SideQuests.SkyGauntlet)
+            {
+                BloomGauge gauge = combat.Gauge;
+                gauge.Add(999f);
+                float full = gauge.Value;
+                bool ready1 = gauge.Ready;
+                gauge.SpendBurst();
+                Log($"{fightScene} rematch: Golden Seed Core: gauge holds {full:0} (200), reserve after one burst {gauge.Value:0} (100), still ready {ready1 && gauge.Ready} (True)");
+                gauge.SpendAll();
+            }
+            int coins = GameFlow.Instance.Data.coins;
+            g.Champion.Health.ForceDamage(999, Team.Player);
+            yield return Advance(() => g.Won && !g.Busy, 20f);
+            Log($"{fightScene} rematch: won {g.Won}, quest still {SideQuests.Status(quest)} (Completed), exit open {g.ExitDoor != null && g.ExitDoor.gameObject.activeInHierarchy} (True)");
+            player.Health.Invincible = false;
+            if (g.ExitDoor == null) yield break;
+            g.ExitDoor.Enter();
+            yield return null;
+            while (SceneLoader.Busy) yield return null;
+            yield return new WaitForSecondsRealtime(2f);
+            Dialogue.Finish();
+            Log($"{fightScene} rematch: back in {SceneManager.GetActiveScene().name} at {PlanetStage.Instance?.Player.transform.position}");
+        }
+
+        private static class GauntletScenes { public const string IronDuel = "SideQuest_IronDuel", SkyGauntlet = "SideQuest_SkyGauntlet"; }
 
         private IEnumerator TestArena(LevelInfo level)
         {
@@ -381,6 +501,14 @@ namespace BloomBeyond.Core
 
             yield return new WaitForSecondsRealtime(7f);
             yield return Capture($"{level.Id}_e_fight");
+            {
+                var rs = boss.GetComponentsInChildren<Renderer>(false);
+                Bounds bb = rs.Length > 0 ? rs[0].bounds : new Bounds(boss.transform.position, Vector3.zero);
+                foreach (var r in rs) bb.Encapsulate(r.bounds);
+                Camera c = Camera.main;
+                Vector3 vp = c != null ? c.WorldToViewportPoint(bb.center) : Vector3.zero;
+                Log($"{level.Id} arena: boss at {boss.transform.position}, renderers {rs.Length}, bounds {bb.center} size {bb.size}, viewport {vp}");
+            }
             yield return new WaitForSecondsRealtime(7f);
             yield return Capture($"{level.Id}_f_fight");
             Log($"{level.Id} arena: boss HP {boss.Health.Current} after the bot's reflects ({reflects})");
@@ -1047,9 +1175,19 @@ namespace BloomBeyond.Core
 
         private IEnumerator Capture(string name)
         {
+            // End of frame only comes when something is drawn: never in a batch-mode editor, nor in a hidden or covered
+            // editor window. Give up on the picture after 2 s rather than stall the whole tour.
+            bool shot = false;
+            StartCoroutine(ShotAtEndOfFrame(name, () => shot = true));
+            for (float t = 0f; !shot && t < 2f; t += Time.unscaledDeltaTime) yield return null;
+            Log(shot ? $"shot {name}, fps ~{1f / Mathf.Max(0.0001f, Time.smoothDeltaTime):0}" : $"shot {name} skipped (nothing is being drawn)");
+        }
+
+        private IEnumerator ShotAtEndOfFrame(string name, Action done)
+        {
             yield return new WaitForEndOfFrame();
             ScreenCapture.CaptureScreenshot(Path.Combine(folder, $"{name}.png"));
-            Log($"shot {name}, fps ~{1f / Mathf.Max(0.0001f, Time.smoothDeltaTime):0}");
+            done();
         }
     }
 }

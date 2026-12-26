@@ -143,9 +143,11 @@ namespace BloomBeyond.Explore
         private bool BuildToon()
         {
             if (ImpactFx.GlowMaterial == null || !ToonCharacter.Available) return false;
-            anim = ToonCharacter.Spawn(transform, "Characters/SenseiAnimator", 1.95f, "Obsidian (toon)");
+            GameObject custom = ToonCharacter.CustomBody("Obsidian");   // His TRELLIS model, once it's rigged.
+            anim = ToonCharacter.Spawn(transform, "Characters/SenseiAnimator", 1.95f, custom != null ? "Obsidian (TRELLIS)" : "Obsidian (toon)", custom);
             if (anim == null) return false;
             body = anim.transform;
+            if (custom != null) { Extras(); return true; }   // Beard, brow, headband, sash and staff are in the model.
             ToonCharacter.Paint(anim,
                 ToonCharacter.Toon(new Color(0.66f, 0.62f, 0.6f), new Color(0.6f, 0.55f, 0.66f), Color.black, 0.5f, 0.006f),
                 ToonCharacter.Toon(new Color(0.25f, 0.07f, 0.02f), new Color(1f, 0.8f, 0.7f), new Color(1.3f, 0.36f, 0.07f), 0.3f, 0.004f));
@@ -179,8 +181,15 @@ namespace BloomBeyond.Explore
                 cracks[0] = RigKit.GlowPart("Lava Crack", chest, B, new Vector3(-0.06f, 0.05f, 0.12f), new Vector3(0.012f, 0.12f, 0.01f), Lava, new Vector3(0f, 0f, 25f));
                 cracks[1] = RigKit.GlowPart("Lava Crack", chest, B, new Vector3(0.07f, -0.04f, 0.12f), new Vector3(0.012f, 0.09f, 0.01f), Lava, new Vector3(0f, 0f, -30f));
             }
+            Extras();
+            return true;
+        }
 
-            ring = RigKit.GlowPart("Meditation Ring", transform, Y, new Vector3(0f, 0.03f, 0f), new Vector3(1.5f, 0.01f, 1.5f), Lava * 0.5f);
+        /// <summary>The meditation ring, the lesson marker and his ember light (every look).</summary>
+        private void Extras()
+        {
+            var B = PrimitiveType.Cube; var S = PrimitiveType.Sphere; var Y = PrimitiveType.Cylinder;
+            ring =RigKit.GlowPart("Meditation Ring", transform, Y, new Vector3(0f, 0.03f, 0f), new Vector3(1.5f, 0.01f, 1.5f), Lava * 0.5f);
             marker = RigKit.Joint("Lesson Marker", transform, new Vector3(0f, 2.45f, 0f));
             RigKit.GlowPart("Bar", marker, B, new Vector3(0f, 0.12f, 0f), new Vector3(0.09f, 0.3f, 0.09f), new Color(2.6f, 2f, 0.5f));
             RigKit.GlowPart("Dot", marker, S, new Vector3(0f, -0.13f, 0f), Vector3.one * 0.1f, new Color(2.6f, 2f, 0.5f));
@@ -193,7 +202,6 @@ namespace BloomBeyond.Explore
             l.range = 3.5f;
             l.intensity = 0.7f;
             l.shadows = LightShadows.None;
-            return true;
         }
 
         private void Play(string state) { if (anim != null) anim.CrossFadeInFixedTime(state, 0.1f); }

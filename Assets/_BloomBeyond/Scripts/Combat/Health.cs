@@ -35,6 +35,14 @@ namespace BloomBeyond.Combat
         /// <summary>Damage is multiplied by this (e.g. 2 while a boss is stunned).</summary>
         public float DamageMultiplier { get; set; } = 1f;
 
+        /// <summary>
+        /// Everything the player hits takes this share of the hit (0.8 = the player deals 20% less damage).
+        /// Hits are whole numbers, so the leftover fraction carries to the next hit: five 1-damage hits deal 4.
+        /// </summary>
+        public const float PlayerDamageScale = 0.8f;
+        private float playerCarry = 0.5f;   // Starts at a half, so the very first hit always deals at least 1.
+        private bool forced;
+
         /// <summary>Ignores all damage while true (dashing, cutscenes, dev god mode).</summary>
         public bool Invincible { get; set; }
 
@@ -57,7 +65,14 @@ namespace BloomBeyond.Combat
         {
             if (IsDead || IsInvulnerable || info.Source == team) return false;
 
-            int amount = Mathf.Max(1, Mathf.CeilToInt(info.Amount * DamageMultiplier));
+            int amount;
+            if (info.Source == Team.Player && !forced)
+            {
+                float raw = info.Amount * DamageMultiplier * PlayerDamageScale + playerCarry;
+                amount = Mathf.FloorToInt(raw);
+                playerCarry = raw - amount;
+            }
+            else amount = Mathf.Max(1, Mathf.CeilToInt(info.Amount * DamageMultiplier));
             Current = Mathf.Max(0, Current - amount);
             invulnerableUntil = Time.time + invulnerableSeconds;
 
@@ -108,7 +123,9 @@ namespace BloomBeyond.Combat
             invulnerableUntil = 0f;
             bool wasInvincible = Invincible;
             Invincible = false;
+            forced = true;   // Scripted / dev damage is exact: the player damage scale doesn't apply.
             TakeDamage(new DamageInfo { Amount = amount, Source = source, Direction = Vector2.up });
+            forced = false;
             Invincible = wasInvincible;
         }
     }

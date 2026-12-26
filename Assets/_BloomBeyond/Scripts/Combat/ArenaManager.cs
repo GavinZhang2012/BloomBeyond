@@ -47,7 +47,8 @@ namespace BloomBeyond.Combat
             {
                 if (!string.IsNullOrEmpty(continueScene)) return continueScene;
                 LevelInfo info = Levels.Get(levelId);
-                return info != null && info.IsFinale ? Levels.EndingScene : Levels.GalaxyScene;
+                if (info == null) return Levels.GalaxyScene;
+                return info.IsFinale ? Levels.EndingForChapter(info.Chapter) : info.GalaxyScene;
             }
         }
 
@@ -137,7 +138,9 @@ namespace BloomBeyond.Combat
             {
                 LevelInfo next = info != null ? Levels.Next(levelId) : null;
                 if (info == null) news = unlockText + "\n";
-                else if (next != null) news = (next.IsFinale ? "The way to the Hollow Core is open!" : $"{next.Label} ({next.Title}) unlocked!") + "\n";
+                else if (next != null && next.Chapter != info.Chapter) news = $"CHAPTER {next.Chapter} UNLOCKED: take the warp gate on the galaxy map!\n";
+                else if (next != null) news = (next.IsFinale ? $"The way to {next.Title} is open!" : $"{next.Label} ({next.Title}) unlocked!") + "\n";
+                if (info != null && info.Chapter == 2 && !info.IsFinale) news += "The seed takes root in you: +1 MAX HEART!\n";
                 if (info != null && !string.IsNullOrEmpty(info.RewardMove)) flow.UnlockMove(info.RewardMove);
                 foreach (Skill sk in PlayerSkills.All)
                     if (!hadSkill.Contains(sk) && PlayerSkills.Has(sk))
@@ -146,7 +149,7 @@ namespace BloomBeyond.Combat
             PlayerSkills.SandboxAll = sandbox;
 
             flow.InputLocked = true;
-            string title = info != null && info.IsFinale ? "THE HOLLOW CORE IS REKINDLED!" : $"{rewardTitle} ACQUIRED!";
+            string title = info != null && info.IsFinale ? (info.Chapter == 1 ? "THE HOLLOW CORE IS REKINDLED!" : "THE EVERGREEN HEART BEATS AGAIN!") : $"{rewardTitle} ACQUIRED!";
             Hud.Banner(title, news + "Press E to continue   ·   R to fight again", 0f, Hud.Gold);
         }
 
@@ -207,7 +210,7 @@ namespace BloomBeyond.Combat
             if (PlayerSkills.Has(Skill.Rush)) moves += "J rush (tap, reflects)   Down+J pogo   ";
             if (PlayerSkills.Has(Skill.KiBlast)) moves += "K shot (hold = beam)   ";
             if (PlayerSkills.Has(Skill.Heavy)) moves += "L heavy   ";
-            if (PlayerSkills.Has(Skill.Dash)) moves += "Shift flash-step (after L = chase)   ";
+            if (PlayerSkills.Has(Skill.Dash)) moves += PlayerSkills.Has(Skill.Heavy) ? "Shift flash-step (after L = chase)   " : "Shift flash-step   ";
             if (PlayerSkills.Has(Skill.Burst)) moves += "Hold I charge, tap I burst   ";
             else if (PlayerSkills.Has(Skill.Charge)) moves += "Hold I charge energy   ";
             if (PlayerSkills.Has(Skill.Ultimate)) moves += "; ultimate   ";
