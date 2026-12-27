@@ -565,7 +565,7 @@ namespace BloomBeyond.Combat
             var hitbox = go.AddComponent<Hitbox>();
             hitbox.Team = Team.Player;
             int thorn = Shop.Has(Shop.ThornSeeds) ? 1 : 0;
-            hitbox.Damage = (beam ? beamDamage : 1) + thorn;
+            hitbox.Damage = (beam ? beamDamage : 1) + thorn + (PlayerUpgrades.HasFrostbiteSeeds ? 1 : 0);
             hitbox.Knockback = beam ? 10f : 3f;
             var shot = go.AddComponent<Projectile>();
             shot.Configure(0f, false, radius, beam ? 0.9f : 0.6f, beam);
@@ -735,7 +735,8 @@ namespace BloomBeyond.Combat
         }
 
         /// <summary>Bloom per second while holding I (40% more with the Twin-Petal Charge upgrade).</summary>
-        public float ChargeRate => chargePerSecond * (PlayerUpgrades.HasTwinPetalCharge ? PlayerUpgrades.TwinPetalChargeBonus : 1f);
+        public float ChargeRate => chargePerSecond * (PlayerUpgrades.HasTwinPetalCharge ? PlayerUpgrades.TwinPetalChargeBonus : 1f)
+                                                   * (PlayerUpgrades.HasMainspringCoil ? PlayerUpgrades.MainspringCoilBonus : 1f);
 
         private bool devCharging;
 

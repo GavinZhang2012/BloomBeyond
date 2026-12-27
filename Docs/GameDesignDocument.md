@@ -239,7 +239,7 @@ Code: `Gauntlet.cs` (director), `Duelist.cs` (the new enemy), `GauntletBuilder.c
 | Planet | Story fight | Waves | Champion | What it guards |
 |---|---|---|---|---|
 | 1-1 | The Bandit Hideout | 3 (lookouts, the loot cave, **Mudjaw's revenge**) | **Snagtooth**, the Bandit's right hand (2-hit combos, dodges) | Lantern 3 (bandit cage) |
-| 1-2 | The Ember Pass (past the **Ember Maze**) | 2 (magma slimes) | **Clinker** the slag golem (shell: `L` only) | The slag wall in the middle of the canyon |
+| 1-2 | The Ember Pass (past the **Scorch Pit**) | 2 (magma slimes) | **Clinker** the slag golem (shell: `L` only) | The slag wall in the middle of the canyon |
 | 1-2 | The Scorch Camp | 3 (raiders, fire throwers, the hot springs) | **Captain Cinderclaw** (3-hit combos) | The palisade in front of the last boulder |
 | 1-3 | The Belfry | 3 (cadets, horn section, dancers) | **Rattatat**, the Squall's drummer (charger) | The east chime (storm cage) |
 | 1-3 | The Echo Gallery | 3 (echo guards, choir, the Duet) | **Diva Shrike** (combos, dodges) | The west chime |
@@ -253,8 +253,7 @@ something if they brought it a Power Core. Snagtooth, Cinderclaw and the Squall 
 reveals the voice is the **Hollow Warden**: once the bravest guardian of the Star-Heart, it grew afraid of the dark
 between the stars and started hoarding light. Corvus finally faces the Warden's army, which he once ran from.
 
-**Cinder-4's Ember Maze:** a 6×10 maze of cooled lava in the middle of the canyon. It's seeded, so it's always the same.
-Flint the nomad gives the "hand on the wall" tip, and the farthest dead end hides a star-shard.
+**Cinder-4's Scorch Pit** (replaced the old Ember Maze): where the canyon bows out into a ring, the Scorch Raiders dug a sunken fighting pit with stone benches, braziers and banners. Step in and walls of fire close both canyon mouths. Three waves of ember imps (3, 4, then 5) and the walls drop, and the Raiders' prize chest (30 coins) unlocks. Basalt columns on the east side climb to a star-shard. Code: CritterArena (reusable for any planet), built by PlanetBuilders.BuildScorchPit.
 
 ### Boss upgrades
 All three later bosses have more health, new attacks, and a **third phase** with a banner:
@@ -276,16 +275,40 @@ Each boss guards a **Verdant Seed**. Each seed is **+1 max heart**, and planting
 chapters play: `chapter2`, `planet_2-x`, `seed_1..3`. They use their own art (`Resources/Story/ch2_*`) when it exists,
 and fall back to chapter 1 pictures until then.
 
-| World | Planet (objective) | Story fight (unlocks the 3rd objective) | Boss |
+**The returning villain.** **King Grogg**, the Marsh-Toad Bandit from 1-1, is back as the Wilt King's **Royal
+Collector**. He takes every light in the Reach as a "toll", and his gang (Mudjaw, Snagtooth) runs toll gates. You beat
+his crew on Coralume, then fight him in a rematch duel on Frostveil. He starts to doubt the King and leaks hints on
+Clockwood. On the Crown the King **captures Corvus**, and Grogg turns: he tells you where Corvus is held, and in the
+Heartwood Gate both of them fight on your side. Cogsworth reveals that the Wilt King was once the Reach's Head
+Gardener, driven to hoarding by the clockwork crown that told him the Heart was growing old.
+
+Every objective on a planet is caged behind a story fight, the same as chapter 1, so each world has 2–3 fights.
+
+| World | Planet (objective) | Story fights (each opens one caged objective) | Boss |
 |---|---|---|---|
-| 2-1 Coralume | glowing reef atoll: find 3 **Moon Pearls** | Bilge Grotto (First Mate Barnacle) | **Captain Clawdette** (44 HP): bubble volleys (reflect to stun), claw-snap columns, armored shell spin (jump it), riptide waves + low sweep |
-| 2-2 Frostveil (Lumen's home) | floating snow islands: smash 3 **ice prisons** | Howling Den (Frost-Fang Alpha, ice armor) | **Rimefang** (50 HP): pounces, snowballs (reflect), icicle rain with a moving gap, alternating low/high frost breath, howl waves |
-| 2-3 Clockwood | clockwork forest: ring 3 **clock bells** | Gearworks (Foreman Sprocket) | **Tick-Tock Mantis** (56 HP, flies): gear toss (reflect), pendulum beams on the beat, scythe dive, marching clock-hand columns with one safe tick |
-| 2F The Withered Crown | inside the world-tree: plant 3 **Verdant Seeds** | Thorn Guard (Sir Bramblethorn, with Corvus): one fight frees all three root-beds | **Wilt King** (96 HP, flies): spore pods (reflect) + thorn pods (dodge), thorn slam waves, marching roots, bramble rush, vine cage with one gap |
+| 2-1 Coralume | glowing reef atoll: find 3 **Moon Pearls** | Collector's Toll (Snagtooth; Mudjaw and the toad gang return) · Bilge Grotto (First Mate Barnacle) | **Captain Clawdette** (44 HP): bubble volleys (reflect to stun), claw-snap columns, armored shell spin (jump it), riptide waves + low sweep |
+| 2-2 Frostveil (Lumen's home) | floating snow islands: smash 3 **ice prisons** | **Duel: King Grogg, the Royal Collector** (60 HP) · Black Ice Mine (Overseer Glaze, plate armor) · Howling Den (Frost-Fang Alpha, ice armor) | **Rimefang** (50 HP): pounces, snowballs (reflect), icicle rain with a moving gap, alternating low/high frost breath, howl waves |
+| 2-3 Clockwood | clockwork forest: ring 3 **clock bells** | Cuckoo Barracks (Drill-Sergeant Cuckoo) · Hour of Thorns (4 waves, Siege-Master Burr) · Gearworks (Foreman Sprocket) | **Tick-Tock Mantis** (56 HP, flies): gear toss (reflect), pendulum beams on the beat, scythe dive, marching clock-hand columns with one safe tick |
+| 2F The Withered Crown | inside the world-tree: plant 3 **Verdant Seeds** | In order (locked doors, `FightDoor.requiresFlag`): Thorn Guard (Root-Warden Gnarl) → Briar Prison (4 waves, Lady Nightshade; frees Corvus) → Heartwood Gate (4 waves, Sir Bramblethorn; Corvus and Grogg with you) | **Wilt King** (96 HP, flies): spore pods (reflect) + thorn pods (dodge), thorn slam waves, marching roots, bramble rush, vine cage with one gap |
+
+**The Royal Collector** (`RoyalCollector`, a `VerdantBoss` on the chapter 1 Toad King rig with a thorn crown, run by
+`RivalDuel`): bubble volleys (punch back to stun), a long tongue lash along the floor (jump it), heavy gold tax sacks
+(can't be reflected), an armored belly-slide that ends in a daze; phase 2 adds hop-slams with waves both ways; phase 3
+"The King's Due" is a sky-high belly flop onto a warned column.
+
+**Chapter 2 foes** (story fights, `GauntletBuilder.Verdant.cs`): **Bomber** (heavy lobs you must dodge), **Mender**
+(heals nearby foes; hit it mid-spell to interrupt), **Burster** (a spore bomb that runs at you and bursts; pop it from
+range), **Knight** (`Duelist.heavyArmor`: J and K always clank until an L breaks the armor), **Lancer** (3.6 reach,
+fast lunge). Chapter 2 waves have more HP and mix 3–4 of these.
+
+**Chapter 2 side quests** (replayable; the first win grants an upgrade): The Tide Trial (Coralume, Old Shellback →
+**Heartwood Bark**, +1 max heart), The Aurora Trial (Frostveil, Skater Sleet → **Frostbite Seeds**, K shots and beams
++1 damage), The Mainspring Trial (Clockwood, Tinker Ratchet → **Mainspring Coil**, I charges ×1.3, stacking with
+Twin-Petal).
 
 All four share `VerdantBoss` (`Scripts/Combat/Bosses/Chapter2/`): telegraphed zones, waves, reflect-to-stun, armored
 charges that end in a daze, and three phases. Builders: `Chapter2Planets`, `Chapter2Arenas`, `Chapter2Fights`,
-`Chapter2Models`, and `MenuScenes` (galaxy and ending by chapter). Menu: *Bloom Beyond → Rebuild Chapter 2*.
+`Chapter2Duels`, `Chapter2Models`, and `MenuScenes` (galaxy and ending by chapter). Menu: *Bloom Beyond → Rebuild Chapter 2*.
 
 ## 7b. Side quests and upgrades (optional, hard)
 There is one per planet. They **never block the main story**: nothing on the main path checks them. Each one
@@ -358,6 +381,121 @@ story checks a flag or the Star-Seed count, so nothing repeats or comes early.
 - **Fixed:** PIP's 2-core line didn't mention the `I` charge/burst that unlocks at the same moment. It does now.
 - **Still to do in Phase 2:** rename "Power Cores" to Star-Seeds; add the cold open, Corvus and the slides.
   Their flags are already defined.
+
+## 7d. The bridge between chapters (Grogg's thread)
+King Grogg's turn is seeded all through Chapter 1, so his return as the Royal Collector in Chapter 2 feels earned.
+- **Chapter 1 ending (Pip):** Grogg's mud-throne is empty. A stranger in a cloak of thorns gave him a crown.
+- **Post-credits stinger** (before *To be continued*): "Every light in the Reach, Collector..." / "Ribbit. As Your Majesty commands."
+- **Galaxy map, after the finale:** the gate switches on, and Grogg's tracks lead to it.
+- **Chapter 2 arrival:** Pip hears toad chatter about "the Collector" and links it to the empty throne.
+- **Old friends react** (`TalkNpc.laterLevel` / `latestLevel`). After `F`, and again after `2F`:
+  Croaka and Elder Ribbit (Grogg gone, then Grogg home and sorry-ish), Grumblestone (toad "tax" collectors
+  passed through), and Maestro Trill (Corvus flew through the gate).
+- **Chapter 2 ending:** Grogg retires from collecting and returns every lantern. Mudjaw carries them.
+
+## 7e. Performance (integrated GPUs)
+- **`GraphicsQuality`** (Settings → Graphics):
+  - Presets: Auto, Performance, Balanced and Quality.
+  - Auto picks Balanced on an integrated or low-VRAM GPU.
+  - Each preset sets render scale with FSR upscaling, shadow-map size, shadow distance and the per-object light limit.
+  - Builds get dynamic resolution that holds about 60 fps within the preset's range.
+  - The URP asset is cloned at runtime, so the asset on disk never changes.
+- **`StaticBatcher`** runs inside `ArenaKit.Save`, so it covers every generated scene:
+  - It marks every renderer with no script, rigidbody, animator or particle system up its parent chain as batching-static.
+  - Tiny props skip the shadow pass.
+
+## 7f. Look and feel pass (overnight polish)
+Each item notes where it lives in the code.
+- **Rounded edges** (`BevelCubes`, also in `ArenaKit.Save`): every primitive box is replaced by a cached bevelled mesh,
+  so ledges, steps and walls catch light on their edges instead of reading as raw cubes.
+- **Ground variation** (`Kit.Mat`): natural surfaces get a tiling value-noise base map, which breaks up large flat floors.
+  The surfaces are matched by name (grass, rock, sand, wood, ...).
+- **Water** (`BloomBeyond/Water` shader, `Kit.Water`):
+  - The colour shifts from deep to horizon with view angle, with a broad swell.
+  - Thin moving ripple glints show in drifting patches.
+  - It needs no depth texture, so it stays cheap on integrated GPUs.
+- **Fight doors** are carved stone arches with a swirling portal (`BloomBeyond/Portal` shader).
+- **Cages** have dark iron bars with a glowing rail instead of neon bars.
+- **Chapter 2 biome kits** (Blender: `Blender/env/kit2_build.py`, exported by `kit2_export.py`):
+  - **Reef** (Coralume): coral, anemones, giant clams, kelp.
+  - **Frost** (Frostveil): frosted pines, ice spires, moth lanterns.
+  - **Clock** (Clockwood): autumn oaks, brass gears, cuckoo houses, clock towers.
+  - **Crown** (Withered Crown): roots, thorns, bracket fungus, dead leaves.
+  - Every Chapter 2 planet and fight is dressed with its own kit; none reuse a Chapter 1 kit.
+- **Local villagers** (`PlanetKit.Tint`): Coralume's frogs are blue reef frogs, and Clockwood's birds are russet cuckoo-folk.
+  Without this they would look like Chapter 1's villagers.
+- **Modeled houses** (kit role `House`, placed with `EnvironmentDresser.PlaceKitPiece`, doors turned to the square):
+  - Coralume: spiral **conch cottages**.
+  - Frostveil: silk **cocoon huts** with moth lanterns.
+  - Cinder4 (Chapter 1): Rock Nomad **hide yurts** round the campfire.
+  - Whisper Ring and the Storm-Crow arena (Chapter 1): gnarled **blossom trees** in three pinks with petal sprigs
+    (Kit_Sky `Prop`), replacing the pink sphere on a stick.
+  - Each keeps its old primitive version as a fallback if the kit is missing.
+- **Boss arenas:**
+  - TickTock's great clock has a real face: minute ticks, a chapter ring, a sunburst and spade hands. Its brass rim
+    used to z-fight the face into a flat disc.
+  - Rimefang's pines are the modeled frosted pines, with warm-left / aurora-right lighting so the pale boss reads.
+- **The Wilt King** (finale boss) is a sculpted Blender model (Kit_Crown `Boss` piece) placed by `Chapter2Models.BuildWiltKing`:
+  - a tattered robe with a ragged hem, a root ribcage caging the stolen heart-light, a bark mask with deep sockets and a root beard;
+  - thorn pauldrons, long root arms ending in claw twigs, and an antler crown of dead branches on a tarnished gold band.
+  - Only the glowing mood parts (heart, eyes) are primitives, so his angry tell still works.
+- **Rimefang** is a sculpted shaggy frost wolf (Kit_Frost `Boss`) with a chest ruff, swept fur tufts, fangs, claws and a
+  bushy tail. His glowing eyes and seven-crystal ice mane stay primitive mood parts, so they flare when he's angry.
+- **Captain Clawdette** is a sculpted pirate hermit crab (Kit_Reef `Boss`): a banded spiral conch with a coral seam,
+  googly eye stalks, six jointed legs, one huge serrated claw and a tricorn hat with gold trim. Her three mood pearls sit
+  on the back of the shell (positions ray-cast in Blender).
+- **Tick-Tock** is a sculpted brass clockwork mantis (Kit_Clock `Boss`): a ringed abdomen with a steel stinger, a clock
+  face and wind-up key on its back, a triangular head with mandibles and antennae, serrated scythe blades and geared
+  knees. The glowing eyes and glassy wings stay primitives.
+- **2D fight scenes, second look pass** (every arena, duel, gauntlet, side-quest fight and the cold open, via `ArenaKit`):
+  - *Painted sky* (`BloomBeyond/SkyGradient`): one unlit quad on the arena camera replaces the flat clear colour. It has
+    a deeper zenith, a bright horizon band with faint haze streaks, and a sun glow (a faint moon on dark stages).
+  - *Grounded stage* (`BloomBeyond/VerticalShade`): a soft shadow fades in under the floor line, so the stage front
+    stops reading as a flat painted band.
+  - *God rays* (`ArenaKit.LightShaft` / `Shafts`, additive feathered quads): sunbeams through Storm-Crow's clouds,
+    Zephyra's sky and Kestrel's sunset; heat rising off the lava for the Magma Beetle, Ember Pass and Brakka; violet
+    light in the Hollow Warden's chamber; underwater rays in the Sunken Dojo; moonbeams over Clawdette's lagoon;
+    green-gold light through the Wilt King's hollow trunk; warm window shafts across Tick-Tock's clock. Gauntlets
+    tile theirs along the whole scrolling level.
+  - *Real backdrops where it was flat*: the Wilt King's trunk interior is the sculpted Crown bark-wall kit (it was 18
+    plain boxes with straight seams). Tick-Tock's tower got a curved Clockwood kit wall with four lit arched windows
+    (the void behind the clock used to show through). Rimefang's aurora is soft green/violet curtains hanging into
+    view (it used to be hard glowing cubes above the camera).
+  - *Colour grade* (all scenes, 3D too): subtle split toning, with cool shadows and warm highlights. It's baked into
+    URP's LUT, so it's free on integrated GPUs.
+- **Explore camera vs. wall skins** (`OrbitCamera`): the wall sphere-cast (radius 0.45) now stops 0.6 m short, keeping
+  the lens about 1 m off any wall collider. Decorative cliff skins stand up to 0.7 m proud of their colliders, so before
+  this the camera could sit *inside* one. On 1-2 that happened right at the spawn, and the skin's lava-glow inner faces
+  showed as a huge flat yellow slab.
+- **Boss strike flashes** (`BossZone`): the hit flash decays fast and stays close to the real hit area. Before, it was a
+  solid HDR slab that bloomed to white for the whole active window and hid both the boss and the player.
+- **Portal shader:** crisp spiral ribbons, inward-rushing rings and drifting sparkles instead of a soft smear.
+
+### Island cleanup pass
+- **Hero props kit** (Kit_Props.fbx, from Blender/env/props_build.py): a modeled treasure chest with a hinged lid, a lore tablet, a rune monolith, a cracked boulder, mossy, basalt and marble rocks, and mangrove, blossom and charred trees. Chests, lore stones, rune stones and boulders use them on every planet; the old primitive looks are only a fallback.
+- **Less clutter:** the auto-dresser places a third of the cover, a quarter of the scatter, sparser wall-foot pieces and no floating orbs. Random reeds, glowshrooms, kelp, cogs, grey ball rocks and frozen mid-air leaves were replaced by a few hand-placed hero trees and rocks.
+- **Spread-out islands:** 1-1, 2-1 and 2-2 no longer overlap into one blob. IslandLayout.Spread moves each island and everything on it, and plank-and-rope bridges (PlanetKit.Bridge) join them.
+- **Whisper-Ring islets:** five small islands you can reach by cloud puffs. The Range (ki targets on posts), the Lookout (a chest and a telescope), the Hermit (Old Zephyr and a chest), the Bell (the First Bell and a lore tablet) and the Cargo islet (the barge's spilled crates and a chest). The sky ring of beads is pushed high and far, and ring-course hoops only show during a run.
+- Ki targets with nothing under them stand on posts instead of hanging in the air.
+
+## 7g. New concepts
+- **Bloom Rank** (`Gauntlet.AwardRank`): every gauntlet fight is graded S / A / B / C on time, hits taken and knockouts.
+  - Grade bonus: S +15, A +8, B +4, C +1 coins.
+  - The best rank is saved per fight, and the fight door shows it ("best rank: A"). Replaying for an S is optional mastery.
+- **Bloom Trail** (`BloomTrail`): once a planet is healed, flowers spring up where Pip walks and wilt after a few seconds.
+  You can see the world healing under your own feet.
+- **Chapter 2 extras** (`Chapter2Extras`): each Chapter 2 planet gets what Chapter 1's planets have in `PlanetExtras`.
+
+  | Planet | New area | Critter | Hunt / gather | Puzzle and range |
+  |---|---|---|---|---|
+  | Coralume | Tidepool Shallows | Snapper (reef crab) | Shellmonger Brine / Lamplighter Mossa's lanterns | Tide-stone runes, gull's-nest ledge |
+  | Frostveil | Frozen Pond | Frostbeetle | Sergeant Croakley / Wickkeeper Ember's wicks | Aurora Loop ring run, icicle targets |
+  | Clockwood | Tinker's Yard | Cogbug (wind-up beetle) | Clocksmith Tally / Maestro Trill's whistles | Chime-stone runes, pendulum targets |
+  | Withered Crown | (none) | Thornling | Mudjaw, a toad who quit Grogg | (none) |
+
+  - **Chapter link:** the Chapter 1 friends (Mossa, Croakley, Trill) followed Pip through the gate.
+  - **Story trail:** the Collector's dropped paperwork (Toll Notice, Ledger, Tax Receipt, Crown Receipt) leads from
+    "K. G." to Grogg, then to the Thorned One (the Wilt King), then to the small print that gives away the frogs' home.
 
 ## 8. Progression and HUD
 - **Star-Seeds** (renamed from v2's "Power Cores"): one per world. Each unlocks the next planet, two grant

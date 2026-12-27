@@ -177,9 +177,46 @@ namespace BloomBeyond.Combat.Mobs
 
         protected virtual void OnStunned() { }
 
+        // ---------------- Poise (champions can't be juggled forever) ----------------
+
+        /// <summary>
+        /// Hits in a row (within PoiseWindow) that it takes before it shrugs them off: 0 = never (ordinary foes).
+        /// Gauntlet champions get some, so mashing J can't keep them knocked about and dodging: at that many hits they
+        /// brace (no knockback for a moment) and strike straight back (subclasses read Countering).
+        /// </summary>
+        public int Poise { get; set; }
+        /// <summary>Braced after a poise break: knockback doesn't move it, and it attacks at once.</summary>
+        public bool Countering => Time.time < counterUntil;
+        public const float PoiseWindow = 2.5f, CounterTime = 1.4f;
+        private float counterUntil, poiseWindowStart = -10f;
+        private int poiseHits;
+
+        /// <summary>Counts a hit toward the poise break; true while braced (the hit doesn't knock it back).</summary>
+        private bool PoiseHit()
+        {
+            if (Poise <= 0 || Health.IsDead) return false;
+            if (Countering) return true;
+            if (Time.time - poiseWindowStart > PoiseWindow) { poiseWindowStart = Time.time; poiseHits = 0; }
+            if (++poiseHits < Poise) return false;
+            poiseHits = 0;
+            counterUntil = Time.time + CounterTime;
+            Sfx.Play(SfxType.Clank, 0.55f, 0.8f);   // A "you've had your turn" clang.
+            OnCounter();
+            return true;
+        }
+
+        /// <summary>A poise break just happened (a subclass can flash its tell or shout).</summary>
+        protected virtual void OnCounter() { }
+
         private void OnDamaged(DamageInfo info)
         {
             Sfx.Play(SfxType.Hit, 0.35f);
+            if (PoiseHit())
+            {
+                squash = new Vector2(1.08f, 0.94f);   // Braced: a flinch, but no knockback or hop.
+                if (info.Reflected) Stun(2f);
+                return;
+            }
             float push = info.Knockback * knockbackTaken;
             velocity = new Vector2(info.Direction.x * push, Grounded || velocity.y < 3f ? 4f : velocity.y);
             squash = new Vector2(1.25f, 0.8f);

@@ -8,7 +8,7 @@ using BloomBeyond.UI;
 namespace BloomBeyond.Level
 {
     /// <summary>
-    /// Cinder-4's Ember Pass: a 2D side fight in the middle of the canyon, reached through the lava maze.
+    /// Cinder-4's Ember Pass: a 2D side fight in the middle of the canyon, reached past the Scorch Pit.
     /// The Magma Beetle "hatched" a slag golem, CLINKER, out of cooled lava to guard the only tunnel through.
     ///   1. A wave of magma slimes.
     ///   2. A second, bigger wave (with a Big Magma Slime).
@@ -88,7 +88,7 @@ namespace BloomBeyond.Level
             yield return new WaitForSeconds(1.4f);
             yield return Say(Galaxy.GalaxyMap.Pip, Hud.Sky, new[]
             {
-                "We made it through the maze! This tunnel cuts right through the middle of the canyon.",
+                "We made it past the Scorch Pit! This tunnel cuts right through the middle of the canyon.",
                 "Uh-oh. Something's bubbling in here. Lots of somethings. Get ready!",
             });
         }

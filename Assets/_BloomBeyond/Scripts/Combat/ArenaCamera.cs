@@ -67,18 +67,31 @@ namespace BloomBeyond.Combat
         {
             if (cam == null || baseSize <= 0f) return Vector2.zero;
             float z = Mathf.Max(1f, zoom);
+            // Arena fights: keep the boss on screen too. When the two are far apart, ease the zoom out so both fit.
+            Transform foe = sideScroll ? null : Foe();
+            if (foe != null && target != null)
+            {
+                float need = Mathf.Abs(foe.position.x - target.position.x) * 0.5f + 3f;   // Half-width that fits both + a margin.
+                float needH = Mathf.Abs(foe.position.y + FoeTop - target.position.y) * 0.5f + 2f;   // Fliers: half-height for both.
+                float fitZ = Mathf.Clamp(Mathf.Min(baseSize * cam.aspect / need, baseSize / needH), 1f, z);
+                fightZ = Mathf.Lerp(fightZ <= 0f ? fitZ : fightZ, fitZ, 1f - Mathf.Exp(-3f * dt));
+                z = fightZ;
+            }
+            else fightZ = 0f;
             cam.orthographicSize = baseSize / z;
             if (z <= 1.001f || target == null) { zoomStarted = false; return Vector2.zero; }
 
             float spareH = baseSize - baseSize / z;   // How far the small view can slide inside the original one.
             float spareW = spareH * cam.aspect;
-            // Horizontal: center on the player (plus look-ahead) within the original frame around wantedX.
+            // Horizontal: center on the player (plus look-ahead), or between the player and the boss, within the original frame.
             float face = 0f;
             var player = target.GetComponent<PlayerController2D>();
             if (player != null) face = player.Facing;
-            float x = Mathf.Clamp(target.position.x + face * 0.8f - (basePosition.x + wantedX), -spareW, spareW);
-            // Vertical: keep the player a bit below center, within the frame.
-            float wantY = Mathf.Clamp(target.position.y + zoomFocusHeight - basePosition.y, -spareH, spareH);
+            float focusX = foe != null ? (target.position.x + foe.position.x) * 0.5f : target.position.x + face * 0.8f;
+            float x = Mathf.Clamp(focusX - (basePosition.x + wantedX), -spareW, spareW);
+            // Vertical: keep the player a bit below center (or halfway up to a flying boss), within the frame.
+            float focusY = foe != null ? Mathf.Max(target.position.y + zoomFocusHeight, (target.position.y + foe.position.y + FoeTop) * 0.5f) : target.position.y + zoomFocusHeight;
+            float wantY = Mathf.Clamp(focusY - basePosition.y, -spareH, spareH);
             if (!zoomStarted) { zoomY = wantY; zoomX = x; zoomStarted = true; }
             float k = 1f - Mathf.Exp(-smoothing * 1.5f * dt);
             zoomY = Mathf.Lerp(zoomY, wantY, k);
@@ -87,6 +100,22 @@ namespace BloomBeyond.Combat
         }
 
         private float zoomX;
+        private float fightZ;
+        private Boss boss;
+        private float bossLookAt = -1f;
+        private const float FoeTop = 2f;   // Frame roughly the boss's body, not just its feet.
+
+        /// <summary>The living boss in this scene (looked up now and then), or null.</summary>
+        private Transform Foe()
+        {
+            if ((boss == null || boss.Health == null) && Time.unscaledTime >= bossLookAt)
+            {
+                boss = FindAnyObjectByType<Boss>();
+                bossLookAt = Time.unscaledTime + 1f;
+            }
+            if (boss == null || boss.Health == null || boss.Health.IsDead || !boss.isActiveAndEnabled) return null;
+            return boss.transform;
+        }
 
         private void OnDestroy()
         {

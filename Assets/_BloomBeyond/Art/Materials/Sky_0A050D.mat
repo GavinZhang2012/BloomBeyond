@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!21 &2100000
+Material:
+  serializedVersion: 8
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Sky_0A050D
+  m_Shader: {fileID: 4800000, guid: 658cb31e97adf234f84260a1c2939322, type: 3}
+  m_Parent: {fileID: 0}
+  m_ModifiedSerializedProperties: 0
+  m_ValidKeywords: []
+  m_InvalidKeywords: []
+  m_LightmapFlags: 4
+  m_EnableInstancingVariants: 0
+  m_DoubleSidedGI: 0
+  m_CustomRenderQueue: -1
+  stringTagMap: {}
+  disabledShaderPasses: []
+  m_LockedProperties: 
+  m_SavedProperties:
+    serializedVersion: 3
+    m_TexEnvs: []
+    m_Ints: []
+    m_Floats:
+    - _GlowSize: 0.3
+    - _Haze: 0.03
+    - _HorizonWidth: 0.2
+    - _HorizonY: 0.43
+    m_Colors:
+    - _Bottom: {r: 0.09376, g: 0.0732, b: 0.09872, a: 1}
+    - _Glow: {r: 0.13552, g: 0.12452001, b: 0.11, a: 0.22}
+    - _GlowPos: {r: 0.72, g: 0.7, b: 0, a: 0}
+    - _Horizon: {r: 0.1936, g: 0.172, b: 0.1892, a: 1}
+    - _Top: {r: 0.024799999, g: 0.0139999995, b: 0.085, a: 1}
+  m_BuildTextureStacks: []
+  m_AllowLocking: 1

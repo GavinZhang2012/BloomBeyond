@@ -19,9 +19,10 @@ namespace BloomBeyond.UI
                 "Sound effects: " + GameSettings.Percent(GameSettings.SfxStep),
                 "Cinematic cutscenes: " + (GameSettings.Cinematics ? "ON" : "OFF"),
                 "Flashing effects: " + (GameSettings.ReduceFlashing ? "REDUCED" : "FULL"),
+                "Graphics: " + GraphicsQuality.Label(),
                 "Back",
             };
-            bool[] disabled = { false, !GameSettings.SoundOn, !GameSettings.SoundOn, false, false, false };
+            bool[] disabled = { false, !GameSettings.SoundOn, !GameSettings.SoundOn, false, false, false, false };
             Hud.ShowMenu("SETTINGS", "E / Enter changes a setting   ·   Esc goes back", items, i =>
             {
                 switch (i)
@@ -31,6 +32,7 @@ namespace BloomBeyond.UI
                     case 2: GameSettings.CycleSfx(); break;
                     case 3: GameSettings.ToggleCinematics(); break;
                     case 4: GameSettings.ToggleReduceFlashing(); break;
+                    case 5: GraphicsQuality.Cycle(); break;
                     default: onBack?.Invoke(); return;
                 }
                 Sfx.Play(SfxType.Select, 0.5f);   // A sample at the new effects volume.

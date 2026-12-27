@@ -17,7 +17,7 @@ namespace BloomBeyond.UI
         private void Update()
         {
             GameFlow flow = GameFlow.Instance;
-            if (flow == null || flow.Paused || Hud.MenuOpen || Dialogue.Active || SceneLoader.Busy) return;
+            if (flow == null || flow.Paused || Hud.MenuOpen || Hud.MenuJustClosed || Dialogue.Active || SceneLoader.Busy) return;   // (JustClosed: that Esc backed out of a menu.)
             if (!InputHelper.EscapePressed) return;
 
             string scene = SceneManager.GetActiveScene().name;

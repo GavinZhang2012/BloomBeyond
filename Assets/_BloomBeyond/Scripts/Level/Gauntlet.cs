@@ -72,6 +72,12 @@ namespace BloomBeyond.Level
         private bool retrying;
         private float nextShellHintAt;
 
+        // ---- Bloom Rank: how cleanly the fight went (time from the first wave, hearts lost, knockouts) ----
+        private float fightStart = -1f;
+        private int heartsLost, knockouts;
+        /// <summary>The rank earned this time ("S", "A", "B" or "C"), once won.</summary>
+        public string Rank { get; private set; } = "";
+
         private void Start()
         {
             GameFlow flow = GameFlow.Ensure();
@@ -84,6 +90,7 @@ namespace BloomBeyond.Level
             Hud.ShowCounters(true);
             Hud.ShowControls(ArenaManager.ControlsHint(), 14f);
             player.Health.Died += OnPlayerDied;
+            player.Health.Damaged += _ => { if (!Won) heartsLost++; };
 
             bool isSideQuest = !string.IsNullOrEmpty(sideQuest);
             if (isSideQuest) SideQuests.Start(sideQuest);
@@ -101,6 +108,7 @@ namespace BloomBeyond.Level
             for (int i = 0; i < waves.Length; i++)
             {
                 int k = i;
+                waves[k].Triggered += () => { if (fightStart < 0f) fightStart = Time.time; };
                 if (k < waveLines.Length && !string.IsNullOrEmpty(waveLines[k]))
                     waves[k].Triggered += () => StartCoroutine(Talk(Lines(waveLines[k]), true));
             }
@@ -110,6 +118,8 @@ namespace BloomBeyond.Level
                 // (The champion is switched off until its gate opens, so its own Awake hasn't run yet: ask for the component.)
                 if (champion != null && champion.TryGetComponent(out Health championHealth))
                     championHealth.Died += () => StartCoroutine(ChampionDown());
+                // A champion braces after this many hits in a row and strikes back, so mashing J can't juggle it forever.
+                if (champion != null) champion.Poise = ChampionPoise;
                 bossGate.Cleared += () => StartCoroutine(Victory());
             }
             if (championShell != null)
@@ -121,6 +131,9 @@ namespace BloomBeyond.Level
             Hud.SetObjective(objective);
             if (introLines.Length > 0) StartCoroutine(Intro());
         }
+
+        /// <summary>Hits in a row a champion takes before it braces and counters (a full J chain is 3, so the 4th).</summary>
+        public const int ChampionPoise = 4;
 
         private IEnumerator Intro()
         {
@@ -185,6 +198,7 @@ namespace BloomBeyond.Level
             bool rematch = !string.IsNullOrEmpty(sideQuest) && !reward;
             if (rematch) Hud.Banner("REMATCH WON!", "Still got it!", 3f, Hud.Gold);
             else Hud.Banner(victoryTitle, victorySubtitle, 3f, Hud.Gold);
+            AwardRank();
             if (reward)
             {
                 SideQuestInfo q = SideQuests.Get(sideQuest);
@@ -197,6 +211,47 @@ namespace BloomBeyond.Level
             if (!rematch) yield return Talk(victoryLines, false);
             Hud.SetObjective(exitObjective);
             Busy = false;
+        }
+
+        // ---------------- Bloom Rank ----------------
+
+        private static readonly string[] Ranks = { "S", "A", "B", "C" };
+        private static readonly int[] RankCoins = { 15, 8, 4, 1 };
+
+        /// <summary>
+        /// Grades the fight: S = quick, at most one heart lost, never knocked out. Par time scales with the waves.
+        /// Pays a coin bonus, and remembers the best rank per fight ("rank:&lt;flag&gt;:S") so rematches have a goal.
+        /// </summary>
+        private void AwardRank()
+        {
+            float seconds = fightStart < 0f ? 0f : Time.time - fightStart;
+            float par = 28f + 22f * (waves.Length + (bossGate != null ? 1 : 0));
+            int score = 0;   // 0 = S ... 3 = C
+            if (knockouts > 0) score += 2;
+            if (heartsLost > 1) score++;
+            if (heartsLost > 3) score++;
+            if (seconds > par) score++;
+            score = Mathf.Clamp(score, 0, 3);
+            Rank = Ranks[score];
+
+            string best = BestRank(doneFlag);
+            bool newBest = best == "" || System.Array.IndexOf(Ranks, best) > score;
+            if (newBest) StoryFlags.Set($"rank:{doneFlag}:{Rank}");
+            GameFlow flow = GameFlow.Instance;
+            flow.Data.coins += RankCoins[score];
+            flow.Save();
+            string line = $"BLOOM RANK {Rank}   ·   {Mathf.FloorToInt(seconds / 60f)}:{Mathf.FloorToInt(seconds % 60f):00}   ·   hits taken {heartsLost}" +
+                          (knockouts > 0 ? $"   ·   knocked out {knockouts}x" : "") + $"   ·   +{RankCoins[score]} coins" + (newBest && best != "" ? "   ·   NEW BEST!" : "");
+            Hud.Toast(line, score == 0 ? Hud.Gold : Hud.Mint);
+            if (score == 0) Sfx.Play(SfxType.Chime, 0.5f, 1.3f);
+            Debug.Log($"[Bloom Beyond] {doneFlag}: rank {Rank} ({seconds:0}s / par {par:0}s, hearts lost {heartsLost}, KOs {knockouts})");
+        }
+
+        /// <summary>The best rank ever earned in a fight ("" if never won).</summary>
+        public static string BestRank(string flag)
+        {
+            foreach (string r in Ranks) if (StoryFlags.Has($"rank:{flag}:{r}")) return r;
+            return "";
         }
 
         // ---------------- Talking ----------------
@@ -248,7 +303,7 @@ namespace BloomBeyond.Level
 
         private void OnPlayerDied()
         {
-            if (!retrying && !Won) StartCoroutine(Retry());
+            if (!retrying && !Won) { knockouts++; StartCoroutine(Retry()); }
         }
 
         private IEnumerator Retry()

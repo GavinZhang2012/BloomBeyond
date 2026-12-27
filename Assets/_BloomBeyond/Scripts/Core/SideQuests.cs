@@ -26,6 +26,9 @@ namespace BloomBeyond.Core
         public const string SunkenDojo = "sunken-dojo";
         public const string IronDuel = "iron-duel";
         public const string SkyGauntlet = "sky-gauntlet";
+        public const string TideTrial = "tide-trial";             // Chapter 2: Coralume.
+        public const string AuroraTrial = "aurora-trial";         // Chapter 2: Frostveil.
+        public const string MainspringTrial = "mainspring-trial"; // Chapter 2: Clockwood.
 
         public static readonly SideQuestInfo[] All =
         {
@@ -33,6 +36,9 @@ namespace BloomBeyond.Core
                                 Reward = Upgrade.TwinPetalCharge, Scene = "SideQuest_SunkenDojo" },
             new SideQuestInfo { Id = IronDuel, Name = "The Iron Duel", Planet = "1-2", Giver = "Forgemaster Tuff", Reward = Upgrade.EmberKnuckles, Scene = "SideQuest_IronDuel" },
             new SideQuestInfo { Id = SkyGauntlet, Name = "The Sky Gauntlet", Planet = "1-3", Giver = "Wing-Captain Aria", Reward = Upgrade.GoldenSeedCore, Scene = "SideQuest_SkyGauntlet" },
+            new SideQuestInfo { Id = TideTrial, Name = "The Tide Trial", Planet = "2-1", Giver = "Old Shellback", Reward = Upgrade.HeartwoodBark, Scene = "SideQuest_TideTrial" },
+            new SideQuestInfo { Id = AuroraTrial, Name = "The Aurora Trial", Planet = "2-2", Giver = "Skater Sleet", Reward = Upgrade.FrostbiteSeeds, Scene = "SideQuest_AuroraTrial" },
+            new SideQuestInfo { Id = MainspringTrial, Name = "The Mainspring Trial", Planet = "2-3", Giver = "Tinker Ratchet", Reward = Upgrade.MainspringCoil, Scene = "SideQuest_MainspringTrial" },
         };
 
         public static SideQuestInfo Get(string id) => Array.Find(All, q => q.Id == id);

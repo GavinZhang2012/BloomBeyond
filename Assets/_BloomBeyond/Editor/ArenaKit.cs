@@ -295,6 +295,8 @@ namespace BloomBeyond.EditorTools
             cam.clearFlags = CameraClearFlags.SolidColor;
             cam.backgroundColor = sky;
             go.AddComponent<AudioListener>();
+            SkyBackdrop(go.transform, sky, size);
+            StageShade(sky);
 
             var data = cam.GetUniversalAdditionalCameraData();
             data.renderPostProcessing = true;
@@ -302,6 +304,131 @@ namespace BloomBeyond.EditorTools
             data.antialiasingQuality = AntialiasingQuality.High;
 
             Add<ArenaCamera>(go, so => Ref(so, "target", player));
+        }
+
+        /// <summary>
+        /// A painted gradient sky behind every 2D stage, instead of the flat clear colour: a deeper zenith, a bright
+        /// horizon band with faint haze, and a soft sun (or, on dark stages, a faint moon) glow. One unlit quad parented
+        /// to the camera (so it rides along like an infinitely far sky), sized 1.6x the view so zoom-outs stay covered.
+        /// </summary>
+        private static void SkyBackdrop(Transform cam, Color sky, float size)
+        {
+            Shader sh = Shader.Find("BloomBeyond/SkyGradient");
+            if (sh == null) return;
+            float lum = sky.r * 0.3f + sky.g * 0.59f + sky.b * 0.11f;
+            Color top = new Color(sky.r * 0.62f, sky.g * 0.7f, Mathf.Min(1f, sky.b * 0.9f + 0.04f));
+            Color horizon = Color.Lerp(sky, new Color(1f, 0.97f, 0.92f), lum > 0.35f ? 0.42f : 0.16f);
+            Color bottom = Color.Lerp(sky, horizon, 0.35f);
+            Color glow = Color.Lerp(sky, new Color(1f, 0.93f, 0.8f), 0.6f) * (lum > 0.35f ? 0.75f : 0.22f);
+            string key = $"Sky_{Mathf.RoundToInt(sky.r * 255):X2}{Mathf.RoundToInt(sky.g * 255):X2}{Mathf.RoundToInt(sky.b * 255):X2}";
+            Material m = AssetDatabase.LoadAssetAtPath<Material>($"{Root}/Art/Materials/{key}.mat");
+            if (m == null) { m = new Material(sh); AssetDatabase.CreateAsset(m, $"{Root}/Art/Materials/{key}.mat"); }
+            m.shader = sh;
+            m.SetColor("_Top", top);
+            m.SetColor("_Horizon", horizon);
+            m.SetColor("_Bottom", bottom);
+            m.SetFloat("_HorizonY", 0.43f);
+            m.SetFloat("_HorizonWidth", 0.2f);
+            m.SetColor("_Glow", glow);
+            m.SetVector("_GlowPos", new Vector4(0.72f, 0.7f, 0f, 0f));
+            m.SetFloat("_GlowSize", 0.3f);
+            m.SetFloat("_Haze", lum > 0.35f ? 0.05f : 0.03f);
+            EditorUtility.SetDirty(m);
+            var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            q.name = "Sky Backdrop";
+            Object.DestroyImmediate(q.GetComponent<Collider>());
+            q.transform.SetParent(cam, false);
+            q.transform.localPosition = new Vector3(0f, 0f, 185f);   // Just inside the 200 m far plane.
+            float h = size * 2f * 1.6f;
+            q.transform.localScale = new Vector3(h * 1.78f, h, 1f);
+            var r = q.GetComponent<MeshRenderer>();
+            r.sharedMaterial = m;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+        }
+
+        /// <summary>
+        /// A soft shadow over the stage's front face: transparent at the floor line, fading to a dark tint of the sky
+        /// over ~4 m and staying there. Grounds the stage so its front stops reading as a flat painted band.
+        /// </summary>
+        private static void StageShade(Color sky)
+        {
+            Shader sh = Shader.Find("BloomBeyond/VerticalShade");
+            if (sh == null) return;
+            // Bright open-sky stages (cloud floors) get a light, sky-tinted shade; dark stages a deep one.
+            float lum = sky.r * 0.3f + sky.g * 0.59f + sky.b * 0.11f;
+            bool bright = lum > 0.35f;
+            string key = bright ? $"Stage_FrontShade_{Mathf.RoundToInt(sky.r * 255):X2}{Mathf.RoundToInt(sky.g * 255):X2}{Mathf.RoundToInt(sky.b * 255):X2}" : "Stage_FrontShade";
+            Material m = AssetDatabase.LoadAssetAtPath<Material>($"{Root}/Art/Materials/{key}.mat");
+            if (m == null) { m = new Material(sh); AssetDatabase.CreateAsset(m, $"{Root}/Art/Materials/{key}.mat"); }
+            m.shader = sh;
+            m.SetColor("_Color", bright ? new Color(sky.r * 0.45f, sky.g * 0.5f, sky.b * 0.65f, 0.3f) : new Color(0.05f, 0.04f, 0.07f, 0.72f));
+            m.SetFloat("_Power", 1.3f);
+            m.SetFloat("_Ramp", 0.33f);
+            EditorUtility.SetDirty(m);
+            var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            q.name = "Stage Front Shade";
+            Object.DestroyImmediate(q.GetComponent<Collider>());
+            q.transform.position = new Vector3(0f, -0.4f - 5.8f, -4.5f);   // Top edge at y -0.4, 11.6 m tall.
+            q.transform.localScale = new Vector3(400f, 11.6f, 1f);   // Long scrolling gauntlets never reach its ends.
+            var r = q.GetComponent<MeshRenderer>();
+            r.sharedMaterial = m;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+        }
+
+        /// <summary>
+        /// A soft additive god ray: brightest at 'top', fading out along its length, with feathered sides. Tilt leans
+        /// it (degrees, + leans the bottom to the right). Several overlapping ones read as light pouring through a gap.
+        /// </summary>
+        public static GameObject LightShaft(Transform parent, Vector3 top, float width, float length, float tilt, Color color, float strength = 0.22f)
+        {
+            Shader sh = Shader.Find("BloomBeyond/VerticalShade");
+            if (sh == null) return null;
+            string key = $"Shaft_{Mathf.RoundToInt(color.r * 255):X2}{Mathf.RoundToInt(color.g * 255):X2}{Mathf.RoundToInt(color.b * 255):X2}_{Mathf.RoundToInt(strength * 100)}";
+            Material m = AssetDatabase.LoadAssetAtPath<Material>($"{Root}/Art/Materials/{key}.mat");
+            if (m == null) { m = new Material(sh); AssetDatabase.CreateAsset(m, $"{Root}/Art/Materials/{key}.mat"); }
+            m.shader = sh;
+            m.SetColor("_Color", new Color(color.r, color.g, color.b, strength));
+            m.SetFloat("_Power", 1.6f);
+            m.SetFloat("_Ramp", 1f);
+            m.SetFloat("_SoftSides", 1f);
+            m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", (float)BlendMode.One);
+            EditorUtility.SetDirty(m);
+            var q = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            q.name = "Light Shaft";
+            Object.DestroyImmediate(q.GetComponent<Collider>());
+            q.transform.SetParent(parent, false);
+            // Flipped (Z 180) so the quad's bright end (uv.y = 0) sits at the top; pivot moved so 'top' is the top edge.
+            Quaternion rot = Quaternion.Euler(0f, 0f, 180f + tilt);
+            q.transform.position = top + rot * new Vector3(0f, length / 2f, 0f);
+            q.transform.rotation = rot;
+            q.transform.localScale = new Vector3(width, length, 1f);
+            var r = q.GetComponent<MeshRenderer>();
+            r.sharedMaterial = m;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+            return q;
+        }
+
+        /// <summary>
+        /// A spread of god rays across the stage (x -16..16 around xCenter), behind the fight plane at depth 'z'. 'lean' tilts them
+        /// (+ = bottoms to the right). fromBelow flips them into heat / glow rising off lava or a lit floor.
+        /// </summary>
+        public static void Shafts(Transform parent, int seed, Color color, float lean, int count, float strength, float z = 9f, bool fromBelow = false, float xCenter = 0f)
+        {
+            var rng = new System.Random(seed);
+            for (int i = 0; i < count; i++)
+            {
+                float x = xCenter + Mathf.Lerp(-16f, 16f, (i + 0.5f) / count) + (float)(rng.NextDouble() - 0.5) * 3f;
+                float w = 1.8f + (float)rng.NextDouble() * 2.6f;
+                float len = 14f + (float)rng.NextDouble() * 6f;
+                float s = strength * (0.6f + (float)rng.NextDouble() * 0.6f);
+                float tilt = lean + (float)(rng.NextDouble() - 0.5) * 6f;
+                if (fromBelow) LightShaft(parent, new Vector3(x, -1f, z), w, len * 0.6f, 180f + tilt, color, s);
+                else LightShaft(parent, new Vector3(x, 13.5f, z), w, len, tilt, color, s);
+            }
         }
 
         public static ArenaManager Manager(string levelId, PlayerController2D player, Combat.Boss boss, Transform core, Vector3 coreTarget, bool grantDash = false)
@@ -326,8 +453,11 @@ namespace BloomBeyond.EditorTools
             // Round off every cylinder and give islands / pads / stones a hand-made outline (see OrganicGround),
             // then lay the biome's Blender kit around it (see EnvironmentDresser), which follows those outlines.
             int rounded = OrganicGround.Apply();
-            Debug.Log($"[Bloom Beyond] {System.IO.Path.GetFileNameWithoutExtension(path)}: rounded / reshaped {rounded} shapes");
+            int bevelled = BevelCubes.Apply();
+            Debug.Log($"[Bloom Beyond] {System.IO.Path.GetFileNameWithoutExtension(path)}: rounded / reshaped {rounded} shapes, bevelled {bevelled} boxes");
             EnvironmentDresser.Dress(System.IO.Path.GetFileNameWithoutExtension(path));
+            int batched = StaticBatcher.Apply(out int shadowless);
+            Debug.Log($"[Bloom Beyond] {System.IO.Path.GetFileNameWithoutExtension(path)}: static-batched {batched} renderers, {shadowless} tiny props without shadows");
             EditorSceneManager.SaveScene(scene, path);
         }
     }

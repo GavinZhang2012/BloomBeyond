@@ -35,7 +35,7 @@ namespace BloomBeyond.EditorTools
             new Entry(ColdOpenBuilder.ScenePath, ColdOpenBuilder.Build),   // First landing on 1-1: ambush, Corvus, training.
             new Entry(PlanetBuilders.Path11, PlanetBuilders.BuildGlimmermarsh),
             new Entry(PlanetBuilders.Path12, PlanetBuilders.BuildCinder4),
-            new Entry(EmberPassBuilder.ScenePath, EmberPassBuilder.Build),   // Cinder-4's mid-level fight (past the lava maze).
+            new Entry(EmberPassBuilder.ScenePath, EmberPassBuilder.Build),   // Cinder-4's mid-level fight (past the Scorch Pit).
             // Story fights (Gauntlets) entered from the planets through fight doors.
             G(GauntletBuilder.Hideout), G(GauntletBuilder.ScorchCamp),
             G(GauntletBuilder.Belfry), G(GauntletBuilder.Gallery), G(GauntletBuilder.Overture),
@@ -59,6 +59,10 @@ namespace BloomBeyond.EditorTools
             new Entry(Chapter2Planets.Path23, Chapter2Planets.BuildClockwood),
             new Entry(Chapter2Planets.Path2F, Chapter2Planets.BuildWitheredCrown),
             G(Chapter2Fights.Grotto), G(Chapter2Fights.Den), G(Chapter2Fights.Gearworks), G(Chapter2Fights.ThornGuard),
+            G(Chapter2Fights.Toll), G(Chapter2Fights.IceMine), G(Chapter2Fights.Barracks), G(Chapter2Fights.Siege),
+            G(Chapter2Fights.Briar), G(Chapter2Fights.Heartwood),
+            new Entry(Chapter2Duels.PathCollector, Chapter2Duels.BuildRoyalCollector),   // King Grogg returns (Frostveil's west floe).
+            G(Chapter2Fights.TideTrial), G(Chapter2Fights.AuroraTrial), G(Chapter2Fights.MainspringTrial),   // Chapter 2 side quests.
             new Entry(Chapter2Arenas.Path21, Chapter2Arenas.BuildClawdette),
             new Entry(Chapter2Arenas.Path22, Chapter2Arenas.BuildRimefang),
             new Entry(Chapter2Arenas.Path23, Chapter2Arenas.BuildTickTock),
@@ -163,7 +167,7 @@ namespace BloomBeyond.EditorTools
 
         [MenuItem("Bloom Beyond/Rebuild One Scene/Story: 1-1 Cold Open", priority = 43)] private static void R13() => Build(true, "Story_1-1_ColdOpen");
         [MenuItem("Bloom Beyond/Rebuild One Scene/Fight: 1-2 Ember Pass", priority = 44)] private static void R14() => Build(true, "Fight_1-2_EmberPass");
-        [MenuItem("Bloom Beyond/Rebuild One Scene/Planet: 1-2 Cinder-4 (maze)", priority = 45)] private static void R15() => Build(true, "Planet_1-2_Cinder4");
+        [MenuItem("Bloom Beyond/Rebuild One Scene/Planet: 1-2 Cinder-4 (Scorch Pit)", priority = 45)] private static void R15() => Build(true, "Planet_1-2_Cinder4");
 
         /// <summary>Opens Cinder-4's Ember Pass fight (building it first if needed). Then press Play.</summary>
         [MenuItem("Bloom Beyond/Open Fight: 1-2 Ember Pass", priority = 24)]
@@ -195,6 +199,8 @@ namespace BloomBeyond.EditorTools
 
         public const string Chapter2Scenes = "GalaxyMap,GalaxyMap_Ch2,Planet_2-1_Coralume,Planet_2-2_Frostveil,Planet_2-3_Clockwood,Planet_2F_WitheredCrown," +
             "Fight_2-1_BilgeGrotto,Fight_2-2_HowlingDen,Fight_2-3_Gearworks,Fight_2F_ThornGuard," +
+            "Fight_2-1_CollectorsToll,Fight_2-2_BlackIceMine,Fight_2-3_CuckooBarracks,Fight_2-3_HourOfThorns,Fight_2F_BriarPrison,Fight_2F_HeartwoodGate," +
+            "Duel_2-2_RoyalCollector,SideQuest_TideTrial,SideQuest_AuroraTrial,SideQuest_MainspringTrial," +
             "Arena_2-1_Clawdette,Arena_2-2_Rimefang,Arena_2-3_TickTock,Arena_2F_WiltKing,Ending,Ending_Ch2";
 
         [MenuItem("Bloom Beyond/Rebuild Chapter 2 (the Verdant Reach)", priority = 2)]

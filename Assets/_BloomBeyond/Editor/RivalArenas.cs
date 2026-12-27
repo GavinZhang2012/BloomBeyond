@@ -95,6 +95,7 @@ namespace BloomBeyond.EditorTools
                 Prim(PrimitiveType.Cube, "Forge Pillar", t, new Vector3(s * 13.6f, 4f, 1f), new Vector3(2f, 8f, 2f), brick);
             }
             Transform b = Empty("Backdrop", null, Vector3.zero).transform;
+            ArenaKit.Shafts(b, 97, new Color(1f, 0.45f, 0.15f), 0f, 6, 0.09f, 9f, true);   // Heat rising off the forge pits.
             Prim(PrimitiveType.Cube, "Forge Back Wall", b, new Vector3(0f, 6f, 9f), new Vector3(40f, 14f, 1f), brick);
             NoShadow(Prim(PrimitiveType.Cylinder, "Great Furnace", b, new Vector3(0f, 4f, 7.5f), new Vector3(8f, 4f, 3f), slag));
             NoShadow(Prim(PrimitiveType.Cube, "Furnace Mouth (cold)", b, new Vector3(0f, 2.6f, 5.95f), new Vector3(3.2f, 1.8f, 0.1f), coal));
@@ -169,6 +170,7 @@ namespace BloomBeyond.EditorTools
             for (int i = 0; i < 16; i++)
                 NoShadow(Prim(PrimitiveType.Cube, "Ribbon", t, new Vector3(-12f + i * 1.6f, 8f - Mathf.Sin(i / 15f * Mathf.PI) * 1.4f, 1.5f), new Vector3(1f, 0.1f, 0.05f), i % 2 == 0 ? wind : pink));
             Transform b = Empty("Backdrop", null, Vector3.zero).transform;
+            ArenaKit.Shafts(b, 171, new Color(1f, 0.97f, 0.88f), 18f, 6, 0.15f, 12f);   // Sunbeams through the high clouds.
             var rng = new System.Random(33);
             for (int i = 0; i < 18; i++)
                 NoShadow(Prim(PrimitiveType.Sphere, "Far Cloud", b, new Vector3(-50f + i * 6f, -2f + (float)rng.NextDouble() * 6f, 20f + (float)rng.NextDouble() * 20f), new Vector3(9f, 4f, 6f), cloud));
@@ -236,6 +238,7 @@ namespace BloomBeyond.EditorTools
                 NoShadow(Prim(PrimitiveType.Cube, "Crate Light", ledge.transform, new Vector3(0f, -0.2f, -0.41f), new Vector3(2.8f, 0.06f, 0.02f), cyan));
             }
             Transform b = Empty("Backdrop", null, Vector3.zero).transform;
+            ArenaKit.Shafts(b, 238, new Color(1f, 0.75f, 0.55f), 25f, 6, 0.15f, 12f);   // Low sunset rays.
             Rot(Prim(PrimitiveType.Cylinder, "Broken Mast", b, new Vector3(-7f, 5f, 9f), new Vector3(0.5f, 6f, 0.5f), wood), 0f, 0f, 16f);
             Rot(Prim(PrimitiveType.Cylinder, "Yard Arm", b, new Vector3(-6.2f, 8.2f, 8.9f), new Vector3(0.25f, 2.6f, 0.25f), wood), 0f, 0f, 100f);
             NoShadow(Rot(Prim(PrimitiveType.Cube, "Torn Sail", b, new Vector3(-6.3f, 6.6f, 8.7f), new Vector3(3.6f, 2.8f, 0.05f), Mat("Barge_Sail", new Color(0.82f, 0.78f, 0.7f), 0.1f)), 0f, 0f, 10f));

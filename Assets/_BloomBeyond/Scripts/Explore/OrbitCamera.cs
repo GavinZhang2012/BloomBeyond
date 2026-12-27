@@ -81,11 +81,13 @@ namespace BloomBeyond.Explore
             Quaternion rot = Quaternion.Euler(pitch, yaw, 0f);
             Vector3 back = rot * Vector3.back;
 
-            // Don't go through walls: stop just in front of whatever is in the way.
+            // Don't go through walls: stop well in front of whatever is in the way. The decorative rock skins on cliff
+            // walls stand up to ~0.7 m proud of the wall's collider, so keep the lens ~1 m off it (sphere 0.45 + 0.6),
+            // or the camera ends up inside a skin and sees its inner (lava-glow) faces as a flat slab.
             float want = distance;
-            if (Physics.SphereCast(pivot, 0.3f, back, out RaycastHit hit, distance, obstacles, QueryTriggerInteraction.Ignore)
+            if (Physics.SphereCast(pivot, 0.45f, back, out RaycastHit hit, distance, obstacles, QueryTriggerInteraction.Ignore)
                 && hit.collider.GetComponentInParent<ExplorePlayer>() == null)
-                want = Mathf.Max(1.2f, hit.distance - 0.1f);
+                want = Mathf.Max(1.2f, hit.distance - 0.6f);
             currentDistance = want < currentDistance ? want : Mathf.Lerp(currentDistance, want, 1f - Mathf.Exp(-4f * dt));
 
             transform.position = pivot + back * currentDistance;

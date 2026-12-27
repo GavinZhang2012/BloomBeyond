@@ -60,6 +60,7 @@ namespace BloomBeyond.Core
             PlayerPrefs.SetInt(FlashKey, reduceFlashing ? 1 : 0);
             PlayerPrefs.Save();
             Music.Refresh();
+            Ambience.Refresh();
         }
     }
 }

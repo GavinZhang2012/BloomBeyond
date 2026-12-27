@@ -169,6 +169,12 @@ namespace BloomBeyond.Combat.Rigs
                 st.Look = FolkLook.Moth; st.Size = 0.95f;
                 st.Skin = new Color(0.95f, 0.95f, 0.98f); st.Cloth = new Color(0.8f, 0.75f, 1f); st.Trim = new Color(0.8f, 0.8f, 0.95f); st.Glow = new Color(0.8f, 1.8f, 3f);
             }
+            // Per-planet looks: a builder can leave hidden "Tint Skin" / "Tint Cloth" / "Tint Trim" markers on the body
+            // (PlanetKit.Tint) so e.g. Clockwood's cuckoo-folk don't wear the Whisper Ring artists' pink and purple.
+            Transform ts = FolkRig.FindDeep(body, "Tint Skin"), tc = FolkRig.FindDeep(body, "Tint Cloth"), tt = FolkRig.FindDeep(body, "Tint Trim");
+            if (ts != null) st.Skin = FolkRig.ColorOf(ts, st.Skin);
+            if (tc != null) st.Cloth = FolkRig.ColorOf(tc, st.Cloth);
+            if (tt != null) st.Trim = FolkRig.ColorOf(tt, st.Trim);
             return st;
         }
 

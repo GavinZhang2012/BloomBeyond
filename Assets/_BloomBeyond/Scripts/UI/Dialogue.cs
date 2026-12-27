@@ -64,7 +64,7 @@ namespace BloomBeyond.UI
 
         private void ShowLine()
         {
-            Hud.ShowDialogue(speaker, lines[index], color);
+            Hud.ShowDialogue(speaker, TouchControls.Reword(lines[index]), color);   // (Phones: key names become button names.)
             if (chimes)
             {
                 float[] scale = { 1f, 1.122f, 1.26f, 1.335f, 1.498f, 1.682f };

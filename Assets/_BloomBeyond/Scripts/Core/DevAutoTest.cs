@@ -79,6 +79,20 @@ namespace BloomBeyond.Core
             string only = Environment.GetEnvironmentVariable("BB_ONLY");
             bool partial = !string.IsNullOrEmpty(only);
             if (partial) Log($"partial tour: {only}");
+            if (partial && Array.Exists(only.Split(','), id => Levels.Get(id) != null && Levels.Get(id).Chapter == 2))
+            {
+                // A Chapter 2-only tour stands in for a player who has finished Chapter 1: they always know every
+                // Chapter 1 move (L Vanish Strike from the Rock Nomads, etc.), so grant them like real progress would.
+                foreach (Skill s in PlayerSkills.All) PlayerSkills.Unlock(s);
+                Log($"ch2 tour: chapter 1 moves granted [{string.Join(", ", flow.Data.unlockedMoves)}]");
+            }
+            else if (partial && Array.IndexOf(only.Split(','), "1-1") < 0)
+            {
+                // A Chapter 1 tour that skips 1-1 stands in for a player who cleared it: they earned L (Vanish Strike)
+                // there, and the armored foes on 1-2 and 1-3 need it.
+                PlayerSkills.Unlock(Skill.Heavy);
+                Log("partial tour: L granted (stands in for clearing 1-1)");
+            }
             if (!partial) yield return TestRoomPhase1();
 
             yield return Go(Levels.GalaxyScene, 3f);
@@ -122,7 +136,7 @@ namespace BloomBeyond.Core
                 Dialogue.Finish();
                 yield return new WaitForSecondsRealtime(12f);
                 yield return Capture("94_ending_ch2_credits");
-                yield return new WaitForSecondsRealtime(24f);
+                for (float waited = 0f; waited < 45f && !Hud.MenuOpen; waited += 0.5f) yield return new WaitForSecondsRealtime(0.5f);
                 Log($"ending ch2: menu open {Hud.MenuOpen}");
                 Hud.CloseMenu();
             }
@@ -136,7 +150,9 @@ namespace BloomBeyond.Core
                 Dialogue.Finish();
                 yield return new WaitForSecondsRealtime(12f);
                 yield return Capture("96_ending_credits");
-                yield return new WaitForSecondsRealtime(24f);   // The rest of the credits roll (7 cards), then THE END.
+                // The rest of the credits roll (7 cards), then THE END. With chapter 2 unlocked a stinger ("Meanwhile,
+                // beyond the warp gate...") plays first and the menu becomes TO BE CONTINUED, so wait for it (up to 45 s).
+                for (float waited = 0f; waited < 45f && !Hud.MenuOpen; waited += 0.5f) yield return new WaitForSecondsRealtime(0.5f);
                 Log($"ending: menu open {Hud.MenuOpen}");
             }
 
@@ -161,6 +177,14 @@ namespace BloomBeyond.Core
                 if (c.name.Contains("Shard")) shards++; else coins++;
             Log($"{level.Id} planet: objective {stage.Progress}/{stage.Required}, open {stage.Open}, coins {coins}, shards {shards}, " +
                 $"npcs {FindObjectsByType<TalkNpc>().Length}, player {(stage.Player != null ? stage.Player.transform.position.ToString() : "MISSING")}");
+            {
+                // The explore extras (PlanetExtras / Chapter2Extras): critters by kind, quests, chests, rune puzzles.
+                var kinds = new Dictionary<string, int>();
+                foreach (var c in FindObjectsByType<ExploreCritter>()) { string k = c.Type.ToString(); kinds[k] = kinds.TryGetValue(k, out int n) ? n + 1 : 1; }
+                string ks = ""; foreach (var kv in kinds) ks += $"{kv.Key} x{kv.Value} ";
+                Log($"{level.Id} extras: critters [{ks.Trim()}], quest givers {FindObjectsByType<QuestGiver>().Length}, quest items {FindObjectsByType<QuestItem>().Length}, " +
+                    $"chests {FindObjectsByType<TreasureChest>().Length}, rune puzzles {FindObjectsByType<RunePuzzle>().Length}");
+            }
             yield return Capture($"{level.Id}_a_planet");
 
             // Walk-test: does the player stand on solid ground at the spawn?
@@ -194,18 +218,31 @@ namespace BloomBeyond.Core
             PlanetStage stage = PlanetStage.Instance;
             FightDoor door = null;   // Cinder-4 has several fight doors now (the Iron Duel side quest too): pick the pass.
             foreach (FightDoor d in FindObjectsByType<FightDoor>(FindObjectsInactive.Include)) if (d.FightScene == Levels.EmberPassScene) door = d;
-            GameObject maze = GameObject.Find("The Ember Maze");
-            Log($"1-2 maze: maze pieces {(maze != null ? maze.transform.childCount : 0)}, pass door {door != null}, done already {door?.Done} (False)");
+            var pit = FindAnyObjectByType<CritterArena>();
+            Log($"1-2 pit: arena {pit != null}, maze gone {GameObject.Find("The Ember Maze") == null}, pass door {door != null}, done already {door?.Done} (False)");
             if (door == null || stage == null) yield break;
 
-            // A look into the maze from its entrance.
+            // A look into the Scorch Pit from the canyon, then a full round: walls of fire, three waves of imps.
             stage.Player.Teleport(new Vector3(-1.5f, 0.2f, 31.4f), 0f);
             yield return new WaitForSecondsRealtime(1.5f);
-            Log($"1-2 maze: at the entrance, grounded {stage.Player.Grounded}");
-            yield return Capture("1-2_m_maze");
-            stage.Player.Teleport(new Vector3(1.5f, 0.2f, 47f), 0f);
-            yield return new WaitForSecondsRealtime(1.2f);
-            yield return Capture("1-2_m_maze_inside");
+            Log($"1-2 pit: at the mouth, grounded {stage.Player.Grounded}, round running {pit?.Running} (False)");
+            yield return Capture("1-2_m_pit");
+            if (pit != null)
+            {
+                stage.Player.Teleport(pit.transform.position + new Vector3(0f, 0.3f, -3f), 0f);
+                yield return new WaitForSecondsRealtime(3.2f);
+                GameObject wall = GameObject.Find("Fire Wall South");
+                Log($"1-2 pit: inside, grounded {stage.Player.Grounded}, running {pit.Running}, fire wall up {wall != null && wall.activeInHierarchy}, wave {pit.Wave + 1}, imps {pit.Alive.Count}");
+                yield return Capture("1-2_m_pit_fight");
+                for (float t = 0f; t < 60f && !pit.Won; t += 0.5f)
+                {
+                    foreach (ExploreCritter c in new List<ExploreCritter>(pit.Alive)) if (c != null) c.Strike(c.transform.position + Vector3.back, 99);
+                    yield return new WaitForSecondsRealtime(0.5f);
+                }
+                wall = GameObject.Find("Fire Wall South");
+                Log($"1-2 pit: won {pit.Won} (True), fire wall down {wall == null || !wall.activeInHierarchy} (True)");
+                yield return Capture("1-2_m_pit_won");
+            }
 
             // Smash boulder 1 (it must still be smashed after the trip into the pass).
             Breakable first = null;
@@ -301,6 +338,7 @@ namespace BloomBeyond.Core
             foreach (FightDoor d in FindObjectsByType<FightDoor>(FindObjectsInactive.Include, FindObjectsSortMode.None)) if (d.FightScene == fightScene) door = d;
             if (door == null) { Log($"{fightScene}: ERROR no door on the planet"); yield break; }
             bool wasDone = door.Done;
+            Log($"{fightScene}: door unlocked {door.Unlocked}");
             door.gameObject.SetActive(true);
             door.Enter();
             yield return null;
@@ -309,6 +347,36 @@ namespace BloomBeyond.Core
             var g = FindAnyObjectByType<Level.Gauntlet>();
             var player = FindAnyObjectByType<PlayerController2D>();
             Log($"{fightScene}: landed in {SceneManager.GetActiveScene().name}, director {g != null}, waves {g?.Waves.Length}, done before {wasDone}");
+            var duel = FindAnyObjectByType<Combat.Rivals.RivalDuel>();
+            if (g == null && duel != null && duel.Opponent is Combat.Bosses.VerdantBoss && player != null)
+            {
+                // A chapter 2 boss fought as a duel (the Royal Collector): intro, fight, win, back to the planet.
+                player.Health.Invincible = true;
+                yield return Advance(() => duel.Fighting, 25f);
+                Boss foe = duel.Opponent;
+                int max = foe.Health.Current;
+                yield return new WaitForSecondsRealtime(6f);
+                Log($"{fightScene}: duel vs {foe.DisplayName}: fighting {duel.Fighting}, HP {max} -> {foe.Health.Current} after 6s, move '{(foe as Combat.Bosses.VerdantBoss).Move}'");
+                yield return Capture(fightScene + "_b_fight");
+                foe.Health.ForceDamage(max / 2 + 1, Team.Player);
+                yield return new WaitForSecondsRealtime(3f);
+                Log($"{fightScene}: phase 2 {foe.Phase2} (True)");
+                foe.Health.ForceDamage(999, Team.Player);
+                yield return Advance(() => duel.Won, 30f);
+                Log($"{fightScene}: duel won {duel.Won}, flag {StoryFlags.Has(level.Id + ":collector")} (True)");
+                player.Health.Invincible = false;
+                Level.Door2D.PendingSpawn = "after_collector";
+                SceneLoader.Load(level.PlanetScene);
+                yield return null;
+                while (SceneLoader.Busy) yield return null;
+                yield return new WaitForSecondsRealtime(2f);
+                Dialogue.Finish();
+                FightDoor backDoor = null;
+                foreach (FightDoor d in FindObjectsByType<FightDoor>(FindObjectsInactive.Include, FindObjectsSortMode.None)) if (d.FightScene == fightScene) backDoor = d;
+                Log($"{fightScene}: back at {PlanetStage.Instance?.Player.transform.position}, door hidden {backDoor != null && !backDoor.gameObject.activeInHierarchy} (True)");
+                yield return Capture(fightScene + "_e_back");
+                yield break;
+            }
             if (g == null || player == null)
             {
                 // Rival duels and the Sunken Dojo are not gauntlets (the dojo has its own test): loading them is the check here.
@@ -376,13 +444,18 @@ namespace BloomBeyond.Core
             if (g.ChampionShell != null)
             {
                 g.Champion.Stun(3f);
-                player.Teleport(new Vector3(g.Champion.transform.position.x - 1.9f, 0.05f, 0f), 1);
+                // Stand just off the armor's left edge (bigger champions have wider shells).
+                var shellCol = g.ChampionShell.GetComponent<Collider2D>();
+                float edge = shellCol != null ? shellCol.bounds.min.x : g.Champion.transform.position.x - 1.2f;
+                player.Teleport(new Vector3(edge - 0.7f, 0.05f, 0f), 1);
                 yield return new WaitForSecondsRealtime(0.3f);
                 int hp = g.Champion.Health.Current;
                 combat.DevPerform(Skill.Rush);
                 yield return new WaitForSecondsRealtime(0.5f);
-                Log($"{fightScene}: J on the armor: HP {hp} -> {g.Champion.Health.Current} (same), clanks {g.ShellClanks}");
-                player.Teleport(new Vector3(g.Champion.transform.position.x - 2.4f, 0.05f, 0f), 1);
+                Log($"{fightScene}: J on the armor: HP {hp} -> {g.Champion.Health.Current} (same), clanks {g.ShellClanks}; champ x {g.Champion.transform.position.x:F2}, shell edge {edge:F2}, player x {player.transform.position.x:F2}, stunned {g.Champion.Stunned}");
+                g.Champion.Stun(3f);
+                edge = shellCol != null ? shellCol.bounds.min.x : g.Champion.transform.position.x - 1.2f;
+                player.Teleport(new Vector3(edge - 1.2f, 0.05f, 0f), 1);
                 yield return new WaitForSecondsRealtime(0.3f);
                 combat.DevPerform(Skill.Heavy);
                 yield return new WaitForSecondsRealtime(0.7f);
@@ -390,7 +463,7 @@ namespace BloomBeyond.Core
             }
             g.Champion.Health.ForceDamage(999, Team.Player);
             yield return Advance(() => g.Won && !g.Busy, 20f);
-            Log($"{fightScene}: won {g.Won}, flag {StoryFlags.Has(g.DoneFlag)}, exit open {g.ExitDoor != null && g.ExitDoor.gameObject.activeInHierarchy}");
+            Log($"{fightScene}: won {g.Won}, flag {StoryFlags.Has(g.DoneFlag)}, exit open {g.ExitDoor != null && g.ExitDoor.gameObject.activeInHierarchy}, rank {g.Rank} (best {Level.Gauntlet.BestRank(g.DoneFlag)})");
             if (first) yield return Capture(fightScene + "_d_won");
             player.Health.Invincible = false;
             if (g.ExitDoor == null) yield break;
@@ -402,7 +475,8 @@ namespace BloomBeyond.Core
             FightDoor back = null;
             foreach (FightDoor d in FindObjectsByType<FightDoor>(FindObjectsInactive.Include, FindObjectsSortMode.None)) if (d.FightScene == fightScene) back = d;
             var stage = PlanetStage.Instance;
-            string quest = fightScene == GauntletScenes.IronDuel ? SideQuests.IronDuel : fightScene == GauntletScenes.SkyGauntlet ? SideQuests.SkyGauntlet : null;
+            string quest = null;
+            foreach (SideQuestInfo q in SideQuests.All) if (q.Scene == fightScene) quest = q.Id;
             if (quest == null)
                 Log($"{fightScene}: back in {SceneManager.GetActiveScene().name} at {stage?.Player.transform.position}, door done {back?.Done} (True), door hidden {back != null && !back.gameObject.activeInHierarchy} (True)");
             else
@@ -411,7 +485,7 @@ namespace BloomBeyond.Core
                 Log($"{fightScene}: back in {SceneManager.GetActiveScene().name} at {stage?.Player.transform.position}, side quest {SideQuests.Status(quest)} (Completed), upgrade {PlayerUpgrades.Name(info.Reward)} {PlayerUpgrades.Has(info.Reward)} (True), door still open {back != null && back.gameObject.activeInHierarchy} (True)");
             }
             yield return Capture(fightScene + "_e_back");
-            if (quest != null) yield return TestSideQuestRematch(level, fightScene, quest);
+            if (quest == SideQuests.IronDuel || quest == SideQuests.SkyGauntlet) yield return TestSideQuestRematch(level, fightScene, quest);
         }
 
         /// <summary>
@@ -513,7 +587,8 @@ namespace BloomBeyond.Core
             yield return Capture($"{level.Id}_f_fight");
             Log($"{level.Id} arena: boss HP {boss.Health.Current} after the bot's reflects ({reflects})");
 
-            boss.Health.ForceDamage(Mathf.Max(1, boss.Health.Current - boss.Health.Max / 2 + 1), Team.Player);
+            // (A stunned boss takes extra damage: divide by its multiplier so this lands just past half health.)
+            boss.Health.ForceDamage(Mathf.Max(1, Mathf.FloorToInt((boss.Health.Current - boss.Health.Max / 2 + 1) / Mathf.Max(0.1f, boss.Health.DamageMultiplier))), Team.Player);
             Log($"{level.Id} arena: phase 2 {boss.Phase2}, HP {boss.Health.Current}");
             yield return new WaitForSecondsRealtime(9f);
             yield return Capture($"{level.Id}_g_phase2");
@@ -522,6 +597,30 @@ namespace BloomBeyond.Core
             yield return new WaitForSecondsRealtime(6f);
             Log($"{level.Id} arena: won {manager.Won}, cleared {GameFlow.Instance.IsCleared(level.Id)}, moves [{string.Join(", ", GameFlow.Instance.Data.unlockedMoves)}]");
             yield return Capture($"{level.Id}_h_win");
+
+            // The healed planet: the Botanist's footsteps bloom (BloomTrail).
+            if (GameFlow.Instance.IsCleared(level.Id) && !level.IsFinale)
+            {
+                Dialogue.Stop();
+                yield return Go(level.PlanetScene, 2.5f);
+                Dialogue.Stop();
+                var stage = PlanetStage.Instance;
+                if (stage != null && stage.Player != null)
+                {
+                    Vector3 p0 = stage.Player.transform.position;
+                    Vector3 fwd = stage.Player.transform.forward;
+                    for (int k = 1; k <= 6; k++)
+                    {
+                        stage.Player.Teleport(p0 + fwd * (k * 0.9f) + Vector3.up * 0.1f, stage.Player.transform.eulerAngles.y);
+                        yield return new WaitForSecondsRealtime(0.35f);
+                    }
+                    yield return new WaitForSecondsRealtime(0.5f);
+                    int blooms = 0;
+                    foreach (Transform t in FindObjectsByType<Transform>(FindObjectsSortMode.None)) if (t.name == "Bloom" && t.gameObject.activeInHierarchy) blooms++;
+                    Log($"{level.Id} healed planet: bloom trail flowers {blooms} (>0)");
+                    yield return Capture($"{level.Id}_i_bloomtrail");
+                }
+            }
         }
 
         // ---------------- Phase 1: the moves, mobs and HUD in the test room ----------------

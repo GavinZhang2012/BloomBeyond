@@ -19,13 +19,14 @@ namespace BloomBeyond.EditorTools
     ///   Whisper-Ring   Belfry, Echo Gallery, Overture Stage  (the Squall, the Storm-Crow's band: one per chime)
     ///   Hollow Core    Barracks, Hall of Echoes, Vanguard     (the Hollow Knights: one per pedestal)
     /// </summary>
-    internal static class GauntletBuilder
+    internal static partial class GauntletBuilder
     {
         // =====================================================================
         // Data
         // =====================================================================
 
-        internal enum Kind { Slime, Frog, Brute, Fighter, Guard, Captain, Slinger }
+        // Bomber .. Lancer are chapter 2's tougher foes (built in GauntletBuilder.Verdant.cs).
+        internal enum Kind { Slime, Frog, Brute, Fighter, Guard, Captain, Slinger, Bomber, Mender, Burster, Knight, Lancer }
         internal enum Folk { Toad, Raider, Crow, Knight, Echo }
 
         internal class Foe
@@ -782,6 +783,11 @@ namespace BloomBeyond.EditorTools
 
             // ---- Camera, look, director ----
             ArenaKit.Camera(player.transform, th.Sky);
+            // Soft god rays tiled along the whole scrolling level (a pale tint of the theme's sky).
+            Color ray = Color.Lerp(th.Sky, new Color(1f, 0.96f, 0.88f), 0.72f);
+            int seg = 0;
+            for (float cx = leftX + 16f; cx < rightX; cx += 32f, seg++)
+                ArenaKit.Shafts(b, 7100 + seg, ray, th.Indoor ? -8f : 16f, 5, th.Indoor ? 0.09f : 0.13f, 10f, false, cx);
             TestRoomBuilder.Set(Object.FindFirstObjectByType<ArenaCamera>(), so =>
             {
                 Prop(so, "sideScroll").boolValue = true;
@@ -845,6 +851,11 @@ namespace BloomBeyond.EditorTools
                 }
                 case Kind.Slinger: return MakeSlinger(pos, f.Hp, name, th);
                 case Kind.Brute: return MakeBrute(pos, f, name, th, out shell, out shellVisual);
+                case Kind.Bomber: return MakeBomber(pos, f.Hp, name, th);
+                case Kind.Mender: return MakeMender(pos, f.Hp, name, th);
+                case Kind.Burster: return MakeBurster(pos, f.Hp, f.Size, name, th);
+                case Kind.Knight: return MakeKnight(pos, f, name, th);
+                case Kind.Lancer: return MakeLancer(pos, f, name, th);
                 default: return MakeDuelist(pos, f, name, th);
             }
         }

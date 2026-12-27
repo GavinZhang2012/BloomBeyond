@@ -9,7 +9,7 @@ using static BloomBeyond.EditorTools.Kit;
 namespace BloomBeyond.EditorTools
 {
     /// <summary>
-    /// "Fight_1-2_EmberPass": a 2D side fight in the middle of Cinder-4, past the lava maze (see EmberPass.cs).
+    /// "Fight_1-2_EmberPass": a 2D side fight in the middle of Cinder-4, past the Scorch Pit (see EmberPass.cs).
     ///   x -10        you arrive from the canyon
     ///   x 6          wave 1: three magma slimes (brambles of slag at -2 and 14)
     ///   x 26         wave 2: two magma slimes and a BIG one (18 and 34)
@@ -57,6 +57,7 @@ namespace BloomBeyond.EditorTools
 
             // ---- Backdrop: a tunnel wall, lavafalls, embers ----
             Transform b = Empty("Backdrop", null, Vector3.zero).transform;
+            ArenaKit.Shafts(b, 59, new Color(1f, 0.45f, 0.15f), 0f, 6, 0.09f, 9f, true);   // Heat rising off the magma.
             NoShadow(Prim(PrimitiveType.Cube, "Tunnel Back Wall", b, new Vector3(mid, 8f, 9f), new Vector3(length + 60f, 20f, 1f), cliff));
             NoShadow(Prim(PrimitiveType.Cube, "Tunnel Ceiling", b, new Vector3(mid, 15f, 4f), new Vector3(length + 60f, 1f, 12f), cliff));
             var rng = new System.Random(42);
@@ -80,7 +81,7 @@ namespace BloomBeyond.EditorTools
             // ---- The player, coming in from the canyon ----
             PlayerController2D player = ArenaKit.Player(new Vector3(-10f, 0.05f, 0f));
             Material puff = Glow("FX_Puff", new Color(1.8f, 1.2f, 0.9f));
-            SunkenDojoBuilder.Arch(Empty("Entrance (from the maze)", null, new Vector3(-12.3f, 0f, 1.5f)).transform, basalt, ember);
+            SunkenDojoBuilder.Arch(Empty("Entrance (from the pit)", null, new Vector3(-12.3f, 0f, 1.5f)).transform, basalt, ember);
             for (int i = 0; i < 4; i++)
                 TestRoomBuilder.Coin(null, new Vector3(-6f + i * 1.4f, 1f + (i % 2) * 0.6f, 0f), $"emberpass:coin:{i}");
 

@@ -119,6 +119,7 @@ namespace BloomBeyond.Explore
             }
             if (Rig == null && Avatar == null) BladeSkin.Apply(transform);   // Old model only: the blade color bought at the Bloom Station.
             if (cameraTransform == null && Camera.main != null) cameraTransform = Camera.main.transform;
+            if (GetComponent<BloomTrail>() == null) gameObject.AddComponent<BloomTrail>();   // Healed worlds bloom where you walk.
         }
 
         public void SetCheckpoint(Vector3 position, float yaw)

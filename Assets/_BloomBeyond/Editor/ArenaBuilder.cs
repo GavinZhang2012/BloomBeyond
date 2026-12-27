@@ -110,7 +110,7 @@ namespace BloomBeyond.EditorTools
             Transform t = Empty("Backdrop", null, Vector3.zero).transform;
             var rng = new System.Random(5);
 
-            Material water = Mat("Marsh_Water", new Color(0.05f, 0.18f, 0.2f), 0.6f, new Color(0.01f, 0.06f, 0.07f));
+            Material water = Water("Marsh_Water", new Color(0.04f, 0.15f, 0.17f), new Color(0.1f, 0.3f, 0.32f), new Color(0.3f, 1.2f, 1.0f), 0.45f);
             NoShadow(Prim(PrimitiveType.Cube, "Swamp Water", t, new Vector3(0f, -0.35f, 40f), new Vector3(220f, 0.1f, 76f), water));
             Material ripple = Glow("Marsh_Ripple", new Color(0.3f, 1.2f, 1f));
             for (int i = 0; i < 16; i++)

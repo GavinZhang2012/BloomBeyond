@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 using BloomBeyond.Explore;
@@ -34,9 +35,50 @@ namespace BloomBeyond.EditorTools
 
         private static float Rnd(System.Random r, float a, float b) => a + (float)r.NextDouble() * (b - a);
 
+        /// <summary>Re-colours every villager under 'root' whose body has a part called 'marker' (Beak = bird, Belly = frog).</summary>
+        private static void TintVillagers(Transform root, string marker, string look, Color skin, Color cloth, Color trim, params string[] skip)
+        {
+            foreach (TalkNpc npc in root.GetComponentsInChildren<TalkNpc>(true))
+            {
+                if (System.Array.IndexOf(skip, npc.name) >= 0) continue;
+                bool match = false;
+                foreach (Transform t in npc.GetComponentsInChildren<Transform>(true)) if (t.name == marker) { match = true; break; }
+                if (match) P.Tint(npc, look, skin, cloth, trim);
+            }
+        }
+
         // =====================================================================
         // Objective props (chapter 1's props with a new look and new words)
         // =====================================================================
+
+        /// <summary>
+        /// 2-1 and 2-2 share 1-1's island plan (landing, village, grove, far isle, west reef, east expansion isle), which
+        /// used to overlap into one lumpy blob. Spread them out like 1-1 and join them with plank-and-rope bridges.
+        /// </summary>
+        private static void SpreadStandardIsles(Transform w, Material plank, Material rope, string[] oldBridges, params string[] skip)
+        {
+            Vector3 landing = Vector3.zero, village = new Vector3(0f, 0f, 27f), grove = new Vector3(22f, 0f, 32f);
+            Vector3 farIsle = new Vector3(0f, 0f, 50f), east = new Vector3(24f, 0f, -7f);
+            var all = new List<string>(skip); all.AddRange(oldBridges);
+            IslandLayout.Spread(w, new[]
+            {
+                new IslandLayout.Region(landing, 9f, landing),
+                new IslandLayout.Region(new Vector3(0f, 0f, 20f), 10f, village),
+                new IslandLayout.Region(new Vector3(15f, 0f, 20f), 6f, grove),
+                new IslandLayout.Region(new Vector3(0f, 0f, 37f), 6.5f, farIsle),
+                new IslandLayout.Region(new Vector3(-27f, 0f, -2f), 4f, new Vector3(-27f, 0f, -2f)),
+                new IslandLayout.Region(new Vector3(21f, 0f, -5f), 6.5f, east),
+            }, all.ToArray());
+            foreach (string b in oldBridges)
+                foreach (Transform t in w.GetComponentsInChildren<Transform>(true))
+                    if (t != null && t.name == b) Object.DestroyImmediate(t.gameObject);
+            P.BridgeBetween("Bridge", w, landing, 9f, village, 10f, 2.4f, plank, rope);
+            P.BridgeBetween("Bridge 2", w, village, 10f, farIsle, 6.5f, 2.4f, plank, rope);
+            P.BridgeBetween("Grove Bridge", w, village, 10f, grove, 6f, 2.2f, plank, rope);
+            P.BridgeBetween("East Bridge", w, landing, 9f, east, 6.5f, 2.2f, plank, rope);
+            P.CoinLine(w, IslandLayout.RimToward(village, 10f, grove, -1.5f) + Vector3.up * 0.9f, IslandLayout.RimToward(grove, 6f, village, -1.5f) + Vector3.up * 0.9f, 3);
+            P.CoinLine(w, IslandLayout.RimToward(landing, 9f, east, -1.5f) + Vector3.up * 0.9f, IslandLayout.RimToward(east, 6.5f, landing, -1.5f) + Vector3.up * 0.9f, 3);
+        }
 
         private static void Edit(Component c, System.Action<SerializedObject> edit)
         {
@@ -161,7 +203,7 @@ namespace BloomBeyond.EditorTools
 
             Material sand = Mat("Reef_Sand", new Color(0.9f, 0.82f, 0.65f), 0.15f);
             Material reefRock = Mat("Reef_Rock", new Color(0.35f, 0.3f, 0.38f), 0.25f);
-            Material water = Glow("Reef_DeepWater", new Color(0.02f, 0.07f, 0.12f));
+            Material water = Water("Reef_DeepWater", new Color(0.02f, 0.1f, 0.16f), new Color(0.12f, 0.38f, 0.5f), new Color(0.5f, 1.3f, 1.6f), 0.6f, 2.8f, 0.3f);
             Material plank = Mat("Reef_DeckPlank", new Color(0.45f, 0.3f, 0.2f), 0.2f);
             Material plankTop = Mat("Reef_DeckTop", new Color(0.62f, 0.45f, 0.3f), 0.3f);
             Material coral = Mat("Reef_CoralPink", new Color(1f, 0.45f, 0.55f), 0.4f, new Color(0.35f, 0.08f, 0.12f));
@@ -226,6 +268,16 @@ namespace BloomBeyond.EditorTools
             Vector3[] huts = { new Vector3(-5f, 0f, 22f), new Vector3(6.5f, 0f, 25f), new Vector3(-6.5f, 0f, 14.5f), new Vector3(6f, 0f, 14f) };
             foreach (Vector3 h in huts)
             {
+                // The modeled conch cottage (Kit_Reef House), door turned to the fountain; primitives only as a fallback.
+                Vector3 face = (new Vector3(0f, 0f, 20f) - h).normalized;
+                GameObject conch = EnvironmentDresser.PlaceKitPiece("Reef", "House", 0, w, h, Mathf.Atan2(-face.x, -face.z) * Mathf.Rad2Deg, 0.9f);
+                if (conch != null)
+                {
+                    conch.name = "Shell House";
+                    var hc = conch.AddComponent<CapsuleCollider>();
+                    hc.center = new Vector3(0f, 1.6f, 0f); hc.radius = 1.45f; hc.height = 3.6f;
+                    continue;
+                }
                 P.Solid(PrimitiveType.Sphere, "Shell House", w, h + Vector3.up * 1.1f, new Vector3(3f, 2.6f, 3f), shellHouse);
                 for (int k = 0; k < 3; k++)
                     Prim(PrimitiveType.Sphere, "Shell Spiral", w, h + new Vector3(0f, 2.3f + k * 0.5f, 0f), Vector3.one * (1.8f - k * 0.5f), k % 2 == 0 ? shellStripe : shellHouse);
@@ -270,7 +322,7 @@ namespace BloomBeyond.EditorTools
                    "CLAWDETTE'S FLAGSHIP", Hud.Coral);
 
             // Decor: kelp, anemones, floating jellyfish, far coral towers, the moon.
-            for (int i = 0; i < 60; i++)
+            for (int i = 0; i < 24; i++)
             {
                 float a = (float)rng.NextDouble() * Mathf.PI * 2f;
                 Vector3 c = i % 3 == 0 ? Vector3.zero : i % 3 == 1 ? new Vector3(0f, 0f, 20f) : new Vector3(0f, 0f, 37f);
@@ -279,9 +331,12 @@ namespace BloomBeyond.EditorTools
                 if (i % 2 == 0) Prim(PrimitiveType.Capsule, "Kelp", w, p + Vector3.up * 0.6f, new Vector3(0.12f, 0.6f + (float)rng.NextDouble() * 0.4f, 0.12f), kelp);
                 else NoShadow(Prim(PrimitiveType.Sphere, "Tiny Anemone", w, p + Vector3.up * 0.15f, new Vector3(0.35f, 0.2f, 0.35f), anemone));
             }
-            for (int i = 0; i < 18; i++)
+            // A few big jellyfish drifting high and well out past the islands (not a cloud of them over everyone's head).
+            for (int i = 0; i < 6; i++)
             {
-                var j = Empty("Sky Jellyfish", w, new Vector3(Rnd(rng, -40f, 40f), Rnd(rng, 7f, 18f), Rnd(rng, -20f, 60f)));
+                float ja = i / 6f * Mathf.PI * 2f + 0.4f;
+                var j = Empty("Sky Jellyfish", w, new Vector3(Mathf.Cos(ja) * 46f, Rnd(rng, 16f, 24f), 22f + Mathf.Sin(ja) * 46f));
+                j.transform.localScale = Vector3.one * 2.2f;
                 NoShadow(Prim(PrimitiveType.Sphere, "Bell", j.transform, Vector3.zero, new Vector3(1f, 0.6f, 1f) * Rnd(rng, 0.6f, 1.6f), jelly));
                 for (int k = 0; k < 3; k++)
                     NoShadow(Prim(PrimitiveType.Cylinder, "Tendril", j.transform, new Vector3((k - 1) * 0.25f, -0.7f, 0f), new Vector3(0.05f, 0.6f, 0.05f), jelly));
@@ -306,6 +361,30 @@ namespace BloomBeyond.EditorTools
             P.CoinLine(w, new Vector3(-1.5f, 0.8f, 16f), new Vector3(1.5f, 0.8f, 24f), 4);
             P.CoinLine(w, new Vector3(0f, 0.9f, 29.5f), new Vector3(0f, 0.9f, 31.5f), 2);
             P.CoinLine(w, new Vector3(-2f, 0.8f, 35f), new Vector3(2f, 0.8f, 35f), 2);
+
+            // ---- Grogg's toll gate (pearl 2 is caged up on the coral until the Collector's Toll is won) ----
+            Material tollGlow = Glow("Reef_TollGlow", new Color(1.4f, 2.4f, 1.0f));
+            GameObject tollCage = P.Cage(w, "Toll Cage (until the Collector's Toll is won)", spires[4].top, 1.0f, 1.9f, tollGlow, "Grogg's toll cage");
+            P.FightDoor(w, new Vector3(13.5f, 0f, 19.5f), 0f, Chapter2Fights.Toll.Scene, "Storm Grogg's toll gate", Chapter2Fights.TollFlag,
+                        "THE COLLECTOR'S TOLL", plank, tollGlow, tollCage);
+            P.ReturnSpawn(w, Chapter2Fights.Toll.ReturnSpawn, new Vector3(13.5f, 0.1f, 17.6f), 180f);
+            P.Npc(Models.Species.Frog, w, new Vector3(10.6f, 0f, 20.6f), 120f, "Toll-Taker Wart", new Color(0.65f, 0.95f, 0.45f), new[]
+            {
+                "HALT! Toll gate of King Grogg, Royal Collector to the Wilt King! One pearl per person!",
+                "The boss caged that pearl up on the big coral. Only way to open it is through the gate. Through US.",
+                "...Psst. Between you and me, the boss hasn't slept in a week. Keeps muttering about 'what the King's really doing'.",
+            }, null, new[] { "You flattened Snagtooth?! I'm, uh, on my lunch break. Forever." }, false, 0.75f);
+            // ---- Side quest: the Tide Trial (Old Shellback on the landing atoll) ----
+            Transform sq = Empty("Side Quest: The Tide Trial", w, Vector3.zero).transform;
+            // (Turned to face the landing spot, so you see the arch face-on instead of a dark slab edge-on.)
+            P.SideQuestDoor(sq, new Vector3(5.2f, 0f, -3.2f), 62f, Chapter2Fights.TideTrial.Scene, "Dive into the Tide Trial", "THE TIDE TRIAL  (side quest)", reefRock, coralTopBlue);
+            P.ReturnSpawn(sq, Chapter2Fights.TideTrial.ReturnSpawn, new Vector3(3.6f, 0.1f, -4.05f), -118f);
+            P.Npc(Models.Species.Frog, sq, new Vector3(7.4f, 0f, -0.8f), 230f, "Old Shellback", new Color(0.9f, 0.85f, 0.6f), new[]
+            {
+                "Eh? A sprout? Back in my day, every reef-guard had to win the Tide Trial before they wore the pearl.",
+                "That pool down there. Three tides, and then the Tidemother herself. Big as a house. Twice as grumpy.",
+                "Win it, and I'll give you my HEARTWOOD BARK. Tougher than any shell: one more heart for you.",
+            }, null, new[] { "You beat the Tidemother! Wear that bark proudly, sprout. You can go back for a rematch any time." }, false, 0.9f);
 
             P.Ship(w, new Vector3(-5f, 0f, -5f), 30f);
             P.Npc(Models.Species.Frog, w, new Vector3(-3f, 0f, 4f), 160f, "Pip-Shell", ReefBlue, new[]
@@ -341,6 +420,12 @@ namespace BloomBeyond.EditorTools
                 "I climbed the big coral all the way to the top once! There's a pearl up there.",
                 "...And a sparkly star-shard even higher. I'm saving it for you. Mostly because I can't reach it.",
             }, null, null, false, 0.65f);
+            // Coralume's frogs are reef frogs: sea-blue skin, coral sashes, pearl trim (the toad collectors keep their green).
+            TintVillagers(w, "Belly", "ReefFrog", new Color(0.32f, 0.62f, 0.78f), new Color(1f, 0.48f, 0.5f), new Color(0.92f, 0.9f, 0.86f), "Toll-Taker Wart");
+
+            Chapter2Extras.Coralume(w, sand, reefRock, plankTop);
+            SpreadStandardIsles(w, plankTop, Mat("Reef_Rope", new Color(0.6f, 0.52f, 0.38f), 0.1f),
+                                new[] { "Plank Bridge", "Plank Bridge 2", "Tidepool Bridge" }, "Clam Pad", "Far Clam Pad", "Sky Jellyfish");
 
             ExplorePlayer player = P.Player(new Vector3(0f, 0.1f, -3f), 0f, -6f, sky);
             P.Stage("2-1", "Find the Moon Pearls", 3, "Queen Nacre lowers the gangplank. Clawdette's flagship is open, north over the bridges!",
@@ -425,6 +510,16 @@ namespace BloomBeyond.EditorTools
             Vector3[] tents = { new Vector3(-5f, 0f, 22f), new Vector3(6.5f, 0f, 25f), new Vector3(-6.5f, 0f, 14.5f), new Vector3(6f, 0f, 14f) };
             foreach (Vector3 h in tents)
             {
+                // The modeled silk cocoon hut (Kit_Frost House), door turned to the square; primitives only as a fallback.
+                Vector3 face = (new Vector3(0f, 0f, 20f) - h).normalized;
+                GameObject cocoon = EnvironmentDresser.PlaceKitPiece("Frost", "House", 0, w, h, Mathf.Atan2(-face.x, -face.z) * Mathf.Rad2Deg, 0.85f);
+                if (cocoon != null)
+                {
+                    cocoon.name = "Moth Tent";
+                    var tc = cocoon.AddComponent<CapsuleCollider>();
+                    tc.center = new Vector3(0f, 1.5f, 0f); tc.radius = 1.3f; tc.height = 3.2f;
+                    continue;
+                }
                 P.Solid(PrimitiveType.Capsule, "Moth Tent", w, h + Vector3.up * 1.3f, new Vector3(2.6f, 1.4f, 2.6f), tent);
                 Prim(PrimitiveType.Cylinder, "Tent Trim", w, h + Vector3.up * 0.5f, new Vector3(2.7f, 0.1f, 2.7f), tentTrim);
                 Prim(PrimitiveType.Cylinder, "Tent Pole", w, h + Vector3.up * 3f, new Vector3(0.08f, 0.6f, 0.08f), bark);
@@ -472,6 +567,14 @@ namespace BloomBeyond.EditorTools
                 if (Mathf.Abs(p.x) < 2.5f && Mathf.Abs(Mathf.Sin(a)) > 0.9f) continue;   // Keep the bridge ends clear.
                 if (i % 4 == 3) { Prim(PrimitiveType.Sphere, "Snow Lump", w, p + Vector3.up * 0.15f, new Vector3(0.9f, 0.4f, 0.9f), snow); continue; }
                 float h = 1.6f + (float)rng.NextDouble() * 1.6f;
+                // A frosted Blender pine (Kit_Frost Prop); the old stacked-cube boughs only if the kit isn't exported.
+                var tree = EnvironmentDresser.PlaceKitPiece("Frost", "Prop", i, w, p, i * 47f, h / 2.4f);
+                if (tree != null)
+                {
+                    var trunk = tree.AddComponent<CapsuleCollider>();
+                    trunk.center = new Vector3(0f, 0.8f, 0f); trunk.radius = 0.2f; trunk.height = 1.6f;
+                    continue;
+                }
                 Prim(PrimitiveType.Cylinder, "Pine Trunk", w, p + Vector3.up * 0.3f, new Vector3(0.18f, 0.3f, 0.18f), bark);
                 for (int k = 0; k < 2; k++)
                     NoShadow(Rot(Prim(PrimitiveType.Cube, "Pine Boughs", w, p + Vector3.up * (0.7f + k * h * 0.35f), new Vector3(h * (0.6f - k * 0.2f), h * 0.35f, h * (0.6f - k * 0.2f)), pine), 0f, 45f + k * 25f + i * 7f, 0f));
@@ -486,7 +589,8 @@ namespace BloomBeyond.EditorTools
                 NoShadow(Prim(PrimitiveType.Cylinder, "Far Snow Isle", w, p, new Vector3(14f, 1.2f, 14f), snow));
                 NoShadow(Prim(PrimitiveType.Sphere, "Far Isle Rock", w, p + Vector3.down * 3f, new Vector3(13f, 7f, 13f), rock));
                 for (int k = 0; k < 3; k++)
-                    NoShadow(Rot(Prim(PrimitiveType.Cube, "Far Pine", w, p + new Vector3(-4f + k * 4f, 3f, (k - 1) * 2f), new Vector3(2.5f, 5f, 2.5f), pine), 0f, 45f, 0f));
+                    if (EnvironmentDresser.PlaceKitPiece("Frost", "Prop", i + k, w, p + new Vector3(-4f + k * 4f, 0.6f, (k - 1) * 2f), k * 70f, 2.2f, false) == null)
+                        NoShadow(Rot(Prim(PrimitiveType.Cube, "Far Pine", w, p + new Vector3(-4f + k * 4f, 3f, (k - 1) * 2f), new Vector3(2.5f, 5f, 2.5f), pine), 0f, 45f, 0f));
             }
             Particles("Snowfall", w, new Vector3(0f, 12f, 18f), ParticleGlow("FX_Snowflake", new Color(1.4f, 1.5f, 1.7f)), new Vector3(60f, 2f, 60f), 30f, 8f, 0.08f, 0.16f, false);
 
@@ -499,6 +603,36 @@ namespace BloomBeyond.EditorTools
             P.CoinLine(w, new Vector3(-1.5f, 0.8f, 16f), new Vector3(1.5f, 0.8f, 24f), 4);
             P.CoinLine(w, new Vector3(0f, 0.9f, 29.5f), new Vector3(0f, 0.9f, 31.5f), 2);
             P.CoinLine(w, new Vector3(-2f, 0.8f, 35f), new Vector3(2f, 0.8f, 35f), 2);
+
+            // ---- The Black Ice Mine (prison 2 is locked in black ice up on the pillars until the mine is won) ----
+            Material mineGlow = Glow("Frost_MineGlow", new Color(0.9f, 1.4f, 3.2f));
+            GameObject mineCage = P.Cage(w, "Black-Ice Cage (until the Black Ice Mine is won)", pillars[4].top, 1.1f, 2.3f, mineGlow, "Black-ice cage");
+            P.FightDoor(w, new Vector3(13.5f, 0f, 19.5f), 0f, Chapter2Fights.IceMine.Scene, "Climb down into the Black Ice Mine", Chapter2Fights.MineFlag,
+                        "THE BLACK ICE MINE", rock, mineGlow, mineCage);
+            P.ReturnSpawn(w, Chapter2Fights.IceMine.ReturnSpawn, new Vector3(12.4f, 0.1f, 17.8f), 180f);
+            // ---- King Grogg's toll booth on the west floe (prison 1, until the Royal Collector is beaten) ----
+            Material tollGlow = Glow("Frost_TollGlow", new Color(2.6f, 1.6f, 0.4f));
+            GameObject tollCage = P.Cage(w, "Toll Cage (until the Royal Collector is beaten)", new Vector3(-27f, 0f, -3f), 1.1f, 2.3f, tollGlow, "The Royal Collector's toll");
+            P.FightDoor(w, new Vector3(-28.6f, 0f, 0.2f), 0f, Chapter2Duels.CollectorScene, "Challenge King Grogg", Chapter2Fights.CollectorFlag,
+                        "KING GROGG, THE ROYAL COLLECTOR", bark, tollGlow, tollCage);
+            P.ReturnSpawn(w, Chapter2Duels.CollectorSpawn, new Vector3(-28.6f, 0.1f, -1.7f), 180f);
+            P.Npc(Models.Species.Frog, w, new Vector3(-24.6f, 0f, 1.6f), 250f, "Toad Toll-Clerk", new Color(0.65f, 0.95f, 0.45f), new[]
+            {
+                "Name? Business? Lights to declare? Everything that glows on the floe pays the Royal Collector.",
+                "That moth? Frozen in the ice. Taxed. Wisp, I think. Very glowy. Very taxable.",
+                "The boss is in the booth. He says he's been waiting for you since the swamp. He's been practising his big entrance.",
+            }, null, new[] { "The boss... LET you smash the ice? He's never let anything go. Ever." }, false, 0.75f);
+            // ---- Side quest: the Aurora Trial (Skater Sleet on the landing snowfield) ----
+            Transform sq = Empty("Side Quest: The Aurora Trial", w, Vector3.zero).transform;
+            P.SideQuestDoor(sq, new Vector3(5.2f, 0f, -3.2f), 62f, Chapter2Fights.AuroraTrial.Scene, "Skate into the Aurora Trial", "THE AURORA TRIAL  (side quest)", rock,
+                            Glow("Frost_Aurora0", new Color(0.4f, 2.2f, 1.2f)));
+            P.ReturnSpawn(sq, Chapter2Fights.AuroraTrial.ReturnSpawn, new Vector3(3.6f, 0.1f, -4.05f), -118f);
+            P.Npc(Models.Species.Moth, sq, new Vector3(7.4f, 0f, -0.8f), 230f, "Skater Sleet", MothLilac, new[]
+            {
+                "Wheee! Oh! Hi! I'm Sleet. I skate the Aurora Trial every winter. It's the HARDEST thing on Frostveil.",
+                "Knights in ice plate, healers, lancers, and the Aurora Champion at the end. A hundred winters undefeated!",
+                "Beat it and you get my pouch of FROSTBITE SEEDS. Your K shots will bite harder. Deal?",
+            }, null, new[] { "New champion! The Frostbite Seeds are yours. Come skate the trial again whenever you like!" }, false, 0.8f);
 
             P.Ship(w, new Vector3(-5f, 0f, -5f), 30f);
             P.Npc(Models.Species.Moth, w, new Vector3(-3f, 0f, 4f), 160f, "Lumen", Hud.Lavender, new[]
@@ -535,6 +669,10 @@ namespace BloomBeyond.EditorTools
                 "I flew up the ice pillars once! Someone's frozen at the top.",
                 "...And there's a star-shard even higher. It's prettier than snow. Don't tell the snow I said that.",
             }, null, null, false, 0.65f);
+
+            Chapter2Extras.Frostveil(w, snow, rock, ice);
+            SpreadStandardIsles(w, Mat("Frost_BridgeWood", new Color(0.46f, 0.36f, 0.3f), 0.15f), Mat("Frost_Rope", new Color(0.7f, 0.68f, 0.72f), 0.1f),
+                                new[] { "Ice Bridge", "Ice Bridge 2", "Pond Ice Bridge" }, "Ice Stepping Stone", "Far Ice Stepping Stone");
 
             ExplorePlayer player = P.Player(new Vector3(0f, 0.1f, -3f), 0f, -8f, sky);
             P.Stage("2-2", "Free the Snow Moths", 3, "The moth lamps blaze! The black ice wall melts. Rimefang's lair is open, north!",
@@ -666,7 +804,7 @@ namespace BloomBeyond.EditorTools
                 }
                 NoShadow(Rot(Prim(PrimitiveType.Cylinder, "Tree Gear", w, p + new Vector3(0f, h * 0.55f, -0.95f), new Vector3(1.6f, 0.08f, 1.6f), brass), 90f, 0f, 0f));
             }
-            for (int i = 0; i < 30; i++)
+            for (int i = 0; i < 9; i++)   // a few leaf drifts and dropped cogs, not a carpet of them
             {
                 Vector3 p = new Vector3(Rnd(rng, -16f, 16f), 0.05f, Rnd(rng, -9f, 36f));
                 if (Mathf.Abs(p.x) < 2.5f) continue;   // Keep the path clear.
@@ -683,6 +821,32 @@ namespace BloomBeyond.EditorTools
             P.CoinRing(w, new Vector3(0f, 0.8f, 26f), 4f, 6);
             P.CoinLine(w, new Vector3(-13f, 3.6f, 9.5f), new Vector3(-17f, 3.6f, 9.5f), 2);
 
+            // ---- The Cuckoo Barracks (bell 2 jammed on the gear staircase) and the Hour of Thorns (bell 1 under brambles) ----
+            GameObject barracksCage = P.Cage(w, "Clockwork Jam (until the Cuckoo Barracks is won)", gears[4].top, 1.35f, 3.8f, tick, "Jammed by the cuckoos");
+            P.FightDoor(w, new Vector3(13.5f, 0f, 0.5f), 0f, Chapter2Fights.Barracks.Scene, "March into the Cuckoo Barracks", Chapter2Fights.BarracksFlag,
+                        "THE CUCKOO BARRACKS", wood, tick, barracksCage);
+            P.ReturnSpawn(w, Chapter2Fights.Barracks.ReturnSpawn, new Vector3(13.5f, 0.1f, -1.4f), 180f);
+            Material bramble = Glow("Clock_BrambleBars", new Color(1.6f, 2.6f, 0.6f));
+            GameObject brambleCage = P.Cage(w, "Bramble Siege (until the Hour of Thorns is won)", new Vector3(-15f, 2.7f, 8.5f), 1.35f, 3.8f, bramble, "Wrapped in brambles");
+            P.FightDoor(w, new Vector3(-16.5f, 0f, 14f), 0f, Chapter2Fights.Siege.Scene, "Break the Wilt King's siege", Chapter2Fights.SiegeFlag,
+                        "THE HOUR OF THORNS", wood, bramble, brambleCage);
+            P.ReturnSpawn(w, Chapter2Fights.Siege.ReturnSpawn, new Vector3(-14.5f, 0.1f, 15.6f), 90f);
+            P.Npc(Models.Species.Bird, w, new Vector3(-18.6f, 0f, 15.4f), 110f, "Sentry Tick", BrassGold, new[]
+            {
+                "The thorns marched out of the dead trees at midnight. Hundreds of them! And toads with spears!",
+                "They've wrapped the plateau bell in brambles. Break their siege through there, if you dare.",
+            }, null, new[] { "The thorns ran away! Well. Withered away. Same thing, for thorns." }, false, 0.75f);
+            // ---- Side quest: the Mainspring Trial (Tinker Ratchet by the landing glade) ----
+            Transform sq = Empty("Side Quest: The Mainspring Trial", w, Vector3.zero).transform;
+            P.SideQuestDoor(sq, new Vector3(6f, 0f, -6f), 135f, Chapter2Fights.MainspringTrial.Scene, "Enter the Mainspring Trial", "THE MAINSPRING TRIAL  (side quest)", copper, tick);
+            P.ReturnSpawn(sq, Chapter2Fights.MainspringTrial.ReturnSpawn, new Vector3(4.6f, 0.1f, -4.6f), -45f);
+            P.Npc(Models.Species.Nomad, sq, new Vector3(8.6f, 0f, -3.4f), 220f, "Tinker Ratchet", BrassGold, new[]
+            {
+                "Careful! That's the Master's testing workshop. Every machine in there is wound to the LIMIT.",
+                "Three tests, and then Prototype Zero. Cogsworth's first machine. It never forgave him for not finishing it.",
+                "Survive, and the MAINSPRING COIL is yours. Holding I will charge faster than ever.",
+            }, null, new[] { "You beat ZERO! Enjoy the Mainspring Coil. And come back to test yourself any time!" }, false, 0.9f);
+
             P.Ship(w, new Vector3(-5f, 0f, -5f), 30f);
             P.Npc(Models.Species.Bird, w, new Vector3(-3f, 0f, 4f), 160f, "Tock", BrassGold, new[]
             {
@@ -696,6 +860,7 @@ namespace BloomBeyond.EditorTools
                 "Ah! A botanist! Perfect. I am Cogsworth: I built every clock in this wood.",
                 "The Wilt King's mantis, Tick-Tock, jammed my three great clock bells. Ring all three and the clocks will restart.",
                 "One is on the west plateau, up the stone steps. One is atop the gear staircase on the east side.",
+                "But the King's army got there first. Thorns wrapped the plateau bell, and my own cuckoo guards jammed the staircase bell from their barracks.",
                 "The third is right there, caged in a jam of gears. The jam is powered from the Gearworks below. My Cog Knights guard it... for HIM now.",
                 "Once the bells ring, the tower door will open. Tick-Tock waits at the top.",
             }, new[]
@@ -713,6 +878,10 @@ namespace BloomBeyond.EditorTools
                 "Psst! See that hatch? It goes down into the Gearworks. Foreman Sprocket runs it now.",
                 "He used to be nice. He used to whistle! Now he just counts. Forever.",
             }, null, new[] { "Sprocket is whistling again! Badly. But whistling!" }, false, 0.8f);
+            // Clockwood's birds are cuckoo-folk: russet feathers, forest-green waistcoats, brass buttons.
+            TintVillagers(w, "Beak", "Cuckoo", new Color(0.72f, 0.42f, 0.24f), new Color(0.2f, 0.42f, 0.3f), BrassGold);
+
+            Chapter2Extras.Clockwood(w, stone, brass, wood);
 
             ExplorePlayer player = P.Player(new Vector3(0f, 0.1f, -3f), 0f, -6f, sky);
             P.Stage("2-3", "Ring the clock bells", 3, "BONG! BONG! BONG! The clocks start ticking. The tower door swings open!",
@@ -757,6 +926,24 @@ namespace BloomBeyond.EditorTools
                 Vector3 p = new Vector3(Mathf.Cos(a) * 18.5f, 0f, Mathf.Sin(a) * 18.5f);
                 float h = 8f + (float)rng.NextDouble() * 6f;
                 P.Block("Trunk Wall", w, p + Vector3.up * h, new Vector3(4.6f, h + 1f, 3f), bark, -a * Mathf.Rad2Deg + 90f);
+                // Bark: vertical ridges on the inner face, a root flare at the foot, sometimes a fungus shelf.
+                Vector3 inward = -new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                Vector3 along = new Vector3(-Mathf.Sin(a), 0f, Mathf.Cos(a));
+                Vector3 face = p + inward * 1.45f;
+                for (int k = 0; k < 4; k++)
+                {
+                    float off = -1.7f + k * 1.13f + Rnd(rng, -0.2f, 0.2f);
+                    float rh = h * Rnd(rng, 0.7f, 1f);
+                    var ridge = NoShadow(Prim(PrimitiveType.Capsule, "Bark Ridge", w, face + along * off + Vector3.up * (rh * 0.5f), new Vector3(Rnd(rng, 0.45f, 0.7f), rh * 0.5f, 0.5f), bark));
+                    ridge.transform.rotation = Quaternion.LookRotation(inward) * Quaternion.Euler(0f, 0f, Rnd(rng, -4f, 4f));
+                }
+                var flare = NoShadow(Prim(PrimitiveType.Sphere, "Root Flare", w, face + inward * 0.5f + Vector3.up * 0.2f, new Vector3(3.6f, 1.1f, 2.2f), bark));
+                flare.transform.rotation = Quaternion.LookRotation(inward);
+                if (i % 3 == 0)
+                {
+                    var shelf = NoShadow(Prim(PrimitiveType.Sphere, "Fungus Shelf", w, face + inward * 0.35f + along * Rnd(rng, -1f, 1f) + Vector3.up * Rnd(rng, 2.5f, 5f), new Vector3(1.4f, 0.22f, 0.9f), leaf));
+                    shelf.transform.rotation = Quaternion.LookRotation(inward);
+                }
             }
             P.Block("Door Frame L", w, new Vector3(-3.6f, 8f, 17.5f), new Vector3(1.6f, 9f, 3f), bark);
             P.Block("Door Frame R", w, new Vector3(3.6f, 8f, 17.5f), new Vector3(1.6f, 9f, 3f), bark);
@@ -786,14 +973,22 @@ namespace BloomBeyond.EditorTools
             P.Block("High Branch", w, new Vector3(0f, 3.6f, 9f), new Vector3(5f, 3.6f, 3f), floor);
             SeedBed(w, new Vector3(0f, 3.6f, 9f));
 
-            // Vines wrap all three beds; the Thorn Guard (one story fight) feeds them.
+            // Vines wrap all three beds. Three story fights, in order, each wither one wrap:
+            // the Thorn Guard (bed 1), the Briar Prison (bed 2, and Corvus is freed), the Heartwood Gate (bed 3).
             Material vines = Glow("Crown_VineBars", new Color(0.9f, 1.8f, 0.5f));
             GameObject vine1 = P.Cage(w, "Vine Wrap 1 (until the Thorn Guard is beaten)", new Vector3(-9f, 0f, 0f), 1.2f, 2.6f, vines, "Thorny vines");
-            GameObject vine2 = P.Cage(w, "Vine Wrap 2 (until the Thorn Guard is beaten)", new Vector3(9.4f, 2.4f, 0.8f), 1.2f, 2.6f, vines, "Thorny vines");
-            GameObject vine3 = P.Cage(w, "Vine Wrap 3 (until the Thorn Guard is beaten)", new Vector3(0f, 3.6f, 9f), 1.2f, 2.6f, vines, "Thorny vines");
+            GameObject vine2 = P.Cage(w, "Vine Wrap 2 (until the Briar Prison is won)", new Vector3(9.4f, 2.4f, 0.8f), 1.2f, 2.6f, vines, "Thorny vines");
+            GameObject vine3 = P.Cage(w, "Vine Wrap 3 (until the Heartwood Gate is won)", new Vector3(0f, 3.6f, 9f), 1.2f, 2.6f, vines, "Thorny vines");
             P.FightDoor(w, new Vector3(-6.5f, 0f, -4.5f), 0f, Chapter2Fights.ThornGuard.Scene, "Descend to the roots", Chapter2Fights.ThornGuardFlag,
-                        "THE THORN GUARD", bark, sap, vine1, vine2, vine3);
+                        "THE THORN GUARD", bark, sap, vine1);
             P.ReturnSpawn(w, Chapter2Fights.ThornGuard.ReturnSpawn, new Vector3(-6.5f, 0.1f, -2.6f), 0f);
+            Material briarGlow = Glow("Crown_BriarGlow", new Color(2.4f, 0.8f, 2.2f));
+            var briarDoor = P.FightDoor(w, new Vector3(6.5f, 0f, -4.5f), 0f, Chapter2Fights.Briar.Scene, "Break into the Briar Prison", Chapter2Fights.BriarFlag,
+                        "THE BRIAR PRISON", bark, briarGlow, vine2);
+            P.ReturnSpawn(w, Chapter2Fights.Briar.ReturnSpawn, new Vector3(6.5f, 0.1f, -2.6f), 0f);
+            var heartGate = P.FightDoor(w, new Vector3(7f, 0f, -12f), 0f, Chapter2Fights.Heartwood.Scene, "Storm the Heartwood Gate", Chapter2Fights.HeartwoodFlag,
+                        "THE HEARTWOOD GATE", bark, sap, vine3);
+            P.ReturnSpawn(w, Chapter2Fights.Heartwood.ReturnSpawn, new Vector3(7f, 0.1f, -10.1f), 0f);
 
             // Star-shards: atop a root spire, behind the ship, and on a perch above bed 2.
             float[] spire = { 1.2f, 2.4f, 3.6f, 4.8f };
@@ -806,13 +1001,15 @@ namespace BloomBeyond.EditorTools
 
             // The fading Evergreen Heart high above, hanging roots, falling leaves, moss on the walls.
             NoShadow(Prim(PrimitiveType.Sphere, "Evergreen Heart (fading)", w, new Vector3(0f, 32f, 60f), Vector3.one * 44f, Glow("Crown_Heart", new Color(0.6f, 1.2f, 0.35f))));
-            for (int i = 0; i < 18; i++)
+            // Roots trail down the inside of the trunk walls (hung from the wood, not floating in the middle of the room).
+            for (int i = 0; i < 10; i++)
             {
-                Vector3 p = new Vector3(Rnd(rng, -15f, 15f), Rnd(rng, 10f, 16f), Rnd(rng, -15f, 15f));
-                NoShadow(Prim(PrimitiveType.Capsule, "Hanging Root", w, p, new Vector3(0.3f, Rnd(rng, 2f, 4f), 0.3f), bark));
+                float a = (i / 10f + 0.03f) * Mathf.PI * 2f;
+                if (Mathf.Abs(Mathf.Cos(a)) < 0.2f && Mathf.Sin(a) > 0f) continue;   // Not over the door.
+                float len = Rnd(rng, 2f, 3.5f);
+                NoShadow(Prim(PrimitiveType.Capsule, "Hanging Root", w, new Vector3(Mathf.Cos(a) * 16.7f, 10f - len, Mathf.Sin(a) * 16.7f), new Vector3(0.3f, len, 0.3f), bark));
             }
-            for (int i = 0; i < 20; i++)
-                NoShadow(Rot(Prim(PrimitiveType.Sphere, "Falling Leaf", w, new Vector3(Rnd(rng, -16f, 16f), Rnd(rng, 3f, 12f), Rnd(rng, -16f, 16f)), new Vector3(0.5f, 0.05f, 0.3f), leaf), Rnd(rng, 0f, 90f), Rnd(rng, 0f, 180f), Rnd(rng, 0f, 90f)));
+            _ = leaf;   // (Falling leaves are the Spores particles now: frozen leaf discs in mid-air read as litter.)
             for (int i = 0; i < 16; i++)
             {
                 float a = (float)rng.NextDouble() * Mathf.PI * 2f;
@@ -829,18 +1026,37 @@ namespace BloomBeyond.EditorTools
             P.Coin(w, new Vector3(-5.2f, 3.2f, 9.6f));
 
             P.Ship(w, new Vector3(-5f, 0f, -12.5f), 20f);
-            P.Npc(Models.Species.Bird, w, new Vector3(3f, 0f, -9f), 200f, "Corvus", CrowGold, new[]
+            // Corvus was taken by the Wilt King (see the 2F story pages). He's only here once the Briar Prison is won.
+            var corvus = P.Npc(Models.Species.Bird, w, new Vector3(3f, 0f, -9f), 200f, "Corvus", CrowGold, new[]
             {
-                "Sprout. You made it. Three seeds, warm in your pack. I can feel them from here.",
-                "This is the Withered Crown: the inside of the world-tree. The Evergreen Heart grows at its top.",
-                "The Wilt King sits behind that heartwood door. It opens for three Verdant Seeds, planted in the root-beds.",
-                "But his Thorn Guard has wrapped the beds in vines. Beat them, down by the roots, and the vines will wither.",
-                "I'll be right behind you. I mean it this time.",
+                "Sprout. You came for me. After Whisper-Ring. After everything. ...Thank you.",
+                "The Wilt King's champion guards the last vine-wrap: Sir Bramblethorn, at the Heartwood Gate.",
+                "He was one of mine, once. I taught him the dark was safe. I'm going to help you show him it isn't.",
+                "Grogg's coming too. Don't ask me how I feel about that. I haven't decided.",
             }, new[]
             {
                 "The door's open. Remember everything: bubbles back, jump the rush, dash the waves, stand in the gaps.",
                 "He's not a monster, sprout. He's a scared old gardener. Beat him anyway.",
             }, new[] { "Look up. The Heart is green again. ...I haven't seen anything this beautiful in a long time." });
+            TestRoomBuilder.Set(briarDoor, so => { Refs(so, "showWhenDone", new Object[] { corvus.gameObject }); Prop(so, "requiresFlag").stringValue = Chapter2Fights.ThornGuardFlag;
+                Prop(so, "lockedMessage").stringValue = "Thorns seal the way down. Beat the Thorn Guard first!"; });
+            TestRoomBuilder.Set(heartGate, so => { Prop(so, "requiresFlag").stringValue = Chapter2Fights.BriarFlag;
+                Prop(so, "lockedMessage").stringValue = "The gate won't budge... Free Corvus from the Briar Prison first!"; });
+            NoShadow(Rot(Prim(PrimitiveType.Capsule, "Corvus's Dropped Feather", w, new Vector3(2.4f, 0.06f, -8.2f), new Vector3(0.12f, 0.4f, 0.05f), Mat("Squall_Feather", new Color(0.08f, 0.08f, 0.12f), 0.5f)), 90f, 30f, 0f));
+
+            // King Grogg: the Royal Collector, who turned on the King. He waits by the ship, hat in his hands.
+            P.Npc(Models.Species.Frog, w, new Vector3(-1.8f, 0f, -12.4f), 160f, "King Grogg", new Color(0.65f, 0.95f, 0.45f), new[]
+            {
+                "Don't. Don't give me that look. I know. Royal Collector. Toll booths. Your moths. I KNOW.",
+                "The King took your bird. Thorns came up through the floor and just... swallowed him. I watched. I didn't stop it.",
+                "So here's me, making it right. Beat the Thorn Guard, down by the roots. Then the Briar Prison opens. Corvus is in there.",
+                "Then the Heartwood Gate. I'll be at your back for that one. Promise. A bandit's promise. ...A GOOD bandit's.",
+            }, new[]
+            {
+                "All three beds open. The King's waiting. Go on. I'll guard the ship. Nobody steals from it. Except me. Kidding!",
+            }, new[] { "So. Giving lanterns back. Turns out it feels... nice? Don't tell Mudjaw." }, false, 1.3f);
+
+            Chapter2Extras.WitheredCrown(w);
 
             ExplorePlayer player = P.Player(new Vector3(0f, 0.1f, -11f), 0f, -8f, sky);
             P.Stage("2F", "Plant the Verdant Seeds", 3, "The seeds take root! The heartwood door creaks open. The Wilt King awaits!",
@@ -848,7 +1064,7 @@ namespace BloomBeyond.EditorTools
                     {
                         "We're inside the world-tree. Everything's brown and crackly... it's dying.",
                         "Three root-beds, three Verdant Seeds. Let's bring this tree back to life.",
-                        "...Wait. Vines. Big ones. And Corvus is waving at us. Let's go talk to him.",
+                        "...Corvus? CORVUS?! He's gone. There's just a feather. And... King Grogg?! Let's hear what he has to say.",
                     });
             P.Volume("Volume_Planet_2F", new Look { Bloom = 1.0f, BloomThreshold = 0.9f, Saturation = 8f, Contrast = 10f, PostExposure = 0.35f, Vignette = 0.3f });
             ArenaKit.Save(scene, Path2F);

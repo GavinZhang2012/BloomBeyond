@@ -60,6 +60,7 @@ MATS = {
         "Lamp": mat("CIN_Brazier", (0.9, 0.6, 0.3), 0.4, (1.0, 0.62, 0.2), 4.0), "Silhouette": mat("CIN_Cliff", (0.20, 0.10, 0.10), 0.9),
         "Lava": mat("CIN_Lava", (1.0, 0.45, 0.08), 0.3, (1.0, 0.5, 0.1), 8.0), "Obsidian": mat("CIN_Obsidian", (0.05, 0.04, 0.07), 0.15),
         "Bone": mat("CIN_Bone", (0.66, 0.58, 0.47), 0.8), "Cloth": mat("CIN_Banner", (0.55, 0.16, 0.08), 0.9),
+        "Hide": mat("CIN_Hide", (0.60, 0.42, 0.28), 0.9),
     },
     "Sky": {
         "Rock": mat("SKY_IslandRock", (0.55, 0.50, 0.62), 0.9), "Moss": mat("SKY_Grass", (0.45, 0.78, 0.50), 0.9),
@@ -69,6 +70,7 @@ MATS = {
         "Gold": mat("SKY_Gold", (1.0, 0.76, 0.30), 0.35), "Lamp": mat("SKY_Lantern", (1.0, 0.9, 0.6), 0.4, (1.0, 0.88, 0.55), 3.0),
         "Silhouette": mat("SKY_FarIsland", (0.62, 0.66, 0.86), 0.9), "Foliage": mat("SKY_Blossom", (0.98, 0.62, 0.78), 0.8),
         "Wood": mat("SKY_Wood", (0.45, 0.30, 0.20), 0.9), "Cloud": mat("SKY_Cloud", (0.97, 0.97, 1.0), 0.95),
+        "BlossomDeep": mat("SKY_BlossomDeep", (0.88, 0.42, 0.62), 0.8), "BlossomLight": mat("SKY_BlossomLight", (1.0, 0.84, 0.90), 0.8),
         "CloudShade": mat("SKY_CloudShade", (0.80, 0.84, 0.97), 0.95), "CloudDeep": mat("SKY_CloudDeep", (0.60, 0.68, 0.90), 0.95),
         "Water": mat("SKY_Waterfall", (0.82, 0.93, 1.0), 0.2, (0.6, 0.8, 1.0), 0.6),
     },
@@ -656,6 +658,69 @@ with Piece("Marsh", "Hero", "ShroomCap") as b:
     for k in range(7):                                   # pale spots on the rim (kept off the flat walking top)
         a = 2 * math.pi * k / 7 + 0.3
         bulb(b, (math.cos(a) * 0.99, math.sin(a) * 0.99, -0.15), 0.09, "Stalk")
+
+# Rock Nomad yurt (Cinder House): hide walls on a bone lattice, a striped banner-cloth roof band, bone poles through the
+# smoke hole, boulders pinning the hem, a dark door flap facing -Y (Unity -Z). Built LAST so the random draws of every
+# earlier piece stay exactly as they were.
+with Piece("Cinder", "House", "NomadYurt") as b:
+    cone_rings(b, 0.0, [(0.0, 1.55), (0.15, 1.62), (1.15, 1.6), (1.25, 1.66)], 20, "Hide", 0.03, 3.0)          # walls
+    cone_rings(b, 1.2, [(0.0, 1.75), (0.12, 1.7), (0.7, 1.05), (1.05, 0.38), (1.12, 0.0)], 20, "Hide", 0.03, 4.0)  # roof
+    cone_rings(b, 1.22, [(0.0, 1.78), (0.22, 1.66), (0.24, 0.0)], 20, "Cloth", 0.0, 5.0)                          # roof band
+    for k in range(12):                                   # bone lattice ribs over the walls
+        a = 2 * math.pi * k / 12
+        ring_tube(b, [Vector((math.cos(a) * 1.64, math.sin(a) * 1.64, 0.05)), Vector((math.cos(a) * 1.67, math.sin(a) * 1.67, 1.22)),
+                      Vector((math.cos(a) * 1.0, math.sin(a) * 1.0, 1.95)), Vector((math.cos(a) * 0.32, math.sin(a) * 0.32, 2.3))],
+                     [0.045, 0.045, 0.035, 0.03], 4, "Bone")
+    for k in range(5):                                    # poles poking out of the smoke hole
+        a = 2 * math.pi * k / 5 + 0.2
+        ring_tube(b, [Vector((math.cos(a) * 0.15, math.sin(a) * 0.15, 2.1)), Vector((math.cos(a) * 0.45, math.sin(a) * 0.45, 2.85))], [0.05, 0.035], 5, "Bone")
+    box(b, (0, -1.6, 0.62), (0.85, 0.16, 1.2), key="Obsidian")                     # dark doorway
+    for sx in (-1, 1):                                    # the rolled-up door flap and its posts
+        ring_tube(b, [Vector((sx * 0.5, -1.72, 0.0)), Vector((sx * 0.5, -1.72, 1.3))], [0.06, 0.05], 5, "Bone")
+    ring_tube(b, [Vector((-0.55, -1.75, 1.3)), Vector((0.55, -1.75, 1.3))], [0.11, 0.11], 7, "Cloth")
+    for k in range(9):                                    # boulders pinning the hem (gaps for the door)
+        a = 2 * math.pi * k / 9 + 0.35
+        if abs(math.atan2(math.sin(a), math.cos(a)) + math.pi / 2) < 0.45:
+            continue
+        rock(b, (math.cos(a) * 1.78, math.sin(a) * 1.78, 0.12), (0.32, 0.28, 0.22), sub=1, amp=0.3, moss=False)
+    box(b, (0, -2.05, 0.04), (1.3, 0.8, 0.08), key="Cloth")                          # a woven rug at the door
+    bulb(b, (0.75, -1.9, 1.05), 0.12, "Lamp")                                        # a little brazier-lamp on the post
+
+# Whisper Ring blossom tree (Sky Prop): a gnarled trunk with a root flare, four limbs, each crowned by clustered puffs
+# in three pinks (deep underneath, light on top), hanging petal sprigs and a ring of fallen petals. ~4.3 m tall.
+# Its own Random so nothing above changes.
+_TR = random.Random(9090)
+with Piece("Sky", "Prop", "BlossomTree") as b:
+    for k in range(5):                                    # root flare
+        a = 2 * math.pi * k / 5 + 0.4
+        ring_tube(b, [Vector((math.cos(a) * 0.75, math.sin(a) * 0.75, -0.05)), Vector((math.cos(a) * 0.3, math.sin(a) * 0.3, 0.35)), Vector((0, 0, 0.9))],
+                  [0.1, 0.12, 0.08], 5, "Wood")
+    trunk = [Vector((0, 0, 0)), Vector((0.15, 0.05, 0.9)), Vector((-0.1, 0.0, 1.8)), Vector((0.05, 0.05, 2.4))]
+    ring_tube(b, trunk, [0.3, 0.24, 0.2, 0.16], 8, "Wood")
+    tips = []
+    for k in range(4):
+        a = 2 * math.pi * k / 4 + _TR.uniform(-0.3, 0.3)
+        tip = Vector((math.cos(a) * 1.25, math.sin(a) * 1.0, 3.05 + _TR.uniform(-0.2, 0.4)))
+        ring_tube(b, [trunk[-1], trunk[-1].lerp(tip, 0.5) + Vector((0, 0, 0.25)), tip], [0.13, 0.09, 0.05], 5, "Wood")
+        tips.append(tip)
+    tips.append(Vector((0, 0, 3.6)))
+    for t in tips:                                        # puff clusters: deep underneath, mid, light on top
+        for j, (dz, key, s) in enumerate(((-0.25, "BlossomDeep", 0.85), (0.05, "Foliage", 0.8), (0.4, "BlossomLight", 0.55))):
+            for q in range(2 if j < 2 else 1):
+                off = Vector((_TR.uniform(-0.35, 0.35), _TR.uniform(-0.35, 0.35), dz))
+                ss = s * _TR.uniform(0.85, 1.1)
+                mm = Matrix.Translation(t + off) @ Matrix.Diagonal((ss, ss * 0.9, ss * 0.7, 1.0))
+                v = bmesh.ops.create_icosphere(b.bm, subdivisions=2, radius=1.0, matrix=mm)["verts"]
+                lumpy(v, 0.18, 0.9, _TR.random() * 40)
+                b.tag(v, key)
+        for q in range(3):                                # hanging petal sprigs
+            p = t + Vector((_TR.uniform(-0.7, 0.7), _TR.uniform(-0.7, 0.7), -0.55))
+            v = bmesh.ops.create_cone(b.bm, cap_ends=True, segments=5, radius1=0.09, radius2=0.0, depth=0.45,
+                                      matrix=Matrix.Translation(p) @ Matrix.Rotation(math.pi, 4, "X") @ Matrix.Translation((0, 0, 0.22)))["verts"]
+            b.tag(v, "BlossomDeep")
+    for q in range(14):                                   # fallen petals on the ground
+        a = _TR.uniform(0, 2 * math.pi); r = _TR.uniform(0.6, 1.9)
+        box(b, (math.cos(a) * r, math.sin(a) * r, 0.02), (0.14, 0.09, 0.02), a, key="Foliage" if q % 2 else "BlossomLight")
 
 counts = {bi: {} for bi in KCOL}
 tris = {}

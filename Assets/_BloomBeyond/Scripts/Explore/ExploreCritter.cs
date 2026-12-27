@@ -16,7 +16,9 @@ namespace BloomBeyond.Explore
     /// </summary>
     public class ExploreCritter : MonoBehaviour, IHittable, IStrikeable
     {
-        public enum Kind { Gloop, Imp, Puff, Shardling }
+        // Chapter 1: Gloop, Imp, Puff, Shardling. Chapter 2 (new values go at the END so saved scenes keep their kinds):
+        // Snapper (Coralume reef crab), Frostbeetle (Frostveil), Cogbug (Clockwood wind-up beetle), Thornling (Withered Crown).
+        public enum Kind { Gloop, Imp, Puff, Shardling, Snapper, Frostbeetle, Cogbug, Thornling }
         [SerializeField] private Kind kind = Kind.Gloop;
         [SerializeField] private int hp = 3;
         [SerializeField] private float wander = 3f;
@@ -35,6 +37,9 @@ namespace BloomBeyond.Explore
         private float seed;
 
         public void Setup(Kind k, int health, int coinDrop) { kind = k; hp = health; coins = coinDrop; }
+
+        /// <summary>How far it notices the player (fighting-pit critters see the whole ring).</summary>
+        public void SetAggro(float range) => aggroRange = range;
 
         private void Start()
         {
@@ -57,9 +62,13 @@ namespace BloomBeyond.Explore
                 case Kind.Imp: main = new Color(0.35f, 0.16f, 0.12f); dark = new Color(0.12f, 0.08f, 0.08f); glowColor = new Color(3f, 1.1f, 0.25f); break;
                 case Kind.Puff: main = new Color(0.85f, 0.88f, 0.98f); dark = new Color(0.45f, 0.5f, 0.75f); glowColor = new Color(0.8f, 1.8f, 3f); break;
                 case Kind.Shardling: main = new Color(0.35f, 0.28f, 0.6f); dark = new Color(0.15f, 0.1f, 0.25f); glowColor = new Color(1.5f, 0.8f, 3f); break;
+                case Kind.Snapper: main = new Color(0.95f, 0.42f, 0.36f); dark = new Color(0.45f, 0.16f, 0.16f); glowColor = new Color(0.5f, 2.4f, 2.2f); break;
+                case Kind.Frostbeetle: main = new Color(0.55f, 0.78f, 0.95f); dark = new Color(0.2f, 0.3f, 0.45f); glowColor = new Color(0.9f, 2.0f, 3f); break;
+                case Kind.Cogbug: main = new Color(0.85f, 0.64f, 0.3f); dark = new Color(0.4f, 0.24f, 0.14f); glowColor = new Color(3f, 2.0f, 0.6f); break;
+                case Kind.Thornling: main = new Color(0.28f, 0.22f, 0.16f); dark = new Color(0.14f, 0.1f, 0.08f); glowColor = new Color(2.4f, 0.8f, 2.2f); break;
                 default: main = new Color(0.25f, 0.55f, 0.3f); dark = new Color(0.12f, 0.25f, 0.14f); glowColor = new Color(0.8f, 2.6f, 1.2f); break;
             }
-            Material m = RigKit.Lit(main, kind == Kind.Shardling ? 0.8f : 0.1f, kind == Kind.Gloop ? 0.9f : 0.5f);
+            Material m = RigKit.Lit(main, kind == Kind.Shardling || kind == Kind.Cogbug ? 0.8f : 0.1f, kind == Kind.Gloop || kind == Kind.Frostbeetle ? 0.9f : 0.5f);
             Material d = RigKit.Lit(dark, 0.2f, 0.5f);
             Material eye = RigKit.Lit(new Color(0.02f, 0.02f, 0.03f), 0f, 0.9f);
             Material white = RigKit.Lit(Color.white, 0f, 0.8f);
@@ -95,6 +104,60 @@ namespace BloomBeyond.Explore
                         for (int l = 0; l < 2; l++)
                             RigKit.Part("Leg", body, ActKit.C, new Vector3(0.35f * s, 0.15f, 0.15f - l * 0.3f), new Vector3(0.07f, 0.18f, 0.07f), d, new Vector3(0f, 0f, 40f * s));
                     glow = RigKit.GlowPart("Eye", body, ActKit.S, new Vector3(0f, 0.5f, 0.38f), new Vector3(0.3f, 0.12f, 0.08f), glowColor);
+                    break;
+                case Kind.Snapper:   // A reef crab: wide shell, two big claws held up, stalk eyes, an anemone glowing on its back.
+                    RigKit.Part("Shell", body, ActKit.S, new Vector3(0f, 0.4f, 0f), new Vector3(0.95f, 0.42f, 0.7f), m, default, 0.015f, glowColor * 0.3f);
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        RigKit.Part("Arm", body, ActKit.C, new Vector3(0.48f * s, 0.5f, 0.25f), new Vector3(0.1f, 0.22f, 0.1f), d, new Vector3(-40f, 0f, -40f * s));
+                        RigKit.Part("Claw", body, ActKit.S, new Vector3(0.62f * s, 0.72f, 0.42f), new Vector3(0.34f, 0.26f, 0.22f), m);
+                        RigKit.Part("Pincer", body, ActKit.S, new Vector3(0.66f * s, 0.86f, 0.5f), new Vector3(0.16f, 0.1f, 0.14f), d);
+                        RigKit.Part("Eye Stalk", body, ActKit.C, new Vector3(0.14f * s, 0.7f, 0.25f), new Vector3(0.05f, 0.12f, 0.05f), d);
+                        RigKit.Part("Eye", body, ActKit.S, new Vector3(0.14f * s, 0.84f, 0.27f), Vector3.one * 0.12f, eye);
+                        for (int l = 0; l < 3; l++)
+                            RigKit.Part("Leg", body, ActKit.C, new Vector3(0.45f * s, 0.18f, 0.18f - l * 0.2f), new Vector3(0.05f, 0.2f, 0.05f), d, new Vector3(0f, 0f, 55f * s));
+                    }
+                    glow = RigKit.GlowPart("Anemone", body, ActKit.S, new Vector3(0f, 0.66f, -0.12f), new Vector3(0.28f, 0.16f, 0.28f), glowColor);
+                    break;
+                case Kind.Frostbeetle:   // An ice beetle: a glassy domed back with frost spikes, a glowing cold core.
+                    RigKit.Part("Carapace", body, ActKit.S, new Vector3(0f, 0.45f, 0f), new Vector3(0.75f, 0.5f, 0.9f), m, default, 0.015f, glowColor * 0.35f);
+                    RigKit.Part("Head", body, ActKit.S, new Vector3(0f, 0.38f, 0.45f), new Vector3(0.42f, 0.32f, 0.3f), d);
+                    for (int i = 0; i < 3; i++)
+                        RigKit.Part("Frost Spike", body, ActKit.B, new Vector3(-0.2f + i * 0.2f, 0.78f, -0.1f + (i == 1 ? 0.1f : 0f)), new Vector3(0.1f, 0.32f, 0.1f), m, new Vector3(-15f, 45f, (i - 1) * 25f));
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        RigKit.Part("Eye", body, ActKit.S, new Vector3(0.12f * s, 0.44f, 0.6f), Vector3.one * 0.1f, eye);
+                        RigKit.Part("Antenna", body, ActKit.C, new Vector3(0.1f * s, 0.6f, 0.62f), new Vector3(0.03f, 0.16f, 0.03f), d, new Vector3(40f, 0f, -20f * s));
+                        for (int l = 0; l < 3; l++)
+                            RigKit.Part("Leg", body, ActKit.C, new Vector3(0.36f * s, 0.15f, 0.3f - l * 0.3f), new Vector3(0.05f, 0.18f, 0.05f), d, new Vector3(0f, 0f, 45f * s));
+                    }
+                    glow = RigKit.GlowPart("Cold Core", body, ActKit.S, new Vector3(0f, 0.5f, -0.38f), Vector3.one * 0.24f, glowColor);
+                    break;
+                case Kind.Cogbug:   // A wind-up clockwork beetle: brass dome, a key turning on its back, a ticking amber eye.
+                    RigKit.Part("Dome", body, ActKit.S, new Vector3(0f, 0.42f, 0f), new Vector3(0.8f, 0.5f, 0.85f), m, default, 0.015f, glowColor * 0.25f);
+                    RigKit.Part("Rim", body, ActKit.C, new Vector3(0f, 0.32f, 0f), new Vector3(0.86f, 0.04f, 0.86f), d);
+                    RigKit.Part("Key Shaft", body, ActKit.C, new Vector3(0f, 0.8f, -0.1f), new Vector3(0.05f, 0.14f, 0.05f), d);
+                    RigKit.Part("Key Bow", body, ActKit.S, new Vector3(0f, 0.98f, -0.1f), new Vector3(0.36f, 0.2f, 0.05f), m);
+                    for (int s = -1; s <= 1; s += 2)
+                        for (int l = 0; l < 3; l++)
+                            RigKit.Part("Leg", body, ActKit.C, new Vector3(0.38f * s, 0.15f, 0.25f - l * 0.25f), new Vector3(0.05f, 0.18f, 0.05f), d, new Vector3(0f, 0f, 50f * s));
+                    glow = RigKit.GlowPart("Clock Eye", body, ActKit.C, new Vector3(0f, 0.45f, 0.4f), new Vector3(0.3f, 0.03f, 0.3f), glowColor);
+                    glow.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+                    break;
+                case Kind.Thornling:   // A walking briar sprout: a bark bulb, a crown of thorns, one pink blossom eye.
+                    RigKit.Part("Bulb", body, ActKit.S, new Vector3(0f, 0.5f, 0f), new Vector3(0.7f, 0.8f, 0.7f), m, default, 0.015f, glowColor * 0.2f);
+                    for (int i = 0; i < 5; i++)
+                    {
+                        float a = i / 5f * Mathf.PI * 2f;
+                        RigKit.Part("Thorn", body, ActKit.B, new Vector3(Mathf.Cos(a) * 0.25f, 0.95f, Mathf.Sin(a) * 0.25f), new Vector3(0.07f, 0.3f, 0.07f), d,
+                                    new Vector3(Mathf.Sin(a) * 30f, 45f, -Mathf.Cos(a) * 30f));
+                    }
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        RigKit.Part("Root Foot", body, ActKit.C, new Vector3(0.2f * s, 0.1f, 0.05f), new Vector3(0.1f, 0.14f, 0.1f), d, new Vector3(0f, 0f, 30f * s));
+                        RigKit.Part("Leaf", body, ActKit.S, new Vector3(0.38f * s, 0.6f, 0f), new Vector3(0.3f, 0.05f, 0.16f), d, new Vector3(0f, 0f, -20f * s));
+                    }
+                    glow = RigKit.GlowPart("Blossom Eye", body, ActKit.S, new Vector3(0f, 0.62f, 0.33f), Vector3.one * 0.22f, glowColor);
                     break;
                 default:
                     RigKit.Part("Gel", body, ActKit.S, new Vector3(0f, 0.4f, 0f), new Vector3(0.95f, 0.75f, 0.85f), m, default, 0.015f, glowColor * 0.4f);

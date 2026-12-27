@@ -138,6 +138,7 @@ namespace BloomBeyond.Galaxy
                 {
                     "Botanist! The sprout from the Warden's seed... its first leaf is pointing at the warp gate. And the gate just switched ON.",
                     "Something on the other side is calling for help. A whole sector, the Verdant Reach, and its star-heart is fading.",
+                    "And the toads of Glimmermarsh swear King Grogg's tracks lead right up to the gate. Mud. Thorns. A dropped crown-jewel.",
                     "Fly through the gate whenever you're ready. Chapter 2 starts there!",
                 });
             }
@@ -175,6 +176,8 @@ namespace BloomBeyond.Galaxy
                     "Its star-heart, the Evergreen Heart, grows inside a giant world-tree: the Withered Crown. Something is draining it dry.",
                     "Corvus sent a message: \"The Wilt King. He calls himself a gardener. He is not. Watch the three worlds he's poisoning.\"",
                     "Each world's boss guards a VERDANT SEED. Bring all three to the Crown and it might bloom again.",
+                    "Oh, and I'm picking up toad-frequency chatter. Lots of 'ribbit'. Lots of 'by order of the Collector'.",
+                    "...Remember the empty mud-throne back in Glimmermarsh? I have a bad feeling I know who's wearing that new crown.",
                     "Coralume first: the reef world. Fly close and press E to land.",
                 }));
                 return;

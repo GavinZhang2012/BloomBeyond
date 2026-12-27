@@ -70,7 +70,7 @@ namespace BloomBeyond.EditorTools
             Material coral = Mat("Reef_CoralPink", new Color(1f, 0.45f, 0.55f), 0.4f, new Color(0.35f, 0.08f, 0.12f));
             Material coralBlue = Mat("Reef_CoralBlue", new Color(0.3f, 0.75f, 0.95f), 0.4f, new Color(0.05f, 0.25f, 0.4f));
             Material sail = Mat("Reef_Sail", new Color(0.85f, 0.8f, 0.7f), 0.1f);
-            Material water = Mat("Reef_Lagoon", new Color(0.05f, 0.25f, 0.35f), 0.9f, new Color(0.02f, 0.12f, 0.18f));
+            Material water = Water("Reef_Lagoon", new Color(0.04f, 0.2f, 0.3f), new Color(0.14f, 0.45f, 0.58f), new Color(0.5f, 1.4f, 1.7f), 0.6f, 2.6f, 0.3f);
             Material jelly = Glow("Reef_Jelly", new Color(1.2f, 0.8f, 2.4f));
             Floor(t, plank, plankTop);
             for (int i = 0; i < 15; i++)   // Plank seams.
@@ -92,6 +92,11 @@ namespace BloomBeyond.EditorTools
             Rot(Prim(PrimitiveType.Cube, "Torn Sail", b, new Vector3(-0.5f, 11f, 5.3f), new Vector3(6f, 5f, 0.05f), sail), 0f, 0f, -6f);
             Prim(PrimitiveType.Cube, "Lagoon", b, new Vector3(0f, -2.5f, 40f), new Vector3(200f, 0.2f, 80f), water);
             NoShadow(Prim(PrimitiveType.Sphere, "Moon", b, new Vector3(20f, 22f, 90f), Vector3.one * 14f, Glow("Reef_Moon", new Color(1.6f, 1.8f, 2.2f))));
+            // Moonbeams slanting down from the upper right onto the lagoon and the wreck's deck.
+            Color moonbeam = new Color(0.6f, 0.85f, 1f);
+            ArenaKit.LightShaft(b, new Vector3(14f, 14f, 12f), 3.4f, 20f, -24f, moonbeam, 0.12f);
+            ArenaKit.LightShaft(b, new Vector3(9f, 14f, 13f), 2.2f, 18f, -22f, moonbeam, 0.09f);
+            ArenaKit.LightShaft(b, new Vector3(4f, 14f, 12.5f), 4.2f, 19f, -25f, moonbeam, 0.1f);
             var rng = new System.Random(21);
             for (int i = 0; i < 16; i++)
             {
@@ -106,7 +111,7 @@ namespace BloomBeyond.EditorTools
                 if (Mathf.Abs(x) < 15f) continue;
                 Rot(Prim(PrimitiveType.Capsule, "Reef Spire", b, new Vector3(x, 0f, Rnd(rng, 12f, 35f)), new Vector3(1.5f, Rnd(rng, 2f, 5f), 1.5f), i % 2 == 0 ? coral : coralBlue), 0f, 0f, Rnd(rng, -15f, 15f));
             }
-            EnvironmentKit.Place("MarshArena", b);
+            // Dressed by its own chapter 2 kit (EnvironmentDresser.Recipes), not a chapter 1 arena set.
             Particles("Bubbles", b, new Vector3(0f, 3f, 2f), ParticleGlow("FX_ReefBubble", new Color(0.8f, 1.6f, 2.4f)), new Vector3(28f, 6f, 6f), 5f, 4f, 0.08f, 0.2f, true);
             Models.BuildAlien(Models.Species.Frog, b, new Vector3(-12f, 0f, 2.5f), 160f, 0.8f, "Queen Nacre");
             CreateLight("Lagoon Glow L", b, new Vector3(-8f, 4f, -3f), LightType.Point, new Color(0.4f, 0.8f, 1f), 3f, 14f);
@@ -165,6 +170,8 @@ namespace BloomBeyond.EditorTools
                 float x = Rnd(rng, -45f, 45f), z = Rnd(rng, 8f, 30f);
                 if (Mathf.Abs(x) < 6f && z < 12f) continue;
                 float h = Rnd(rng, 4f, 9f);
+                // The modeled frosted pine (Kit_Frost Prop, 3 m tall); stacked cubes only if the kit is missing.
+                if (EnvironmentDresser.PlaceKitPiece("Frost", "Prop", i, b, new Vector3(x, 0f, z), i * 53f, h / 3f, z < 16f) != null) continue;
                 var tree = Empty("Pine", b, new Vector3(x, 0f, z));
                 Prim(PrimitiveType.Cylinder, "Trunk", tree.transform, new Vector3(0f, 0.8f, 0f), new Vector3(0.4f, 0.8f, 0.4f), bark);
                 for (int k = 0; k < 3; k++)
@@ -176,20 +183,28 @@ namespace BloomBeyond.EditorTools
             }
             for (int i = 0; i < 5; i++)
                 Prim(PrimitiveType.Sphere, "Snow Hill", b, new Vector3(-50f + i * 25f, -4f, 45f), new Vector3(40f, 14f, 20f), snow);
-            for (int i = 0; i < 4; i++)   // Aurora ribbons.
-                NoShadow(Rot(Prim(PrimitiveType.Cube, "Aurora", b, new Vector3(-24f + i * 16f, 20f + i % 2 * 3f, 70f), new Vector3(22f, 5f, 0.1f),
-                    Glow("Frost_Aurora" + (i % 2), i % 2 == 0 ? new Color(0.4f, 2.2f, 1.2f) : new Color(1.2f, 0.6f, 2.2f))), 0f, 0f, (i - 1.5f) * 8f));
+            // The aurora: soft curtains hanging from just above the view (the camera shows about y -3..12), fading
+            // downward, overlapping in green and violet. (They used to be hard glowing cubes at y 20+, off-screen.)
+            var arng = new System.Random(2222);
+            for (int i = 0; i < 11; i++)
+            {
+                float x = -30f + i * 6f + Rnd(arng, -1.5f, 1.5f);
+                Color c = i % 3 == 2 ? new Color(0.75f, 0.45f, 1f) : new Color(0.35f, 1f, 0.7f);
+                ArenaKit.LightShaft(b, new Vector3(x, 14f + Rnd(arng, -0.5f, 1f), 60f), Rnd(arng, 4f, 8f), Rnd(arng, 7f, 11f), Rnd(arng, -8f, 8f), c, Rnd(arng, 0.14f, 0.24f));
+            }
             for (int i = 0; i < 6; i++)
             {
                 var post = Empty("Moth Lamp", b, new Vector3(-15f + i * 6f, 0f, 6f + (i % 2) * 3f));
                 Prim(PrimitiveType.Cylinder, "Post", post.transform, new Vector3(0f, 1f, 0f), new Vector3(0.12f, 1f, 0.12f), bark);
                 NoShadow(Prim(PrimitiveType.Sphere, "Lamp", post.transform, new Vector3(0f, 2.2f, 0f), Vector3.one * 0.4f, lamp));
             }
-            EnvironmentKit.Place("SkyArena", b);
+            // Dressed by its own chapter 2 kit (EnvironmentDresser.Recipes), not a chapter 1 arena set.
             Particles("Snowfall", b, new Vector3(0f, 10f, 3f), ParticleGlow("FX_Snowflake", new Color(1.4f, 1.5f, 1.7f)), new Vector3(30f, 2f, 10f), 14f, 6f, 0.08f, 0.16f, false);
             Models.BuildAlien(Models.Species.Moth, b, new Vector3(-12f, 0f, 2f), 160f, 0.8f, "Lumen the Moth");
-            CreateLight("Lamp Glow L", b, new Vector3(-8f, 4f, -3f), LightType.Point, new Color(1f, 0.85f, 0.6f), 2.5f, 14f);
-            CreateLight("Aurora Glow R", b, new Vector3(8f, 5f, -3f), LightType.Point, new Color(0.5f, 1f, 0.8f), 2.5f, 14f);
+            // Warm lamp light from the left, cold aurora from the right: Rimefang (pale ice) reads against the dark pines.
+            CreateLight("Lamp Glow L", b, new Vector3(-8f, 4f, -3f), LightType.Point, new Color(1f, 0.78f, 0.5f), 3.2f, 16f);
+            CreateLight("Aurora Glow R", b, new Vector3(8f, 5f, -3f), LightType.Point, new Color(0.45f, 1f, 0.75f), 3f, 16f);
+            CreateLight("Aurora Wash", b, new Vector3(0f, 14f, 20f), LightType.Point, new Color(0.5f, 0.9f, 1f), 2f, 40f);
 
             PlayerController2D player = ArenaKit.Player(new Vector3(-9f, 0.05f, 0f));
             ArenaKit.BossBody body = ArenaKit.Boss("Rimefang", new Vector3(6f, 0f, 0f), 14, 0.15f,
@@ -236,14 +251,35 @@ namespace BloomBeyond.EditorTools
             Transform b = Empty("Backdrop", null, Vector3.zero).transform;
             var clock = Empty("Great Clock", b, new Vector3(0f, 9f, 14f));
             Rot(Prim(PrimitiveType.Cylinder, "Face", clock.transform, Vector3.zero, new Vector3(16f, 0.2f, 16f), face), 90f, 0f, 0f);
-            Rot(Prim(PrimitiveType.Cylinder, "Rim", clock.transform, new Vector3(0f, 0f, 0.1f), new Vector3(17f, 0.3f, 17f), brass), 90f, 0f, 0f);
-            for (int i = 0; i < 12; i++)
+            // The rim sits BEHIND the face (it used to share the face's front plane and z-fight it into a flat brass disc).
+            Rot(Prim(PrimitiveType.Cylinder, "Rim", clock.transform, new Vector3(0f, 0f, 0.35f), new Vector3(17.4f, 0.3f, 17.4f), brass), 90f, 0f, 0f);
+            Material ink = Mat("Mantis_ClockInk", new Color(0.22f, 0.14f, 0.1f), 0.3f);
+            Material faceShade = Mat("Mantis_ClockFaceShade", new Color(0.84f, 0.76f, 0.6f), 0.35f);
+            // A slightly darker chapter ring (where the marks sit) and an inner sun-burst disc, so the face has depth.
+            Rot(Prim(PrimitiveType.Cylinder, "Chapter Ring", clock.transform, new Vector3(0f, 0f, -0.21f), new Vector3(15.2f, 0.01f, 15.2f), faceShade), 90f, 0f, 0f);
+            Rot(Prim(PrimitiveType.Cylinder, "Inner Face", clock.transform, new Vector3(0f, 0f, -0.22f), new Vector3(12f, 0.01f, 12f), face), 90f, 0f, 0f);
+            for (int i = 0; i < 24; i++)
             {
-                float a = i / 12f * Mathf.PI * 2f;
-                NoShadow(Prim(PrimitiveType.Cube, "Hour Mark", clock.transform, new Vector3(Mathf.Sin(a) * 6.8f, Mathf.Cos(a) * 6.8f, -0.15f), new Vector3(0.4f, 1.2f, 0.1f), copper)).transform.localRotation = Quaternion.Euler(0f, 0f, -a * Mathf.Rad2Deg);
+                float a = i / 24f * Mathf.PI * 2f;
+                NoShadow(Prim(PrimitiveType.Cube, "Sunburst Ray", clock.transform, new Vector3(Mathf.Sin(a) * 3.4f, Mathf.Cos(a) * 3.4f, -0.23f), new Vector3(0.12f, 2.6f, 0.01f), faceShade)).transform.localRotation = Quaternion.Euler(0f, 0f, -a * Mathf.Rad2Deg);
             }
-            NoShadow(Rot(Prim(PrimitiveType.Cube, "Hour Hand", clock.transform, new Vector3(1.2f, 1.4f, -0.3f), new Vector3(0.5f, 4f, 0.1f), copper), 0f, 0f, -40f));
-            NoShadow(Rot(Prim(PrimitiveType.Cube, "Minute Hand", clock.transform, new Vector3(-1.6f, 2.2f, -0.35f), new Vector3(0.35f, 6f, 0.1f), copper), 0f, 0f, 35f));
+            for (int i = 0; i < 60; i++)
+            {
+                float a = i / 60f * Mathf.PI * 2f;
+                bool hour = i % 5 == 0, quarter = i % 15 == 0;
+                Vector3 size = quarter ? new Vector3(0.55f, 1.4f, 0.12f) : hour ? new Vector3(0.35f, 1.0f, 0.1f) : new Vector3(0.1f, 0.35f, 0.06f);
+                float rr = hour ? 6.7f : 7.15f;
+                NoShadow(Prim(PrimitiveType.Cube, hour ? "Hour Mark" : "Minute Tick", clock.transform, new Vector3(Mathf.Sin(a) * rr, Mathf.Cos(a) * rr, -0.27f), size, hour ? copper : ink)).transform.localRotation = Quaternion.Euler(0f, 0f, -a * Mathf.Rad2Deg);
+                if (quarter)   // a brass stud beside each quarter mark
+                    NoShadow(Rot(Prim(PrimitiveType.Cylinder, "Quarter Stud", clock.transform, new Vector3(Mathf.Sin(a) * 5.6f, Mathf.Cos(a) * 5.6f, -0.28f), new Vector3(0.55f, 0.06f, 0.55f), brass), 90f, 0f, 0f));
+            }
+            // Spade-tipped hands on a brass hub with a glowing tick-gem.
+            NoShadow(Rot(Prim(PrimitiveType.Cube, "Hour Hand", clock.transform, new Vector3(1.2f, 1.4f, -0.36f), new Vector3(0.5f, 4f, 0.1f), copper), 0f, 0f, -40f));
+            NoShadow(Rot(Prim(PrimitiveType.Cube, "Hour Hand Tip", clock.transform, new Vector3(2.45f, 2.9f, -0.36f), new Vector3(0.9f, 0.9f, 0.1f), copper), 0f, 0f, 5f));
+            NoShadow(Rot(Prim(PrimitiveType.Cube, "Minute Hand", clock.transform, new Vector3(-1.6f, 2.2f, -0.42f), new Vector3(0.35f, 6f, 0.1f), copper), 0f, 0f, 35f));
+            NoShadow(Rot(Prim(PrimitiveType.Cube, "Minute Hand Tip", clock.transform, new Vector3(-3.3f, 4.6f, -0.42f), new Vector3(0.7f, 0.7f, 0.1f), copper), 0f, 0f, 80f));
+            NoShadow(Rot(Prim(PrimitiveType.Cylinder, "Hub", clock.transform, new Vector3(0f, 0f, -0.48f), new Vector3(1.3f, 0.1f, 1.3f), brass), 90f, 0f, 0f));
+            NoShadow(Prim(PrimitiveType.Sphere, "Tick Gem", clock.transform, new Vector3(0f, 0f, -0.6f), new Vector3(0.55f, 0.55f, 0.3f), Glow("Mantis_TickGem", new Color(3f, 1.8f, 0.5f))));
             var rng = new System.Random(23);
             for (int i = 0; i < 10; i++)
             {
@@ -258,7 +294,31 @@ namespace BloomBeyond.EditorTools
             }
             for (int i = 0; i < 12; i++)
                 NoShadow(Rot(Prim(PrimitiveType.Capsule, "Creeping Vine", b, new Vector3(Rnd(rng, -14f, 14f), Rnd(rng, 4f, 16f), 12.5f), new Vector3(0.25f, Rnd(rng, 1.5f, 3f), 0.25f), leaf), 0f, 0f, Rnd(rng, -60f, 60f)));
-            EnvironmentKit.Place("CinderArena", b);
+            // The inside of the clock tower: a curved wall of the Clockwood kit's stone/brick walls behind the clock,
+            // pierced by tall glowing windows that throw warm shafts down across the stage.
+            var trng = new System.Random(2323);
+            for (int i = 0; i < 12; i++)
+            {
+                float a = Mathf.Lerp(-1.15f, 1.15f, i / 11f);
+                Vector3 at = new Vector3(Mathf.Sin(a) * 36f, -1f, 26f + Mathf.Cos(a) * 8f - 8f);
+                GameObject kw = EnvironmentDresser.PlaceKitPiece("Clock", "Wall", i, b, at, a * Mathf.Rad2Deg + Rnd(trng, -5f, 5f), 1.8f, false);
+                if (kw != null) kw.name = "Tower Wall";
+                else Prim(PrimitiveType.Cube, "Tower Wall", b, at + Vector3.up * 15f, new Vector3(7f, 32f, 3f), wood).transform.localRotation = Quaternion.Euler(0f, a * Mathf.Rad2Deg, 0f);
+            }
+            Material pane = Glow("Clock_WindowGlow", new Color(2.2f, 1.6f, 0.8f));
+            Color warm = new Color(1f, 0.8f, 0.5f);
+            // In view (the arena camera shows about y -3..12, x -13..13), either side of the clock.
+            foreach (Vector2 wp in new[] { new Vector2(-11.5f, 6.5f), new Vector2(-18f, 9f), new Vector2(11.5f, 6.5f), new Vector2(18f, 9f) })
+            {
+                float wx = wp.x, wy = wp.y;
+                NoShadow(Prim(PrimitiveType.Cube, "Tower Window", b, new Vector3(wx, wy, 22.4f), new Vector3(2.2f, 5f, 0.2f), pane));
+                NoShadow(Prim(PrimitiveType.Sphere, "Window Arch", b, new Vector3(wx, wy + 2.5f, 22.4f), new Vector3(2.2f, 2.2f, 0.2f), pane));
+                Prim(PrimitiveType.Cube, "Window Mullion", b, new Vector3(wx, wy + 0.4f, 22.25f), new Vector3(0.18f, 6f, 0.1f), copper);
+                Prim(PrimitiveType.Cube, "Window Transom", b, new Vector3(wx, wy + 0.6f, 22.25f), new Vector3(2.3f, 0.18f, 0.1f), copper);
+                float lean = wx < 0 ? 22f : -22f;   // + leans the bottom right: the shafts lean in toward the stage's middle.
+                ArenaKit.LightShaft(b, new Vector3(wx, wy + 3.4f, 10f), 2.6f, 16f, lean, warm, 0.13f);
+            }
+            // Dressed by its own chapter 2 kit (EnvironmentDresser.Recipes), not a chapter 1 arena set.
             Particles("Dust Motes", b, new Vector3(0f, 6f, 2f), ParticleGlow("FX_ClockDust", new Color(2f, 1.6f, 0.8f)), new Vector3(26f, 10f, 6f), 6f, 6f, 0.06f, 0.14f, true);
             Models.BuildAlien(Models.Species.Bird, b, new Vector3(-12f, 0f, 2f), 160f, 0.8f, "Master Cogsworth");
             CreateLight("Brass Glow L", b, new Vector3(-8f, 5f, -3f), LightType.Point, new Color(1f, 0.75f, 0.45f), 2.8f, 14f);
@@ -313,11 +373,20 @@ namespace BloomBeyond.EditorTools
             Transform b = Empty("Backdrop", null, Vector3.zero).transform;
             NoShadow(Prim(PrimitiveType.Sphere, "Evergreen Heart (fading)", b, new Vector3(0f, 9f, 60f), Vector3.one * 26f, Glow("Crown_Heart", new Color(0.6f, 1.2f, 0.35f))));
             NoShadow(Prim(PrimitiveType.Sphere, "Evergreen Heart Glow", b, new Vector3(0f, 9f, 59f), Vector3.one * 16f, Glow("Crown_HeartInner", new Color(1.4f, 2.4f, 0.8f))));
-            for (int i = 0; i < 18; i++)   // The inside of the trunk: a ring of bark columns.
+            for (int i = 0; i < 18; i++)   // The inside of the trunk: a ring of sculpted bark walls (cubes if the kit is missing).
             {
                 float a = Mathf.Lerp(-1.3f, 1.3f, i / 17f);
-                Prim(PrimitiveType.Cube, "Trunk Wall", b, new Vector3(Mathf.Sin(a) * 34f, 10f, 20f + Mathf.Cos(a) * 14f), new Vector3(6f, 30f, 3f), bark).transform.localRotation = Quaternion.Euler(0f, a * Mathf.Rad2Deg, 0f);
+                Vector3 at = new Vector3(Mathf.Sin(a) * 34f, 0f, 20f + Mathf.Cos(a) * 14f);
+                GameObject kw = EnvironmentDresser.PlaceKitPiece("Crown", "Wall", i, b, at + Vector3.down * 1f, a * Mathf.Rad2Deg + Rnd(rng, -6f, 6f), 1.9f, false);
+                if (kw != null) { kw.name = "Trunk Wall"; continue; }
+                Prim(PrimitiveType.Cube, "Trunk Wall", b, at + Vector3.up * 10f, new Vector3(6f, 30f, 3f), bark).transform.localRotation = Quaternion.Euler(0f, a * Mathf.Rad2Deg, 0f);
             }
+            // Pale light pouring down through the hollow trunk's crown, onto the stage.
+            Color shaft = new Color(0.75f, 1f, 0.55f);
+            ArenaKit.LightShaft(b, new Vector3(-6f, 17f, 6f), 3.2f, 20f, 8f, shaft, 0.16f);
+            ArenaKit.LightShaft(b, new Vector3(-2.5f, 17f, 7f), 2.2f, 19f, 6f, shaft, 0.12f);
+            ArenaKit.LightShaft(b, new Vector3(3f, 17f, 6.5f), 4f, 21f, 10f, shaft, 0.14f);
+            ArenaKit.LightShaft(b, new Vector3(8f, 17f, 8f), 2.6f, 18f, 7f, shaft, 0.1f);
             for (int i = 0; i < 14; i++)
                 NoShadow(Rot(Prim(PrimitiveType.Sphere, "Falling Leaf", b, new Vector3(Rnd(rng, -20f, 20f), Rnd(rng, 3f, 16f), Rnd(rng, 6f, 18f)), new Vector3(0.5f, 0.05f, 0.3f), leaf), Rnd(rng, 0f, 90f), Rnd(rng, 0f, 180f), Rnd(rng, 0f, 90f)));
             for (int i = 0; i < 3; i++)
@@ -326,7 +395,7 @@ namespace BloomBeyond.EditorTools
                 Prim(PrimitiveType.Cylinder, "Root Bed", bed.transform, new Vector3(0f, 0.5f, 0f), new Vector3(1.6f, 0.5f, 1.6f), heartwood);
                 Chapter2Models.BuildVerdantSeed(bed.transform, new Vector3(0f, 1.6f, 0f), 1.2f);
             }
-            EnvironmentKit.Place("HollowArena", b);
+            // Dressed by its own chapter 2 kit (EnvironmentDresser.Recipes), not a chapter 1 arena set.
             Particles("Spores", b, new Vector3(0f, 5f, 2f), ParticleGlow("FX_Spore", new Color(1.2f, 2.4f, 0.8f)), new Vector3(28f, 10f, 6f), 6f, 6f, 0.12f, 0.26f, true);
             Chapter2Models.BuildCorvus(b, new Vector3(-12f, 0f, 2f), 160f, 0.9f);
             CreateLight("Sap Glow L", b, new Vector3(-8f, 4f, -3f), LightType.Point, new Color(0.6f, 1f, 0.5f), 3f, 14f);

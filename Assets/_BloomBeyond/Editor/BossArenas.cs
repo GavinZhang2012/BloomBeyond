@@ -57,6 +57,7 @@ namespace BloomBeyond.EditorTools
 
             // ---- Backdrop ----
             Transform b = Empty("Backdrop", null, Vector3.zero).transform;
+            ArenaKit.Shafts(b, 59, new Color(1f, 0.5f, 0.2f), 0f, 6, 0.1f, 9f, true);   // Heat shimmering up off the lava.
             Material lava = Glow("Cinder_Lava", new Color(2.6f, 0.8f, 0.15f));
             NoShadow(Prim(PrimitiveType.Cube, "Lava River", b, new Vector3(0f, -0.5f, 30f), new Vector3(220f, 0.1f, 50f), lava));
             Material[] cliffs = { Mat("Cinder_Cliff1", new Color(0.45f, 0.26f, 0.2f), 0.1f), Mat("Cinder_Cliff2", new Color(0.32f, 0.18f, 0.16f), 0.1f) };
@@ -187,6 +188,7 @@ namespace BloomBeyond.EditorTools
 
             // ---- Backdrop ----
             Transform b = Empty("Backdrop", null, Vector3.zero).transform;
+            ArenaKit.Shafts(b, 189, new Color(1f, 0.95f, 0.8f), 20f, 7, 0.16f, 14f);   // Sunbeams breaking through the clouds.
             Material grass = Mat("Ring_Grass", new Color(0.5f, 0.8f, 0.55f), 0.2f);
             Material leaves = Mat("Ring_Leaves", new Color(0.95f, 0.6f, 0.75f), 0.2f);
             Material trunk = Mat("Wood", new Color(0.45f, 0.3f, 0.18f), 0.3f);
@@ -202,8 +204,12 @@ namespace BloomBeyond.EditorTools
                     float r = 3f + (float)rng.NextDouble() * 3f;
                     NoShadow(Prim(PrimitiveType.Sphere, "Rock", isl.transform, new Vector3(0f, -r * 0.4f, 0f), new Vector3(r * 2f, r * 1.3f, r * 2f), stone));
                     NoShadow(Prim(PrimitiveType.Cylinder, "Grass", isl.transform, Vector3.zero, new Vector3(r * 2f, 0.2f, r * 2f), grass));
-                    NoShadow(Prim(PrimitiveType.Cylinder, "Trunk", isl.transform, new Vector3(0.5f, 1f, 0f), new Vector3(0.3f, 1f, 0.3f), trunk));
-                    NoShadow(Prim(PrimitiveType.Sphere, "Leaves", isl.transform, new Vector3(0.5f, 2.4f, 0f), new Vector3(2.2f, 1.8f, 2.2f), leaves));
+                    // A modeled blossom tree on each island (Kit_Sky Prop); the sphere-on-a-stick only as a fallback.
+                    if (EnvironmentDresser.PlaceKitPiece("Sky", "Prop", 0, isl.transform, isl.transform.position + new Vector3(0.5f, 0f, 0f), i * 61f, 0.8f, false) == null)
+                    {
+                        NoShadow(Prim(PrimitiveType.Cylinder, "Trunk", isl.transform, new Vector3(0.5f, 1f, 0f), new Vector3(0.3f, 1f, 0.3f), trunk));
+                        NoShadow(Prim(PrimitiveType.Sphere, "Leaves", isl.transform, new Vector3(0.5f, 2.4f, 0f), new Vector3(2.2f, 1.8f, 2.2f), leaves));
+                    }
                 }
             }
             // The Whisper-Ring itself: a giant ring of glowing beads across the sky.
@@ -296,6 +302,7 @@ namespace BloomBeyond.EditorTools
 
             // ---- Backdrop ----
             Transform b = Empty("Backdrop", null, Vector3.zero).transform;
+            ArenaKit.Shafts(b, 302, new Color(0.7f, 0.5f, 1f), -10f, 6, 0.12f);   // Violet light falling into the Warden's chamber.
             NoShadow(Prim(PrimitiveType.Sphere, "Star-Heart (dim)", b, new Vector3(0f, 8f, 70f), Vector3.one * 34f, Glow("Hollow_StarHeart", new Color(0.55f, 0.35f, 0.9f))));
             NoShadow(Prim(PrimitiveType.Sphere, "Star-Heart Glow", b, new Vector3(0f, 8f, 69f), Vector3.one * 22f, Glow("Hollow_StarHeartInner", new Color(1.1f, 0.8f, 1.8f))));
             bool envSet = EnvironmentKit.Place("HollowArena", b);   // Crystal groves, warden pillars, the star ring, if exported.

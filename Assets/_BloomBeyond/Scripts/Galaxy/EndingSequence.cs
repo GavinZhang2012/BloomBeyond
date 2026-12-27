@@ -95,6 +95,8 @@ namespace BloomBeyond.Galaxy
                 "The reef glows, the moths are singing on Frostveil, and Clockwood's clocks all tell the same time for once.",
                 "And the Wilt King? Just a scared old gardener who thought the light would run out if he didn't hoard it all.",
                 "He's planting saplings with Corvus now. Corvus says he's terrible at it. Corvus is smiling, though.",
+                "Oh! And King Grogg sent a message. He's 'retired from collecting'. He's giving every stolen lantern back. Personally.",
+                "...He says Mudjaw is carrying most of them.",
                 "Two sectors saved, Botanist. I'd say you've earned a nap. A short one.",
             } : new[]
             {
@@ -102,7 +104,9 @@ namespace BloomBeyond.Galaxy
                 "The frogs have their lanterns back, the nomads have their canyon, and the Storm-Crow... is apparently writing you a song.",
                 "And the Hollow Warden? Turns out it was just a very lonely seed, waiting for enough light to sprout.",
                 "...Wait. It's sprouting right now. And its first leaf is pointing at the warp gate.",
-                "Thank you. Now, about that garden you promised to plant on every planet...",
+                "Huh. One odd thing, though. The frogs say King Grogg's mud-throne is empty.",
+                "Someone in a cloak of thorns came for him in the night, and he went along. Smiling. Holding a brand new crown.",
+                "...Probably nothing. Thank you, Botanist. Now, about that garden you promised to plant on every planet...",
             }, () => done = true);
             while (!done) yield return null;
             GameFlow.Instance.InputLocked = true;
@@ -115,8 +119,10 @@ namespace BloomBeyond.Galaxy
             {
                 { "BLOOM BEYOND  ·  CHAPTER 2", "Thanks for playing!" },
                 { "YOUR ADVENTURE", $"Reach star-shards {shardsFound}/{shardsHere}   ·   Coins {flow.Data.coins}   ·   Hearts {flow.MaxHearts}" },
+                { "SIDE QUESTS", SideQuestLine(2) },
                 { "STARRING", "The Botanist   ·   Pip   ·   Corvus   ·   Lumen the Moth   ·   Queen Nacre   ·   Master Cogsworth" },
                 { "AND", "Captain Clawdette   ·   Rimefang   ·   the Tick-Tock Mantis   ·   the Wilt King" },
+                { "WITH THE RETURN OF", "King Grogg, the Royal Collector   ·   Mudjaw   ·   Snagtooth   ·   Lady Nightshade" },
                 { "MADE WITH", "Unity 6   ·   Blender   ·   Mixamo   ·   and a whole forest of seeds" },
             } : new[,]
             {
@@ -143,6 +149,11 @@ namespace BloomBeyond.Galaxy
 
             if (chapter == 1 && Levels.ChapterUnlocked(2))
             {
+                // A stinger: who took Grogg (pays off in the Verdant Reach, where he returns as the Royal Collector).
+                Hud.Banner("MEANWHILE, BEYOND THE WARP GATE...", "\"Every light in the Reach, Collector. Bring them ALL to the Withered Crown.\"", 4.6f, Hud.Lavender);
+                yield return new WaitForSeconds(5f);
+                Hud.Banner("\"Ribbit. As Your Majesty commands.\"", "A crown of thorns. A toad who should know better.", 4f, Hud.Lavender);
+                yield return new WaitForSeconds(4.4f);
                 // The Warden's seed sprouted: chapter 2 is open (the warp gate on the galaxy map).
                 Hud.ShowMenu("TO BE CONTINUED...", "The sprout's first leaf points through the warp gate.",
                     new[] { "Begin Chapter 2: the Verdant Reach", "Keep exploring (galaxy map)", "Back to the title" }, i =>
@@ -157,13 +168,22 @@ namespace BloomBeyond.Galaxy
         }
 
         /// <summary>"2/3 complete: The Sunken Dojo, The Iron Duel", or a nudge if none were done.</summary>
-        private static string SideQuestLine()
+        private static string SideQuestLine(int chapter = 1)
         {
             var done = new System.Collections.Generic.List<string>();
-            foreach (SideQuestInfo q in SideQuests.All) if (SideQuests.Status(q.Id) == QuestStatus.Completed) done.Add(q.Name);
-            if (done.Count == 0) return $"0/{SideQuests.All.Length} complete. The Sunken Dojo, the Iron Duel and the Sky Gauntlet are still out there!";
-            if (done.Count == SideQuests.All.Length) return $"All {done.Count} complete! Every upgrade earned.";
-            return $"{done.Count}/{SideQuests.All.Length} complete: {string.Join(", ", done)}";
+            int total = 0;
+            foreach (SideQuestInfo q in SideQuests.All)
+            {
+                LevelInfo l = Levels.Get(q.Planet);
+                if (l == null || l.Chapter != chapter) continue;
+                total++;
+                if (SideQuests.Status(q.Id) == QuestStatus.Completed) done.Add(q.Name);
+            }
+            if (done.Count == 0) return chapter == 2
+                ? $"0/{total} complete. The Tide Trial, the Aurora Trial and the Mainspring Trial are still out there!"
+                : $"0/{total} complete. The Sunken Dojo, the Iron Duel and the Sky Gauntlet are still out there!";
+            if (done.Count == total) return $"All {done.Count} complete! Every upgrade earned.";
+            return $"{done.Count}/{total} complete: {string.Join(", ", done)}";
         }
 
         private IEnumerator Grow()

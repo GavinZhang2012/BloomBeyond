@@ -42,7 +42,7 @@ namespace BloomBeyond.EditorTools
             Material moss = Mat("Marsh_MossTop", new Color(0.4f, 0.66f, 0.4f), 0.15f);
             Material mud = Mat("Marsh_Mud", new Color(0.13f, 0.2f, 0.17f), 0.2f);
             // Unshaded deep water: lit water picks up the grey default sky at low angles and reads as fog, not marsh.
-            Material water = Glow("Marsh_DeepWater", new Color(0.025f, 0.075f, 0.085f));
+            Material water = Water("Marsh_DeepWater", new Color(0.02f, 0.07f, 0.08f), new Color(0.06f, 0.2f, 0.22f), new Color(0.3f, 1.1f, 0.95f), 0.45f, 2.4f, 0.22f);
             Material wood = Mat("Marsh_Post", new Color(0.3f, 0.24f, 0.2f), 0.2f);
             Material log = Mat("Marsh_Log", new Color(0.42f, 0.3f, 0.22f), 0.2f);
             Material pad = Mat("Marsh_LilyPad", new Color(0.35f, 0.72f, 0.42f), 0.35f);
@@ -70,8 +70,7 @@ namespace BloomBeyond.EditorTools
             P.Island("Mushroom Grove", w, new Vector3(15f, 0f, 20f), 6f, moss, mud);
             P.Island("West Isle", w, new Vector3(-27f, 0f, -2f), 4f, moss, mud);
             P.Island("Den Isle", w, new Vector3(0f, 0f, 37f), 6.5f, moss, mud);
-            P.Block("Log Bridge", w, new Vector3(0f, 0.02f, 9.5f), new Vector3(2.2f, 0.3f, 4f), log);
-            P.Block("Log Bridge 2", w, new Vector3(0f, 0.02f, 30.3f), new Vector3(2.2f, 0.3f, 3.6f), log);
+            // (The bridges are laid at the end, once IslandLayout has spread the islands apart.)
 
             // Lily pads west to the West Isle (lantern 1), plus a far pad with a star-shard.
             Vector3[] pads = { new Vector3(-12.4f, 0.05f, 0.5f), new Vector3(-16.4f, 0.05f, 2.2f), new Vector3(-20.4f, 0.05f, 1.5f) };
@@ -155,24 +154,17 @@ namespace BloomBeyond.EditorTools
             P.Gate(w, new Vector3(0f, 0f, 38.2f), 0f, "Arena_1-1_MarshToad", "Enter the Bandit's den", "Sealed by brambles... Find the 3 lanterns first.",
                    "THE BANDIT'S DEN", Hud.Coral);
 
-            // Decor: reeds, tiny glowing mushrooms, fireflies, far giant mushrooms and the moon.
-            for (int i = 0; i < 60; i++)
-            {
-                float a = (float)rng.NextDouble() * Mathf.PI * 2f;
-                Vector3 c = i % 3 == 0 ? Vector3.zero : i % 3 == 1 ? new Vector3(0f, 0f, 20f) : new Vector3(0f, 0f, 37f);
-                float r = i % 3 == 1 ? 9.6f : i % 3 == 0 ? 8.6f : 6.1f;
-                Vector3 p = c + new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
-                if (i % 2 == 0) Prim(PrimitiveType.Cylinder, "Reed", w, p + Vector3.up * 0.5f, new Vector3(0.06f, 0.5f + (float)rng.NextDouble() * 0.3f, 0.06f), reed);
-                else NoShadow(Prim(PrimitiveType.Sphere, "Tiny Glowshroom", w, p + Vector3.up * 0.15f, new Vector3(0.3f, 0.14f, 0.3f), tinyCap));
-            }
-            for (int i = 0; i < 10; i++)
-            {
-                float a = i / 10f * Mathf.PI * 2f;
-                Vector3 p = new Vector3(Mathf.Cos(a) * 60f, 0f, 20f + Mathf.Sin(a) * 60f);
-                float h = 10f + (float)rng.NextDouble() * 8f;
-                NoShadow(Prim(PrimitiveType.Cylinder, "Far Stalk", w, p + Vector3.up * (h / 2f), new Vector3(1.2f, h / 2f, 1.2f), stalk));
-                NoShadow(Prim(PrimitiveType.Sphere, "Far Cap", w, p + Vector3.up * h, new Vector3(9f, 3f, 9f), i % 2 == 0 ? capMint : capPink));
-            }
+            // Decor: a few deliberate hero pieces instead of a carpet of random bits. Mangroves with glowing moss on
+            // the island edges (never on a path), mossy boulders where a wall of something would look natural.
+            // (Coordinates are the islands' original spots; IslandLayout moves them with their island below.)
+            P.Tree("Mangrove", w, new Vector3(6.2f, 0f, -4.6f), 30f, 0.9f);
+            P.Tree("Mangrove", w, new Vector3(-7.2f, 0f, 5.2f), 200f, 0.8f);
+            P.Tree("Mangrove", w, new Vector3(-8.2f, 0f, 21.5f), 110f, 0.85f);
+            P.Tree("Mangrove", w, new Vector3(-4.3f, 0f, 41.6f), 300f, 0.75f);
+            P.Tree("Mangrove", w, new Vector3(-29.6f, 0f, 0.4f), 80f, 0.65f);
+            P.Rock("Mossy2", w, new Vector3(5.5f, 0f, 6.8f), 40f, 0.75f);
+            P.Rock("Mossy1", w, new Vector3(8.8f, 0f, 17f), 250f, 0.8f);
+            P.Rock("Mossy1", w, new Vector3(-25.4f, 0f, -4.4f), 300f, 0.6f);
             Particles("Fireflies", w, new Vector3(0f, 2.5f, 18f), ParticleGlow("FX_Firefly", new Color(1.4f, 1.8f, 0.6f)), new Vector3(50f, 5f, 50f), 14f, 6f, 0.2f, 0.3f, true);
 
             // Checkpoints, coins, ship, NPCs, player.
@@ -187,19 +179,29 @@ namespace BloomBeyond.EditorTools
             P.CoinLine(w, new Vector3(-2f, 0.8f, 35f), new Vector3(2f, 0.8f, 35f), 2);
 
             P.Ship(w, new Vector3(-5f, 0f, -5f), 30f);
-            P.Npc(Models.Species.Frog, w, new Vector3(-3f, 0f, 4f), 160f, "Croaka", FrogGreen, new[]
+            P.Later(P.Npc(Models.Species.Frog, w, new Vector3(-3f, 0f, 4f), 160f, "Croaka", FrogGreen, new[]
             {
                 "Ribbit! A visitor! Oh, forgive the gloom. Glimmermarsh is usually MUCH glowier.",
                 "That rotten Marsh-Toad Bandit stole every lantern in the village and hopped off to his den up north.",
                 "He dropped three lanterns as he fled. Find them, and Elder Ribbit can unseal his den!",
             }, new[] { "You found them all! Go show that bandit what a botanist can do!" },
-               new[] { "Look at the marsh glow! You're a hero, little sprout-head." });
+               new[] { "Look at the marsh glow! You're a hero, little sprout-head." }),
+               "F", new[]
+               {
+                   "Have you heard? The Bandit's gone! His whole mud-throne, empty. Even Mudjaw and Snagtooth went with him.",
+                   "Lilypip saw a tall shadow in a cloak of thorns, late at night. It gave him a crown. A REAL one. With jewels.",
+                   "They hopped off toward that new warp gate in the sky. I don't like it, Botanist. Not one ribbit of it.",
+               }, "2F", new[]
+               {
+                   "He came BACK! The Bandit! With a whole cart of lanterns, and Mudjaw pushing it, and he said SORRY!",
+                   "Well. He said 'sorry-ish'. For Grogg, that's practically a poem.",
+               });
             P.Npc(Models.Species.Frog, w, new Vector3(-8f, 0f, 1.8f), 270f, "Lilypip", FrogGreen, new[]
             {
                 "The lily pads west of here lead to a little island. I saw a lantern glinting over there!",
                 "Hop from pad to pad. Hold Space for a bigger jump. And don't fall in: the water is VERY wet.",
             }, null, new[] { "I've been practicing my lily pad hops. Ribbit-ribbit-ribbit!" }, false, 0.8f);
-            P.Npc(Models.Species.Frog, w, new Vector3(0f, 0f, 21f), 180f, "Elder Ribbit", Hud.Gold, new[]
+            P.Later(P.Npc(Models.Species.Frog, w, new Vector3(0f, 0f, 21f), 180f, "Elder Ribbit", Hud.Gold, new[]
             {
                 "Welcome, Botanist. I am Elder Ribbit. Our lanterns were the light of this marsh, and the Bandit took them all.",
                 "Three fell in his hurry: one on the western isle, one atop the great glowshrooms, one on the rocks by his den.",
@@ -209,7 +211,17 @@ namespace BloomBeyond.EditorTools
             {
                 "The lanterns are home. The brambles are gone. His den lies north, over the second bridge.",
                 "In battle, punch his glowing bubbles back at him with J. He hates a taste of his own spit.",
-            }, new[] { "The marsh glows again, thanks to you. That Power Core will help the Hollow Core shine." }, false, 1.25f);
+            }, new[] { "The marsh glows again, thanks to you. That Power Core will help the Hollow Core shine." }, false, 1.25f),
+               "F", new[]
+               {
+                   "The Hollow Core shines, Botanist. And yet... Grogg has left us. Not in shame. In a hurry. With a new crown.",
+                   "A toad who loves shiny things, and a stranger who promised him every light in a whole sector...",
+                   "If your road leads through that warp gate, look for him. He was a fool, but he was OUR fool.",
+               }, "2F", new[]
+               {
+                   "Grogg came home. He returned every lantern, and he has asked to tend the lily nursery. Imagine that.",
+                   "He says a botanist beat him twice and then... forgave him. He did not know what to do with that. So he is learning.",
+               });
             P.Npc(Models.Species.Frog, w, new Vector3(-5.6f, 0f, 33.2f), 40f, "Scout Reedly", FrogGreen, new[]
             {
                 "Shh! Down! See that hole by the den? That's the bandits' hideout.",
@@ -223,6 +235,42 @@ namespace BloomBeyond.EditorTools
             }, null, null, false, 0.65f);
 
             PlanetExtras.Glimmermarsh(w);
+
+            // Spread the islands out (they used to overlap into one lumpy blob) and join them with plank bridges.
+            Vector3 landing = Vector3.zero, village = new Vector3(0f, 0f, 27f), grove = new Vector3(22f, 0f, 32f), denIsle = new Vector3(0f, 0f, 50f);
+            Vector3 fenIsle = new Vector3(23f, 0f, -6f), totemIsle = new Vector3(34f, 0f, -21f), pondIsle = new Vector3(33f, 0f, 9f);
+            IslandLayout.Spread(w, new[]
+            {
+                new IslandLayout.Region(landing, 9f, landing),
+                new IslandLayout.Region(new Vector3(0f, 0f, 20f), 10f, village),
+                new IslandLayout.Region(new Vector3(15f, 0f, 20f), 6f, grove),
+                new IslandLayout.Region(new Vector3(0f, 0f, 37f), 6.5f, denIsle),
+                new IslandLayout.Region(new Vector3(-27f, 0f, -2f), 4f, new Vector3(-27f, 0f, -2f)),
+                new IslandLayout.Region(new Vector3(20f, 0f, -5f), 7f, fenIsle),
+                new IslandLayout.Region(new Vector3(31f, 0f, -14f), 5f, totemIsle),
+                new IslandLayout.Region(new Vector3(31f, 0f, 5f), 4.5f, pondIsle),
+            }, "Lily Raft", "Lily Pad", "Far Lily Pad", "Bloom");
+            Material rope = Mat("Marsh_Rope", new Color(0.55f, 0.47f, 0.33f), 0.1f);
+            P.BridgeBetween("Log Bridge", w, landing, 9f, village, 10f, 2.4f, log, rope);
+            P.BridgeBetween("Log Bridge 2", w, village, 10f, denIsle, 6.5f, 2.4f, log, rope);
+            P.BridgeBetween("Grove Bridge", w, village, 10f, grove, 6f, 2.2f, log, rope);
+            P.BridgeBetween("Fen Bridge", w, landing, 9f, fenIsle, 7f, 2.2f, log, rope);
+            P.BridgeBetween("Pond Bridge", w, fenIsle, 7f, pondIsle, 4.5f, 2f, log, rope);
+            P.CoinLine(w, new Vector3(0f, 0.9f, 10.5f), new Vector3(0f, 0.9f, 15.5f), 3);
+            P.CoinLine(w, IslandLayout.RimToward(village, 10f, grove, -1.5f) + Vector3.up * 0.9f, IslandLayout.RimToward(grove, 6f, village, -1.5f) + Vector3.up * 0.9f, 3);
+            P.CoinLine(w, IslandLayout.RimToward(landing, 9f, fenIsle, -1.5f) + Vector3.up * 0.9f, IslandLayout.RimToward(fenIsle, 7f, landing, -1.5f) + Vector3.up * 0.9f, 3);
+            // The lily raft now crosses the wider channel from the Fen Isle to Totem Isle.
+            Transform raft = GameObject.Find("Lily Raft")?.transform;
+            if (raft != null)
+            {
+                Vector3 dir = (totemIsle - fenIsle).normalized;
+                Vector3 a = fenIsle + dir * (7f + 1.2f), b = totemIsle - dir * (5f + 1.2f);
+                raft.position = new Vector3(a.x, raft.position.y, a.z);
+                var so = new UnityEditor.SerializedObject(raft.GetComponent<MovingPlatform>());
+                so.FindProperty("offset").vector3Value = new Vector3(b.x - a.x, 0f, b.z - a.z);
+                so.ApplyModifiedPropertiesWithoutUndo();
+            }
+
             ExplorePlayer player = P.Player(new Vector3(0f, 0.1f, -3f), 0f, -6f, sky);
             P.Stage("1-1", "Find the stolen lanterns", 3, "Elder Ribbit lifts the brambles. The Bandit's den is open, north over the bridges!",
                     player, new[] { brambles }, new[] { litLanterns }, new[]
@@ -239,16 +287,15 @@ namespace BloomBeyond.EditorTools
         // =====================================================================
         // 1-2  CINDER-4: a volcanic canyon running north. Objective: smash 3 boulders.
         //
-        //   camp -> boulder 1 -> lava river (stones) -> THE EMBER MAZE (cooled lava, z 33..63)
+        //   camp -> boulder 1 -> lava river (stones) -> THE SCORCH PIT (a round fighting pit: waves of ember imps, z 34..62)
         //        -> slag wall + the EMBER PASS door (a 2D fight: magma slimes and Clinker the slag golem)
         //        -> boulder 2 -> lava lake (stones) -> boulder 3 -> lair
         // Boulders are saved (Breakable saveId), so going into the Ember Pass and back keeps your progress.
         // =====================================================================
 
-        /// <summary>Cinder-4's maze: 6 columns x 10 rows of 3 m cells between the canyon walls.</summary>
-        private const int MazeCols = 6, MazeRows = 10;
-        private const float MazeCell = 3f, MazeX0 = -9f, MazeZ0 = 33f, MazeWallHeight = 3.2f;
-        private const int MazeEntryCol = 2, MazeExitCol = 3;
+        /// <summary>Cinder-4's Scorch Pit: a round fighting pit where the canyon bows out (centre z, inner wall radius).</summary>
+        private const float PitZ = 48f, PitR = 14f, PitDepth = 0.5f;
+        public const string PitFlag = "1-2:pit:scorch";
 
         public static void BuildCinder4()
         {
@@ -271,12 +318,15 @@ namespace BloomBeyond.EditorTools
             Material slag = Mat("Ember_Slag", new Color(0.12f, 0.1f, 0.1f), 0.45f);
             Material ember = Glow("Ember_Crack", new Color(3f, 1.1f, 0.2f));
             var rng = new System.Random(202);
-            const float D = 36f;   // Everything past the maze sits this much further north.
+            const float D = 36f;   // Everything past the Scorch Pit sits this much further north.
 
             // Floors (top y = 0) and lava between them.
             P.Block("Camp Floor", w, new Vector3(0f, 0f, 2f), new Vector3(18f, 2f, 24f), sand);
             P.Block("Canyon Floor 2", w, new Vector3(0f, 0f, 19f), new Vector3(18f, 2f, 10f), sand);
-            P.Block("Maze Floor", w, new Vector3(0f, 0f, 49f), new Vector3(18f, 2f, 36f), sand);
+            // Canyon floor either side of the Scorch Pit (the pit itself is a round floor sunk half a metre).
+            float pitFloorS = PitZ - Mathf.Sqrt(PitR * PitR - 81f) + 0.8f, pitFloorN = PitZ + Mathf.Sqrt(PitR * PitR - 81f) - 0.8f;
+            P.Block("Canyon Floor Pit South", w, new Vector3(0f, 0f, (31f + pitFloorS) / 2f), new Vector3(18f, 2f, pitFloorS - 31f), sand);
+            P.Block("Canyon Floor Pit North", w, new Vector3(0f, 0f, (pitFloorN + 67f) / 2f), new Vector3(18f, 2f, 67f - pitFloorN), sand);
             P.Block("Canyon Floor 3", w, new Vector3(0f, 0f, 39.5f + D), new Vector3(18f, 2f, 17f), sand);
             P.Block("Canyon Floor 5", w, new Vector3(0f, 0f, 69f + D), new Vector3(18f, 2f, 22f), sand);
             NoShadow(Prim(PrimitiveType.Cube, "Lava River", w, new Vector3(0f, -0.35f, 27.5f), new Vector3(18f, 0.1f, 7.2f), lava));
@@ -288,21 +338,31 @@ namespace BloomBeyond.EditorTools
 
             // Canyon walls (too tall to climb) and the narrow necks the boulders block.
             float wallLen = 128f, wallMid = -11f + wallLen / 2f;
+            // The canyon walls run straight, except where they bow out round the Scorch Pit (z 37..59).
+            float pitOpenS = PitZ - Mathf.Sqrt(PitR * PitR - 81f), pitOpenN = PitZ + Mathf.Sqrt(PitR * PitR - 81f);
+            void WallZ(int s, float z0, float z1, Material m) => P.Block("Canyon Wall", w, new Vector3(s * 9.75f, 12f, (z0 + z1) / 2f), new Vector3(1.5f, 14f, z1 - z0), m);
+            WallZ(1, -11f, pitOpenS, cliff2);
+            WallZ(1, pitOpenN, 117f, cliff2);
+            // The west wall has a doorway at z 8.5..13.5: the way to the Anvil Crater (PlanetExtras).
+            WallZ(-1, -11f, 8.5f, cliff);
+            WallZ(-1, 13.5f, pitOpenS, cliff);
+            WallZ(-1, pitOpenN, 117f, cliff);
+            P.Block("Crater Doorway Lintel", w, new Vector3(-9.75f, 12f, 11f), new Vector3(1.5f, 7f, 5f), cliff);
+            P.Label(w, new Vector3(-8.6f, 4.2f, 11f), "To the Anvil Crater", Hud.Gold, 20f);
             for (int s = -1; s <= 1; s += 2)
             {
-                if (s > 0) P.Block("Canyon Wall", w, new Vector3(s * 9.75f, 12f, wallMid), new Vector3(1.5f, 14f, wallLen), cliff2);
-                else
+                float edge = Mathf.Acos(9f / PitR) * Mathf.Rad2Deg;   // where the round wall meets the straight canyon
+                const int segs = 6;
+                for (int k = 0; k < segs; k++)
                 {
-                    // The west wall has a doorway at z 8.5..13.5: the way to the Anvil Crater (PlanetExtras).
-                    P.Block("Canyon Wall", w, new Vector3(-9.75f, 12f, (-11f + 8.5f) / 2f), new Vector3(1.5f, 14f, 19.5f), cliff);
-                    P.Block("Canyon Wall", w, new Vector3(-9.75f, 12f, (13.5f + 117f) / 2f), new Vector3(1.5f, 14f, 117f - 13.5f), cliff);
-                    P.Block("Crater Doorway Lintel", w, new Vector3(-9.75f, 12f, 11f), new Vector3(1.5f, 7f, 5f), cliff);
-                    P.Label(w, new Vector3(-8.6f, 4.2f, 11f), "To the Anvil Crater", Hud.Gold, 20f);
+                    float a = (-edge + (k + 0.5f) * 2f * edge / segs) * Mathf.Deg2Rad;
+                    Vector3 n = new Vector3(s * Mathf.Cos(a), 0f, Mathf.Sin(a));
+                    float chord = 2f * (PitR + 0.75f) * Mathf.Sin(edge / segs * Mathf.Deg2Rad);
+                    P.Block("Canyon Wall", w, new Vector3(0f, 12f, PitZ) + n * (PitR + 0.75f), new Vector3(1.5f, 14f, chord + 0.7f), s > 0 ? cliff2 : cliff,
+                            Mathf.Atan2(-n.z, n.x) * Mathf.Rad2Deg);
                 }
                 foreach (float z in new[] { 15.5f, 44.5f + D, 71.2f + D })
                     P.Block("Canyon Neck", w, new Vector3(s * 5.5f, 12f, z), new Vector3(7f, 14f, 3f), cliff);
-                for (int i = 0; i < 11; i++)
-                    if (!(s < 0 && i == 2)) NoShadow(Prim(PrimitiveType.Cube, "Wall Strata", w, new Vector3(s * 9.0f, 3f + (i % 8) * 1.3f, -8f + i * 11.5f), new Vector3(0.1f, 0.25f, 9f), basalt));
             }
             P.Block("Back Wall", w, new Vector3(0f, 12f, -10.75f), new Vector3(21f, 14f, 1.5f), cliff2);
             P.Block("End Wall", w, new Vector3(0f, 12f, 80.75f + D), new Vector3(21f, 14f, 1.5f), cliff2);
@@ -336,6 +396,16 @@ namespace BloomBeyond.EditorTools
             // Camp: tents, a campfire, and ledges up the west wall to a star-shard.
             foreach (Vector3 tp in new[] { new Vector3(5f, 0f, 3f), new Vector3(-4.5f, 0f, 9.5f), new Vector3(5.5f, 0f, 10f) })
             {
+                // The modeled Rock Nomad yurt (Kit_Cinder House), door to the campfire; primitives only as a fallback.
+                Vector3 face = (new Vector3(0f, 0f, 6f) - tp).normalized;
+                GameObject yurt = EnvironmentDresser.PlaceKitPiece("Cinder", "House", 0, w, tp, Mathf.Atan2(-face.x, -face.z) * Mathf.Rad2Deg, 0.8f);
+                if (yurt != null)
+                {
+                    yurt.name = "Tent";
+                    var yc = yurt.AddComponent<CapsuleCollider>();
+                    yc.center = new Vector3(0f, 1.2f, 0f); yc.radius = 1.6f; yc.height = 3.2f;
+                    continue;
+                }
                 P.Solid(PrimitiveType.Cylinder, "Tent", w, tp + Vector3.up * 0.9f, new Vector3(2.6f, 0.9f, 2.6f), tent);
                 Prim(PrimitiveType.Sphere, "Tent Top", w, tp + Vector3.up * 1.8f, new Vector3(2.6f, 1.6f, 2.6f), tent);
             }
@@ -347,17 +417,8 @@ namespace BloomBeyond.EditorTools
             P.Block("Wall Ledge", w, new Vector3(-7.6f, 3.6f, 6f), new Vector3(2.2f, 3.6f, 2.2f), basalt);
             P.Shard(w, new Vector3(-7.6f, 4.6f, 6f));
 
-            // ---- THE EMBER MAZE (the middle of the canyon) ----
-            Vector2Int far = BuildEmberMaze(w, basalt, ember, out var deadEnds);
-            P.Shard(w, MazeCellCenter(far) + Vector3.up * 0.9f);   // The farthest dead end hides the third star-shard.
-            int mazeCoins = 0;
-            foreach (Vector2Int d in deadEnds)
-            {
-                if (d == far || mazeCoins >= 5) continue;
-                P.Coin(w, MazeCellCenter(d) + Vector3.up * 0.8f);
-                mazeCoins++;
-            }
-            P.Label(w, new Vector3(MazeX0 + (MazeEntryCol + 0.5f) * MazeCell, 4.2f, MazeZ0 - 0.6f), "The Ember Maze", Hud.Coral, 20f);
+            // ---- THE SCORCH PIT (the middle of the canyon): a round fighting pit, waves of ember imps ----
+            BuildScorchPit(w, stone, basalt, ember, fire, slag, palisadeWoodFor: Mat("Cinder_Palisade", new Color(0.35f, 0.2f, 0.12f), 0.15f));
             P.Checkpoint(w, new Vector3(-6f, 0f, 31.8f), 0f);
 
             // ---- The slag wall and the Ember Pass (a 2D fight) ----
@@ -396,14 +457,16 @@ namespace BloomBeyond.EditorTools
             P.Gate(w, new Vector3(0f, 0f, lairZ - 2f), 0f, "Arena_1-2_MagmaBeetle", "Enter the Magma Beetle's lair", "Sealed with magma... Smash the 3 boulders first.",
                    "MAGMA BEETLE'S LAIR", Hud.Coral);
 
-            // Decor: rocks along the walls (not in the maze or the lava), embers, the volcano far away.
-            for (int i = 0; i < 34; i++)
-            {
-                float z = -8f + i * 3.6f + (float)rng.NextDouble() * 2f;
-                if (Mathf.Abs(z - 27.5f) < 4f || Mathf.Abs(z - (53f + D)) < 5.5f || (z > 30f && z < 67f) || z > 79f + D) continue;
-                float x = (i % 2 == 0 ? -1f : 1f) * (7.6f + (float)rng.NextDouble() * 0.8f);
-                Prim(PrimitiveType.Sphere, "Rock", w, new Vector3(x, 0.3f, z), Vector3.one * (0.6f + (float)rng.NextDouble() * 0.7f), basalt);
-            }
+            // Decor: a few hand-placed basalt boulders and burnt trees along the walls (instead of a line of grey balls),
+            // embers, the volcano far away.
+            P.Tree("Charred", w, new Vector3(7.4f, 0f, -6.5f), 40f, 0.9f);
+            P.Rock("Basalt1", w, new Vector3(-7.4f, 0f, 17.6f), 120f, 0.9f);
+            P.Rock("Basalt0", w, new Vector3(7.5f, 0f, 17.4f), 10f, 1f);
+            P.Tree("Charred", w, new Vector3(-7.5f, 0f, 22.5f), 200f, 0.8f);
+            P.Rock("Basalt1", w, new Vector3(7.3f, 0f, 70.8f), 260f, 0.8f);
+            P.Tree("Charred", w, new Vector3(-7.4f, 0f, 77f), 310f, 1f);
+            P.Rock("Basalt0", w, new Vector3(7.5f, 0f, 96f), 70f, 1.1f);
+            P.Rock("Basalt1", w, new Vector3(-7.3f, 0f, 110f), 150f, 0.9f);
             for (int i = 0; i < 6; i++)
                 NoShadow(Prim(PrimitiveType.Cylinder, "Volcano", w, new Vector3(30f, i * 6f, 150f), new Vector3(80f - i * 12f, 3f, 80f - i * 12f), cliff2));
             NoShadow(Prim(PrimitiveType.Sphere, "Crater Glow", w, new Vector3(30f, 33f, 150f), new Vector3(12f, 4f, 12f), lava));
@@ -424,18 +487,23 @@ namespace BloomBeyond.EditorTools
             P.CoinLine(w, new Vector3(-1.5f, 0.8f, 75f + D), new Vector3(1.5f, 0.8f, 75f + D), 2);
 
             P.Ship(w, new Vector3(-5f, 0f, -6.5f), 20f);
-            P.Npc(Models.Species.Nomad, w, new Vector3(2.5f, 0f, 9f), 200f, "Elder Grumblestone", Hud.Gold, new[]
+            P.Later(P.Npc(Models.Species.Nomad, w, new Vector3(2.5f, 0f, 9f), 200f, "Elder Grumblestone", Hud.Gold, new[]
             {
                 "Weeeelcome... traveler... I am... Grumblestone.",
                 "A rockslide... blocks... our canyon. Three... cracked... boulders.",
                 "Stomp them... jump on their... little heads. Then the canyon... is ours... again.",
-                "In the middle... the Beetle's lava... cooled into a MAZE. And past it... its golem... Clinker... guards the pass.",
+                "In the middle... the Raiders' fighting pit. And past it... the Beetle's golem... Clinker... guards the pass.",
                 "Beyond the last boulder... the Magma Beetle... sits on our Power Core... like... an egg.",
             }, new[]
             {
                 "The canyon... breathes... again. Go... carefully.",
                 "The beetle... rolls. Jump... over it. When it hits... the wall... it gets dizzy. Strike... its glowing tail.",
-            }, new[] { "Our canyon... is warm... and safe. Thank you... small... one." }, false, 1.2f);
+            }, new[] { "Our canyon... is warm... and safe. Thank you... small... one." }, false, 1.2f),
+               "F", new[]
+               {
+                   "Strange... wind... from the warp gate. It smells of... leaves. And... rot.",
+                   "Toads... came through... our canyon. Carrying... sacks. They said... 'tax'. We said... 'no'. Slowly.",
+               }, "2F", new[] { "Two... sectors... green. You... are... very... busy. Sit. Have... a warm... rock." });
             P.Npc(Models.Species.Nomad, w, new Vector3(-3f, 0f, 2f), 120f, "Kiln", NomadOrange, new[]
             {
                 "Grandpa Grumblestone takes forever to say anything. I'm Kiln! I talk fast!",
@@ -444,14 +512,14 @@ namespace BloomBeyond.EditorTools
             }, null, new[] { "You beat the beetle?! I'm telling EVERYONE. Fast!" }, false, 0.7f);
             P.Npc(Models.Species.Nomad, w, new Vector3(5.5f, 0f, 31.9f), 200f, "Flint", NomadOrange, new[]
             {
-                "Careful... the Ember Maze. The Beetle's lava... flowed in here... and cooled... all twisty.",
-                "My trick... keep one hand... on the wall... and never let go. You'll... come out... eventually.",
-                "Someone... dropped something sparkly... in the deepest corner. Never... found it... myself.",
-                "At the far end... the Ember Pass. Clinker... lives there. Big. Rocky. Rude.",
-            }, null, new[] { "The maze... is still twisty. But... the golem... is gravel now. Hehe." }, false, 0.9f);
+                "Ahead... the Scorch Pit. The Raiders... dug it... for sport. Imps... in... you... out. If you can.",
+                "Step in... and fire... closes the way. Pop... every wave... and it opens again.",
+                "There's a chest... at the far end. Raider loot. And up... on the basalt columns... something sparkly.",
+                "Past the pit... the Ember Pass. Clinker... lives there. Big. Rocky. Rude.",
+            }, null, new[] { "You emptied... the pit? The Raiders... will need... new imps. Hehe." }, false, 0.9f);
             P.Npc(Models.Species.Nomad, w, new Vector3(-4f, 0f, 37f + D), 90f, "Pebble", NomadOrange, new[]
             {
-                "You... beat Clinker? And came out... of the maze? Hmmm... impressive.",
+                "You... beat Clinker? And came out... of the pit? Hmmm... impressive.",
                 "That boulder... has cracks... Hit it... three times... I think...",
             });
             P.Npc(Models.Species.Nomad, w, new Vector3(4f, 0f, 64f + D), 250f, "Old Basalt", NomadOrange, new[]
@@ -468,110 +536,117 @@ namespace BloomBeyond.EditorTools
                     {
                         "Cinder-4. Surface temperature: spicy.",
                         "The rock nomads' canyon is blocked. And lava is a no-touch zone: it sends you back to the last checkpoint.",
-                        "My scans show a maze of cooled lava in the middle of the canyon, and something big past it. Stay sharp!",
+                        "My scans show a fighting pit in the middle of the canyon, full of ember imps, and something big past it. Stay sharp!",
                     });
             P.Volume("Volume_Planet_1-2", new Look { Bloom = 0.8f, BloomThreshold = 0.95f, Saturation = 10f, Contrast = 10f, PostExposure = 0.1f, Vignette = 0.25f });
             ArenaKit.Save(scene, Path12);
             Debug.Log($"[Bloom Beyond] 1-2: {P.Coins} coins, {P.Shards} shards");
         }
 
-        private static Vector3 MazeCellCenter(Vector2Int cell) =>
-            new Vector3(MazeX0 + (cell.x + 0.5f) * MazeCell, 0f, MazeZ0 + (cell.y + 0.5f) * MazeCell);
-
         /// <summary>
-        /// Carves a "perfect" maze (exactly one path between any two cells) with a seeded depth-first search,
-        /// then builds its walls: tall basalt slabs with glowing ember strips on top (easy to read from above).
-        /// The entrance is in the south wall, the exit in the north wall. Returns the dead end farthest from the
-        /// entrance (where the star-shard goes); deadEnds lists every dead end.
+        /// The Scorch Pit: where the canyon bows out into a ring, the Scorch Raiders dug a fighting pit. Step down into
+        /// it and walls of fire close both ways; pop three waves of ember imps (3D fists, ki, stomps) and the fire drops,
+        /// the Raiders' prize chest unlocks. Basalt columns on the east side climb to the third star-shard.
         /// </summary>
-        private static Vector2Int BuildEmberMaze(Transform parent, Material wallMat, Material glow, out System.Collections.Generic.List<Vector2Int> deadEnds)
+        private static void BuildScorchPit(Transform w, Material stone, Material basalt, Material ember, Material fire, Material slag, Material palisadeWoodFor)
         {
-            var rng = new System.Random(4242);
-            // open[x, y, d]: the wall on side d of cell (x, y) is open. d: 0 north (+z), 1 east (+x), 2 south, 3 west.
-            var open = new bool[MazeCols, MazeRows, 4];
-            var seen = new bool[MazeCols, MazeRows];
-            int[] dx = { 0, 1, 0, -1 }, dy = { 1, 0, -1, 0 };
-            var stack = new System.Collections.Generic.Stack<Vector2Int>();
-            var start = new Vector2Int(MazeEntryCol, 0);
-            stack.Push(start);
-            seen[start.x, start.y] = true;
-            while (stack.Count > 0)
-            {
-                Vector2Int c = stack.Peek();
-                var options = new System.Collections.Generic.List<int>();
-                for (int d = 0; d < 4; d++)
-                {
-                    int nx = c.x + dx[d], ny = c.y + dy[d];
-                    if (nx >= 0 && ny >= 0 && nx < MazeCols && ny < MazeRows && !seen[nx, ny]) options.Add(d);
-                }
-                if (options.Count == 0) { stack.Pop(); continue; }
-                int pick = options[rng.Next(options.Count)];
-                var n = new Vector2Int(c.x + dx[pick], c.y + dy[pick]);
-                open[c.x, c.y, pick] = true;
-                open[n.x, n.y, (pick + 2) % 4] = true;
-                seen[n.x, n.y] = true;
-                stack.Push(n);
-            }
-            open[MazeEntryCol, 0, 2] = true;               // Entrance (south).
-            open[MazeExitCol, MazeRows - 1, 0] = true;     // Exit (north).
+            Transform pit = Empty("The Scorch Pit", w, Vector3.zero).transform;
+            Vector3 c = new Vector3(0f, 0f, PitZ);
+            float floorY = -PitDepth;
+            Material ash = Mat("Cinder_PitAsh", new Color(0.36f, 0.27f, 0.23f), 0.1f);
+            Material cloth = Mat("Cinder_RaiderCloth", new Color(0.62f, 0.16f, 0.1f), 0.15f);
+            Material clothTrim = Mat("Cinder_RaiderTrim", new Color(0.95f, 0.72f, 0.3f), 0.4f);
+            Material crack = Glow("Cinder_PitCrack", new Color(1.5f, 0.42f, 0.08f));   // dim embers in the floor, not neon tape
 
-            // Walls. Horizontal walls run along x (between rows), vertical ones along z (between columns).
-            // The outer east/west sides are the canyon walls themselves.
-            var maze = Empty("The Ember Maze", parent, Vector3.zero).transform;
-            float t = 0.6f, h = MazeWallHeight;
-            void Wall(Vector3 center, Vector3 size)
+            // The sunken floor (a disc just reaching under the round wall) and a ring of stone steps up to each canyon mouth.
+            P.Disc("Pit Arena", pit, c + Vector3.up * floorY, PitR + 0.6f, 1.2f, ash);
+            for (int s = -1; s <= 1; s += 2)
             {
-                P.Block("Maze Wall", maze, new Vector3(center.x, h, center.z), size, wallMat);
-                NoShadow(Prim(PrimitiveType.Cube, "Ember Strip", maze, new Vector3(center.x, h + 0.03f, center.z), new Vector3(size.x * 0.92f, 0.06f, size.z * 0.92f), glow));
+                float mouth = PitZ + s * (Mathf.Sqrt(PitR * PitR - 81f) - 0.8f);   // the canyon floor's edge
+                P.Block("Pit Step", pit, new Vector3(0f, -0.25f, mouth - s * 0.55f), new Vector3(8f, 0.6f, 1.1f), stone);
             }
-            for (int y = 0; y <= MazeRows; y++)
-                for (int x = 0; x < MazeCols; x++)
-                {
-                    bool openHere = y == MazeRows ? open[x, MazeRows - 1, 0] : open[x, y, 2];
-                    if (openHere) continue;
-                    Wall(new Vector3(MazeX0 + (x + 0.5f) * MazeCell, 0f, MazeZ0 + y * MazeCell), new Vector3(MazeCell + t, h, t));
-                }
-            for (int x = 1; x < MazeCols; x++)
-                for (int y = 0; y < MazeRows; y++)
-                {
-                    if (open[x, y, 3]) continue;
-                    Wall(new Vector3(MazeX0 + x * MazeCell, 0f, MazeZ0 + (y + 0.5f) * MazeCell), new Vector3(t, h, MazeCell + t));
-                }
-            for (int i = 0; i < 4; i++)   // A few warm lights so the corridors aren't pitch dark.
-                CreateLight("Maze Glow", maze, new Vector3(i % 2 == 0 ? -4.5f : 4.5f, 3.6f, MazeZ0 + 4.5f + i * 7.5f), LightType.Point, new Color(1f, 0.5f, 0.2f), 2.5f, 9f);
+            // A dais in the middle with glowing scorch cracks radiating out of it.
+            P.Disc("Pit Dais", pit, c + Vector3.up * (floorY + 0.18f), 2.6f, 0.4f, basalt);
+            NoShadow(Prim(PrimitiveType.Cylinder, "Dais Ring", pit, c + Vector3.up * (floorY + 0.19f), new Vector3(3.6f, 0.012f, 3.6f), crack));
+            NoShadow(Prim(PrimitiveType.Cylinder, "Dais Ring Inner", pit, c + Vector3.up * (floorY + 0.2f), new Vector3(3.3f, 0.012f, 3.3f), basalt));
+            for (int i = 0; i < 10; i++)
+            {
+                float a = i * 36f + (i % 2) * 11f;
+                float len = 3.2f + (i % 3) * 1.6f;
+                Vector3 dir = Quaternion.Euler(0f, a, 0f) * Vector3.forward;
+                NoShadow(Rot(Prim(PrimitiveType.Cube, "Scorch Crack", pit, c + dir * (2.7f + len / 2f) + Vector3.up * (floorY + 0.012f), new Vector3(0.04f + (i % 2) * 0.03f, 0.02f, len), crack), 0f, a + (i % 3 - 1) * 6f, 0f));
+            }
 
-            // Dead ends, and the one farthest (by walking) from the entrance.
-            deadEnds = new System.Collections.Generic.List<Vector2Int>();
-            var dist = new int[MazeCols, MazeRows];
-            for (int x = 0; x < MazeCols; x++) for (int y = 0; y < MazeRows; y++) dist[x, y] = -1;
-            var queue = new System.Collections.Generic.Queue<Vector2Int>();
-            queue.Enqueue(start);
-            dist[start.x, start.y] = 0;
-            while (queue.Count > 0)
-            {
-                Vector2Int c = queue.Dequeue();
-                for (int d = 0; d < 4; d++)
+            // Tiered stone benches round the wall (the Raiders watch from here), broken where the canyon comes in.
+            float edge = Mathf.Acos(9f / PitR) * Mathf.Rad2Deg;
+            for (int s = -1; s <= 1; s += 2)
+                for (int k = 0; k < 6; k++)
                 {
-                    if (!open[c.x, c.y, d]) continue;
-                    int nx = c.x + dx[d], ny = c.y + dy[d];
-                    if (nx < 0 || ny < 0 || nx >= MazeCols || ny >= MazeRows || dist[nx, ny] >= 0) continue;
-                    dist[nx, ny] = dist[c.x, c.y] + 1;
-                    queue.Enqueue(new Vector2Int(nx, ny));
+                    float a = (-edge + 6f + (k + 0.5f) * (2f * edge - 12f) / 6f) * Mathf.Deg2Rad;
+                    Vector3 n = new Vector3(s * Mathf.Cos(a), 0f, Mathf.Sin(a));
+                    float yaw = Mathf.Atan2(-n.z, n.x) * Mathf.Rad2Deg;
+                    P.Block("Pit Bench", pit, c + n * (PitR - 0.7f) + Vector3.up * (floorY + 0.55f), new Vector3(1.3f, 0.55f, 3.6f), stone, yaw);
+                    P.Block("Pit Bench", pit, c + n * (PitR - 0.15f) + Vector3.up * (floorY + 1.1f), new Vector3(0.9f, 1.1f, 3.8f), basalt, yaw);
+                }
+
+            // Braziers (stone bowls of fire) and the Raiders' banners on poles.
+            Material bowlMat = Mat("Cinder_Brazier", new Color(0.2f, 0.17f, 0.16f), 0.4f, null, 0.5f);
+            for (int i = 0; i < 6; i++)
+            {
+                float a = (i < 3 ? -edge * 0.75f + i * edge * 0.75f : 180f - edge * 0.75f + (i - 3) * edge * 0.75f) * Mathf.Deg2Rad;
+                Vector3 p = c + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * (PitR - 2.1f) + Vector3.up * floorY;
+                P.Solid(PrimitiveType.Cylinder, "Brazier Stand", pit, p + Vector3.up * 0.55f, new Vector3(0.28f, 0.55f, 0.28f), bowlMat);
+                Prim(PrimitiveType.Cylinder, "Brazier Bowl", pit, p + Vector3.up * 1.18f, new Vector3(0.9f, 0.12f, 0.9f), bowlMat);
+                NoShadow(Prim(PrimitiveType.Sphere, "Brazier Fire", pit, p + Vector3.up * 1.42f, new Vector3(0.5f, 0.55f, 0.5f), ember));
+                if (i % 2 == 0)
+                {
+                    Vector3 bp = c + new Vector3(Mathf.Cos(a + 0.22f), 0f, Mathf.Sin(a + 0.22f)) * (PitR - 1.2f) + Vector3.up * (floorY + 1.1f);
+                    Prim(PrimitiveType.Cylinder, "Banner Pole", pit, bp + Vector3.up * 2.2f, new Vector3(0.12f, 2.2f, 0.12f), palisadeWoodFor);
+                    var flag = Prim(PrimitiveType.Cube, "Raider Banner", pit, bp + new Vector3(0f, 3.4f, 0f), new Vector3(1.1f, 1.9f, 0.04f), cloth);
+                    flag.transform.rotation = Quaternion.LookRotation(new Vector3(c.x - bp.x, 0f, c.z - bp.z).normalized);
+                    flag.transform.position += flag.transform.forward * 0.1f + flag.transform.right * 0.55f;
+                    var trim = Prim(PrimitiveType.Cube, "Banner Sigil", flag.transform, new Vector3(0f, 0.08f, -0.6f), new Vector3(0.45f, 0.28f, 0.4f), clothTrim);
+                    trim.transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
                 }
             }
-            Vector2Int farthest = start;
-            for (int x = 0; x < MazeCols; x++)
-                for (int y = 0; y < MazeRows; y++)
+            CreateLight("Pit Fire Light", pit, c + new Vector3(0f, 4f, 0f), LightType.Point, new Color(1f, 0.55f, 0.25f), 3.5f, 20f);
+            Particles("Pit Embers", pit, c + Vector3.up * 0.5f, ParticleGlow("FX_Ember", new Color(2.8f, 1.1f, 0.3f)), new Vector3(20f, 1f, 20f), 18f, 5f, 0.12f, 1.4f, true);
+
+            // The walls of fire across both canyon mouths (off until a round starts).
+            var walls = new GameObject[2];
+            for (int s = -1; s <= 1; s += 2)
+            {
+                float z = PitZ + s * (Mathf.Sqrt(PitR * PitR - 81f) - 0.2f);
+                var fw = Empty(s < 0 ? "Fire Wall South" : "Fire Wall North", pit, new Vector3(0f, 0f, z));
+                var box = fw.AddComponent<BoxCollider>();
+                box.center = new Vector3(0f, 2.5f, 0f); box.size = new Vector3(18f, 5f, 0.8f);
+                for (int i = 0; i < 15; i++)
                 {
-                    int walls = 0;
-                    for (int d = 0; d < 4; d++) if (!open[x, y, d]) walls++;
-                    var c = new Vector2Int(x, y);
-                    if (walls < 3 || c == start || c == new Vector2Int(MazeExitCol, MazeRows - 1)) continue;
-                    deadEnds.Add(c);
-                    if (dist[x, y] > dist[farthest.x, farthest.y]) farthest = c;
+                    float x = -8.4f + i * 1.2f, h = 1.6f + ((i * 7) % 5) * 0.35f;
+                    NoShadow(Rot(Prim(PrimitiveType.Cube, "Flame", fw.transform, new Vector3(x, h / 2f, 0f), new Vector3(0.7f, h, 0.12f), fire), 0f, 0f, ((i * 13) % 9 - 4) * 2.5f));
+                    NoShadow(Prim(PrimitiveType.Sphere, "Flame Tip", fw.transform, new Vector3(x + 0.1f, h + 0.1f, 0f), new Vector3(0.5f, 0.8f, 0.1f), ember));
                 }
-            Debug.Log($"[Bloom Beyond] 1-2 maze: {deadEnds.Count} dead ends, exit {dist[MazeExitCol, MazeRows - 1]} cells from the entrance, shard {dist[farthest.x, farthest.y]} cells in");
-            return farthest;
+                Particles("Fire Wall Sparks", fw.transform, new Vector3(0f, 0.5f, 0f), ParticleGlow("FX_Ember", new Color(2.8f, 1.1f, 0.3f)), new Vector3(17f, 0.5f, 0.6f), 40f, 3f, 0.15f, 3f, false);
+                CreateLight("Fire Wall Glow", fw.transform, new Vector3(0f, 2f, -s * 1.5f), LightType.Point, new Color(1f, 0.5f, 0.2f), 3f, 10f);
+                fw.SetActive(false);
+                walls[(s + 1) / 2] = fw;
+            }
+
+            // The prize chest on the far side, locked until the pit is cleared.
+            TreasureChest prize = PlanetExtras.Chest(pit, c + new Vector3(0f, floorY, 9.6f), 180f, "1-2:chest:pit", 30, true, "The Raiders' prize. Win the Scorch Pit to open it.", "Raider prize chest");
+            // East side: basalt columns climbing to the third star-shard.
+            float[] hs = { 0.9f, 1.9f, 2.9f, 3.9f };
+            Vector3[] at = { new Vector3(9.6f, 0f, PitZ - 3.6f), new Vector3(11.4f, 0f, PitZ - 1.6f), new Vector3(11.9f, 0f, PitZ + 0.9f), new Vector3(10.6f, 0f, PitZ + 3.2f) };
+            for (int i = 0; i < hs.Length; i++)
+                P.Disc("Basalt Column", pit, at[i] + Vector3.up * (floorY + hs[i]), 0.75f, hs[i] + 0.3f, basalt);
+            P.Shard(pit, at[3] + Vector3.up * (floorY + hs[3] + 1f));
+            P.CoinRing(pit, c + Vector3.up * (floorY + 0.9f), 6f, 5);
+
+            var arena = Empty("Scorch Pit Arena", pit, c + Vector3.up * floorY).AddComponent<CritterArena>();
+            var spawnPts = new Vector3[6];
+            for (int i = 0; i < 6; i++) spawnPts[i] = Quaternion.Euler(0f, 30f + i * 60f, 0f) * Vector3.forward * 8.5f + Vector3.up * 0.05f;
+            arena.Setup(PitFlag, "The Scorch Pit", PitR, ExploreCritter.Kind.Imp, new[] { 3, 4, 5 }, spawnPts, walls, prize, new Color(3f, 1.2f, 0.3f));
+            P.Label(pit, new Vector3(0f, 4.4f, PitZ - 10.4f), "THE SCORCH PIT", Hud.Coral, 26f);
         }
 
         // =====================================================================
@@ -685,6 +760,8 @@ namespace BloomBeyond.EditorTools
             // Trees and the giant ring in the sky.
             foreach (Vector3 tp in new[] { new Vector3(-5f, 0f, 3f), new Vector3(5.5f, 0f, -3f), new Vector3(22f, 3.2f, -2.5f), new Vector3(-21f, 5f, 7f), new Vector3(-2f, 6.2f, 30f), new Vector3(4f, 4f, -33f) })
             {
+                // The hero blossom tree (Kit_Props); a sphere on a stick only as a fallback.
+                if (P.Tree("Blossom", w, tp, tp.x * 37f + tp.z * 11f, 0.72f) != null) continue;
                 P.Solid(PrimitiveType.Cylinder, "Trunk", w, tp + Vector3.up * 1f, new Vector3(0.35f, 1f, 0.35f), trunk);
                 Prim(PrimitiveType.Sphere, "Leaves", w, tp + Vector3.up * 2.5f, new Vector3(2.2f, 1.8f, 2.2f), leaves);
             }
@@ -692,8 +769,67 @@ namespace BloomBeyond.EditorTools
             for (int i = 0; i < 72; i++)
             {
                 float a = i / 72f * Mathf.PI * 2f;
-                NoShadow(Prim(PrimitiveType.Sphere, "Ring Bead", w, new Vector3(Mathf.Cos(a) * 140f, 40f + Mathf.Sin(a) * 30f, 60f + Mathf.Sin(a) * 90f), Vector3.one * 3f, bead));
+                // High and far: a ring of light across the sky, never dipping down among the islands.
+                NoShadow(Prim(PrimitiveType.Sphere, "Ring Bead", w, new Vector3(Mathf.Cos(a) * 170f, 62f + Mathf.Sin(a) * 18f, 70f + Mathf.Sin(a) * 110f), Vector3.one * 3.6f, bead));
             }
+
+            P.Rock("Marble1", w, new Vector3(27.6f, 3.2f, -2.2f), 40f, 0.8f);
+            P.Rock("Marble0", w, new Vector3(-26.6f, 5f, 8f), 210f, 0.75f);
+            P.Rock("Marble0", w, new Vector3(5.2f, 4f, -26.4f), 110f, 0.9f);
+
+            // ---- The little islands: five you can reach, each with something to find ----
+            Material frameGold = Mat("Alien_Gold", new Color(1f, 0.8f, 0.35f), 0.8f, new Color(0.3f, 0.2f, 0.03f), 1f);
+            // Range Islet (north-east of the landing): the wind knights' old target range.
+            P.Island("Range Islet", w, new Vector3(11f, 2f, 13.5f), 3.4f, grass, stone, 0.8f);
+            Puff(new Vector3(7.6f, 0.9f, 8.6f), 1.4f, true);
+            PlanetExtras.Lore(w, new Vector3(11.9f, 2f, 13.6f), 217f, "The Wind Knights' Range", new Color(0.7f, 0.9f, 1f),
+                "Every wind knight trained here: face a target, flick your ki (E), and never miss twice.", "(The targets still stand. Light them all.)");
+            // Lookout Islet (up from the range): a chest and an old brass telescope pointed at the far tree.
+            Puff(new Vector3(12.6f, 3.3f, 18.4f), 1.3f, true);
+            Puff(new Vector3(13.5f, 4.6f, 21f), 1.3f, true);
+            P.Island("Lookout Islet", w, new Vector3(14.5f, 5.9f, 23.5f), 2.7f, grass, stone, 0.8f);
+            P.Tree("Blossom", w, new Vector3(15.4f, 5.9f, 24.7f), 80f, 0.55f);
+            PlanetExtras.Chest(w, new Vector3(13.2f, 5.9f, 24.1f), 200f, "1-3:chest:lookout", 15, false, null, "Lookout chest");
+            Transform scope = Empty("Telescope", w, new Vector3(15.6f, 5.9f, 22.6f), 40f).transform;
+            for (int i = 0; i < 3; i++)
+            {
+                var leg = Prim(PrimitiveType.Cylinder, "Tripod Leg", scope, Quaternion.Euler(0f, i * 120f, 0f) * new Vector3(0f, 0.55f, 0.18f), new Vector3(0.05f, 0.58f, 0.05f), trunk);
+                leg.transform.localRotation = Quaternion.Euler(0f, i * 120f, 0f) * Quaternion.Euler(-16f, 0f, 0f);
+            }
+            Rot(Prim(PrimitiveType.Cylinder, "Scope Tube", scope, new Vector3(0f, 1.2f, 0.15f), new Vector3(0.16f, 0.5f, 0.16f), frameGold), 70f, 0f, 0f);
+            Rot(Prim(PrimitiveType.Cylinder, "Scope Lens", scope, new Vector3(0f, 1.37f, 0.62f), new Vector3(0.22f, 0.05f, 0.22f), Glow("Ring_Lens", new Color(1.4f, 2f, 2.6f))), 70f, 0f, 0f);
+            // Hermit Islet (south-west, past the festival): an old bird who has watched the Ring for years.
+            Puff(new Vector3(-15.6f, 1.6f, -19.4f), 1.3f, true);
+            P.Island("Hermit Islet", w, new Vector3(-12f, 1.1f, -24f), 3f, grass, stone, 0.8f);
+            P.Tree("Blossom", w, new Vector3(-10.4f, 1.1f, -25.4f), 300f, 0.6f);
+            P.Rock("Marble1", w, new Vector3(-13.6f, 1.1f, -25.6f), 120f, 0.7f);
+            PlanetExtras.Chest(w, new Vector3(-12.6f, 1.1f, -22.2f), 30f, "1-3:chest:hermit", 12, false, null, "Hermit's chest");
+            P.Npc(Models.Species.Bird, w, new Vector3(-11f, 1.1f, -23f), 300f, "Old Zephyr", BirdPink, new[]
+            {
+                "Hm? A visitor! Nobody hops out this far. I'm Zephyr. I count the clouds. All of them.",
+                "Four thousand and twelve today. Four thousand and thirteen if you count YOU, you fluffy-headed thing.",
+                "There are little islands all round the Ring. Most are just rocks. But some hide old chests, if you look.",
+            }, null, new[] { "Four thousand and fourteen. A new one rolled in when the Crow stopped screaming." }, true, 0.85f);
+            // Bell Islet (between the west and north isles): a stone bell-arch, the oldest thing on the Ring.
+            Puff(new Vector3(-7.4f, 6.9f, 25.8f), 1.3f, true);
+            Puff(new Vector3(-10.4f, 7.5f, 24.9f), 1.3f, false);
+            P.Island("Bell Islet", w, new Vector3(-14f, 8.2f, 24f), 2.8f, grass, stone, 0.8f);
+            for (int s = -1; s <= 1; s += 2)
+                P.Solid(PrimitiveType.Cylinder, "Bell Pillar", w, new Vector3(-14f + s * 1.1f, 9.4f, 24.6f), new Vector3(0.32f, 1.2f, 0.32f), stone);
+            P.Solid(PrimitiveType.Cube, "Bell Beam", w, new Vector3(-14f, 10.7f, 24.6f), new Vector3(2.9f, 0.3f, 0.45f), stone);
+            Prim(PrimitiveType.Sphere, "Old Bell", w, new Vector3(-14f, 10.05f, 24.6f), new Vector3(0.75f, 0.85f, 0.75f), frameGold);
+            Prim(PrimitiveType.Cylinder, "Bell Lip", w, new Vector3(-14f, 9.72f, 24.6f), new Vector3(0.9f, 0.05f, 0.9f), frameGold);
+            PlanetExtras.Lore(w, new Vector3(-15.2f, 8.2f, 22.8f), 150f, "The First Bell", new Color(1f, 0.85f, 0.45f),
+                "Before the chimes, there was one bell. It rang once, and the wind learned to sing.", "The bird-folk say it will ring again on the day the Ring is whole.");
+            P.CoinRing(w, new Vector3(-14f, 9f, 24f), 1.6f, 4);
+            // Cargo Islet (east of the wreck): the barge's spilled cargo, and one crate that held on.
+            Puff(new Vector3(27.6f, 1.3f, -19.4f), 1.3f, true);
+            P.Island("Cargo Islet", w, new Vector3(32.6f, 1f, -22f), 2.6f, grass, stone, 0.8f);
+            Material crate = Mat("Barge_Crate", new Color(0.55f, 0.4f, 0.26f), 0.15f);
+            P.Solid(PrimitiveType.Cube, "Cargo Crate", w, new Vector3(33.6f, 1.45f, -23f), new Vector3(0.9f, 0.9f, 0.9f), crate, new Vector3(0f, 25f, 0f));
+            P.Solid(PrimitiveType.Cube, "Cargo Crate", w, new Vector3(33.9f, 2.2f, -22.9f), new Vector3(0.6f, 0.6f, 0.6f), crate, new Vector3(0f, 60f, 0f));
+            P.Solid(PrimitiveType.Cube, "Cargo Crate", w, new Vector3(31.4f, 1.35f, -23.4f), new Vector3(0.7f, 0.7f, 0.7f), crate, new Vector3(0f, -15f, 8f));
+            PlanetExtras.Chest(w, new Vector3(32.2f, 1f, -21.2f), 250f, "1-3:chest:cargo", 15, false, null, "Barge cargo chest");
 
             P.Checkpoint(w, new Vector3(22.5f, 3.2f, -1.5f), 270f);
             P.Checkpoint(w, new Vector3(-21.5f, 5f, 9f), 90f);
@@ -705,7 +841,7 @@ namespace BloomBeyond.EditorTools
             P.CoinLine(w, new Vector3(-1.5f, 7f, 27f), new Vector3(1.5f, 7f, 27f), 2);
 
             P.Ship(w, new Vector3(-4.5f, 0f, -4f), 40f);
-            P.Npc(Models.Species.Bird, w, new Vector3(3f, 0f, 3f), 210f, "Maestro Trill", Hud.Gold, new[]
+            P.Later(P.Npc(Models.Species.Bird, w, new Vector3(3f, 0f, 3f), 210f, "Maestro Trill", Hud.Gold, new[]
             {
                 "Tweee-lu-lu! A guest! Welcome to Whisper-Ring, where the wind itself sings!",
                 "That show-off Storm-Crow stole our Power Core to make the LOUDEST song in the sky.",
@@ -718,7 +854,12 @@ namespace BloomBeyond.EditorTools
             {
                 "Hark! The Rainbow Bridge! South, brave one, south!",
                 "He sings shockwaves too tall to jump. Flash-step right through them with Shift!",
-            }, new[] { "Our sky sings in harmony again. Even the Storm-Crow hums along now. Badly." }, true, 1.2f);
+            }, new[] { "Our sky sings in harmony again. Even the Storm-Crow hums along now. Badly." }, true, 1.2f),
+               "F", new[]
+               {
+                   "Tweee... a sour note drifts through the warp gate. A sad, slow song. The song of a tree that's forgotten how to grow.",
+                   "Corvus flew through it last night. He did not say goodbye. Crows never do. Find him, little one.",
+               }, "2F", new[] { "The far tree sings again! I've written it a duet. You'll hear it at the festival. Front row!" });
             P.Npc(Models.Species.Bird, w, new Vector3(23f, 3.2f, 2.5f), 250f, "Piccola", BirdPink, new[]
             {
                 "Piccola here! I paint with sunbeams. The east chime is right behind me!",
@@ -830,9 +971,7 @@ namespace BloomBeyond.EditorTools
 
             // The dim star-heart, seen over the walls, and floating crystals.
             NoShadow(Prim(PrimitiveType.Sphere, "Star-Heart (dim)", w, new Vector3(0f, 30f, 70f), Vector3.one * 50f, Glow("Hollow_StarHeart", new Color(0.55f, 0.35f, 0.9f))));
-            for (int i = 0; i < 20; i++)
-                NoShadow(Rot(Prim(PrimitiveType.Cube, "Floating Crystal", w, new Vector3((float)rng.NextDouble() * 40f - 20f, 9f + (float)rng.NextDouble() * 10f, (float)rng.NextDouble() * 40f - 20f),
-                    Vector3.one * (0.5f + (float)rng.NextDouble()), crystal), (float)rng.NextDouble() * 90f, (float)rng.NextDouble() * 90f, 0f));
+            // (No loose crystal cubes hanging in the air: the chamber's crystal walls and spires carry the look.)
             Particles("Motes", w, new Vector3(0f, 4f, 0f), ParticleGlow("FX_Mote", new Color(1.2f, 0.8f, 2.4f)), new Vector3(30f, 7f, 30f), 14f, 6f, 0.15f, 0.3f, true);
             CreateLight("Violet Light", w, new Vector3(0f, 8f, 0f), LightType.Point, new Color(0.7f, 0.55f, 1f), 3f, 30f);
 
@@ -856,6 +995,7 @@ namespace BloomBeyond.EditorTools
                 "The door is open... I can feel the Warden waking. Remember what the planets taught you, Botanist.",
                 "Hit its orbs back. Jump over its slide. Dash through its waves. You can do this!",
             }, new[] { "It's so bright! I can finally see my own wings. Thank you!" });
+            // (Lumen moves on to Frostveil in the Verdant Reach after the Chapter 1 finale.)
 
             PlanetExtras.HollowCore(w);
             ExplorePlayer player = P.Player(new Vector3(0f, 0.1f, -11f), 0f, -8f, sky);

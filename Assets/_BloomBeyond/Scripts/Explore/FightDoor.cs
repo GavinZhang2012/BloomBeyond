@@ -25,8 +25,14 @@ namespace BloomBeyond.Explore
         [SerializeField] private GameObject[] showWhenDone = new GameObject[0];
         [Tooltip("A side-quest door: never goes away (the fight can be replayed).")]
         [SerializeField] private bool alwaysOpen;
+        [Tooltip("Story flag needed before this door lets you in (empty = always). Story order on one planet.")]
+        [SerializeField] private string requiresFlag = "";
+        [Tooltip("Said when the door is still locked.")]
+        [SerializeField] private string lockedMessage = "Not yet...";
 
         public string FightScene => fightScene;
+        /// <summary>False while its required story flag isn't set yet.</summary>
+        public bool Unlocked => string.IsNullOrEmpty(requiresFlag) || StoryFlags.Has(requiresFlag);
         /// <summary>Won (or the whole planet was already cleared on an older save).</summary>
         public bool Done => !alwaysOpen && (StoryFlags.Has(doneFlag) || (PlanetStage.Instance != null && PlanetStage.Instance.StartedCleared));
 
@@ -39,9 +45,23 @@ namespace BloomBeyond.Explore
             gameObject.SetActive(false);
         }
 
-        public string GetPrompt(PlayerInteractor player) => $"[E] {action}";
+        public string GetPrompt(PlayerInteractor player)
+        {
+            if (!Unlocked) return $"[E] {action} (locked)";
+            string best = BloomBeyond.Level.Gauntlet.BestRank(doneFlag);   // Side-quest doors stay open: show the rank to beat.
+            return best != "" ? $"[E] {action}   (best rank: {best})" : $"[E] {action}";
+        }
 
-        public void Interact(PlayerInteractor player) => Enter();
+        public void Interact(PlayerInteractor player)
+        {
+            if (!Unlocked)
+            {
+                Sfx.Play(SfxType.Error, 0.5f);
+                Hud.Toast(lockedMessage, Hud.Coral);
+                return;
+            }
+            Enter();
+        }
 
         public void Enter()
         {

@@ -71,7 +71,7 @@ namespace BloomBeyond.Combat
         {
             float now = Time.time;
             bool shift = InputHelper.SprintHeld || now - shiftAt <= comboShiftWindow;
-            bool up = InputHelper.UpHeld;
+            bool up = InputHelper.AimUp;   // (Also the touch stick pushed up.)
             switch (plain)
             {
                 case Act.Heavy: return shift && Knows(Skill.PhantomStep) ? Act.Phantom : plain;

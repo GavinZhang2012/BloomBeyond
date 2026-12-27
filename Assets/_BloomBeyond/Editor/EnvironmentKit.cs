@@ -46,7 +46,7 @@ namespace BloomBeyond.EditorTools
                 case "ENV_Cap_Pink": return Glow("Env_CapPink", new Color(0.95f, 0.42f, 0.78f));
                 case "ENV_Rune": return Glow("Env_Rune", new Color(0.4f, 2.2f, 2.2f));
                 case "ENV_LampGlow": return Glow("Env_LampGlow", new Color(2.0f, 1.4f, 0.6f));
-                case "ENV_Sea": return Mat("Env_Sea", new Color(0.05f, 0.17f, 0.2f), 0.45f);
+                case "ENV_Sea": return Water("Env_Sea", new Color(0.04f, 0.14f, 0.16f), new Color(0.1f, 0.3f, 0.33f), new Color(0.3f, 1.1f, 0.95f), 0.4f);
                 case "SKY_Sea": return Mat("Env_Sky_Sea", new Color(0.4f, 0.6f, 0.92f), 0.45f);
                 case "ENV_HutWall": return Mat("Env_HutWall", new Color(0.36f, 0.5f, 0.38f), 0.1f);
                 case "ENV_Thatch": return Mat("Env_Thatch", new Color(0.52f, 0.38f, 0.3f), 0.05f);
@@ -59,7 +59,9 @@ namespace BloomBeyond.EditorTools
                 case "CIN_Cliff": return Mat("Env_Cin_Cliff", new Color(0.36f, 0.2f, 0.18f), 0.05f);
                 case "CIN_Obsidian": return Mat("Env_Cin_Obsidian", new Color(0.07f, 0.05f, 0.09f), 0.7f);
                 case "CIN_Bone": return Mat("Env_Cin_Bone", new Color(0.72f, 0.64f, 0.52f), 0.1f);
-                case "CIN_Banner": return Mat("Env_Cin_Banner", new Color(0.62f, 0.18f, 0.1f), 0.05f);
+                // Hung cloth in a dim forge: a deep, smoky red so it reads as fabric, not a flat red card.
+                case "CIN_Banner": return Mat("Env_Cin_Banner", new Color(0.36f, 0.11f, 0.08f), 0.02f);
+                case "CIN_Hide": return Mat("Env_Cin_Hide", new Color(0.58f, 0.41f, 0.28f), 0.05f);
                 case "CIN_LavaGlow": return Glow("Env_Cin_LavaGlow", new Color(3.0f, 1.0f, 0.18f));
                 case "CIN_Lava": return Glow("Env_Cin_Lava", new Color(3.2f, 1.2f, 0.2f));
                 case "CIN_Brazier": return Glow("Env_Cin_Brazier", new Color(2.6f, 1.6f, 0.5f));
@@ -71,6 +73,8 @@ namespace BloomBeyond.EditorTools
                 case "SKY_Gold": return Mat("Env_Sky_Gold", new Color(1f, 0.8f, 0.35f), 0.8f, new Color(0.3f, 0.2f, 0.03f), 1f);
                 case "SKY_FarIsland": return Mat("Env_Sky_FarIsland", new Color(0.68f, 0.74f, 0.92f), 0.05f);
                 case "SKY_Blossom": return Mat("Env_Sky_Blossom", new Color(1f, 0.66f, 0.8f), 0.1f);
+                case "SKY_BlossomDeep": return Mat("Env_Sky_BlossomDeep", new Color(0.88f, 0.44f, 0.64f), 0.1f);
+                case "SKY_BlossomLight": return Mat("Env_Sky_BlossomLight", new Color(1f, 0.86f, 0.92f), 0.1f);
                 case "SKY_Wood": return Mat("Env_Sky_Wood", new Color(0.48f, 0.32f, 0.22f), 0.1f);
                 case "SKY_Cloud": return Mat("Env_Sky_Cloud", new Color(0.97f, 0.97f, 1f), 0.1f);
                 case "SKY_CloudShade": return Mat("Env_Sky_CloudShade", new Color(0.82f, 0.86f, 0.97f), 0.1f);
@@ -90,6 +94,104 @@ namespace BloomBeyond.EditorTools
                 case "HOL_CyanGlow": return Glow("Env_Hol_CyanGlow", new Color(0.8f, 2.2f, 2.8f));
                 case "HOL_CrystalGlow": return Glow("Env_Hol_CrystalGlow", new Color(1.6f, 1.0f, 2.8f));
                 case "HOL_Lamp": return Glow("Env_Hol_Lamp", new Color(1.4f, 2.0f, 2.6f));
+
+                // ==== Chapter 2 kits (Blender/env/kit2_build.py) ====
+                // ---- Reef (Coralume: night reef, coral, anemones, clams) ----
+                case "REEF_Rock": return Mat("Env_Reef_Rock", new Color(0.3f, 0.26f, 0.36f), 0.15f);
+                case "REEF_Sand": return Mat("Env_Reef_Sand", new Color(0.82f, 0.74f, 0.58f), 0.05f);
+                case "REEF_Shell": return Mat("Env_Reef_Shell", new Color(0.93f, 0.85f, 0.8f), 0.55f);
+                case "REEF_CrabRed": return Mat("Env_Reef_CrabRed", new Color(0.92f, 0.32f, 0.25f), 0.45f);
+                case "REEF_Claw": return Mat("Env_Reef_Claw", new Color(0.98f, 0.45f, 0.32f), 0.5f);
+                case "REEF_Hat": return Mat("Env_Reef_Hat", new Color(0.12f, 0.1f, 0.14f), 0.3f);
+                case "REEF_Gold": return Mat("Env_Reef_Gold", new Color(1f, 0.8f, 0.35f), 0.75f, null, 0.8f);
+                case "REEF_EyeWhite": return Mat("Env_Reef_EyeWhite", new Color(0.95f, 0.95f, 0.92f), 0.5f);
+                case "REEF_Pupil": return Mat("Env_Reef_Pupil", new Color(0.02f, 0.02f, 0.03f), 0.9f);
+                case "REEF_Stalk": return Mat("Env_Reef_Stalk", new Color(0.85f, 0.74f, 0.78f), 0.25f);
+                case "REEF_Gill": return Mat("Env_Reef_Gill", new Color(0.32f, 0.17f, 0.28f), 0.2f);
+                case "REEF_CoralPink": return Mat("Env_Reef_CoralPink", new Color(1f, 0.45f, 0.58f), 0.3f, new Color(0.18f, 0.05f, 0.08f));
+                case "REEF_CoralTeal": return Mat("Env_Reef_CoralTeal", new Color(0.2f, 0.7f, 0.68f), 0.3f, new Color(0.02f, 0.14f, 0.13f));
+                case "REEF_CoralOrange": return Mat("Env_Reef_CoralOrange", new Color(1f, 0.58f, 0.3f), 0.3f, new Color(0.16f, 0.07f, 0.02f));
+                case "REEF_Kelp": return Mat("Env_Reef_Kelp", new Color(0.18f, 0.44f, 0.3f), 0.2f);
+                case "REEF_Driftwood": return Mat("Env_Reef_Driftwood", new Color(0.56f, 0.46f, 0.37f), 0.05f);
+                case "REEF_FarReef": return Mat("Env_Reef_FarReef", new Color(0.14f, 0.24f, 0.32f), 0.05f);
+                case "REEF_AnemoneGlow": return Glow("Env_Reef_AnemoneGlow", new Color(0.4f, 2.2f, 1.9f));
+                case "REEF_PinkGlow": return Glow("Env_Reef_PinkGlow", new Color(2.2f, 0.8f, 1.7f));
+                case "REEF_PearlGlow": return Glow("Env_Reef_PearlGlow", new Color(1.9f, 2.3f, 2.4f));
+                case "REEF_LampGlow": return Glow("Env_Reef_LampGlow", new Color(2.4f, 1.7f, 0.9f));
+
+                // ---- Frost (Frostveil: snow, pines, ice, aurora) ----
+                case "FRO_Rock": return Mat("Env_Fro_Rock", new Color(0.38f, 0.42f, 0.52f), 0.12f);
+                case "FRO_Snow": return Mat("Env_Fro_Snow", new Color(0.92f, 0.95f, 1f), 0.2f);
+                case "FRO_IceStone": return Mat("Env_Fro_IceStone", new Color(0.68f, 0.76f, 0.86f), 0.35f);
+                case "FRO_Ice": return Mat("Env_Fro_Ice", new Color(0.55f, 0.8f, 0.95f), 0.85f, new Color(0.08f, 0.2f, 0.3f));
+                case "FRO_Pine": return Mat("Env_Fro_Pine", new Color(0.13f, 0.32f, 0.33f), 0.05f);
+                case "FRO_Bark": return Mat("Env_Fro_Bark", new Color(0.3f, 0.24f, 0.22f), 0.05f);
+                case "FRO_FarPeak": return Mat("Env_Fro_FarPeak", new Color(0.6f, 0.67f, 0.85f), 0.05f);
+                case "FRO_IceGlow": return Glow("Env_Fro_IceGlow", new Color(1.0f, 1.9f, 2.4f));
+                case "FRO_AuroraGlow": return Glow("Env_Fro_AuroraGlow", new Color(0.6f, 2.4f, 1.5f));
+                case "FRO_Lantern": return Glow("Env_Fro_Lantern", new Color(2.4f, 1.9f, 1.2f));
+                case "FRO_MothSilk": return Mat("Env_Fro_MothSilk", new Color(0.66f, 0.58f, 0.86f), 0.15f);
+                case "FRO_SilkTrim": return Mat("Env_Fro_SilkTrim", new Color(0.92f, 0.84f, 0.62f), 0.2f);
+                case "FRO_WolfFur": return Mat("Env_Fro_WolfFur", new Color(0.8f, 0.86f, 0.94f), 0.15f);
+                case "FRO_WolfFurDark": return Mat("Env_Fro_WolfFurDark", new Color(0.36f, 0.44f, 0.6f), 0.15f);
+                case "FRO_WolfNose": return Mat("Env_Fro_WolfNose", new Color(0.07f, 0.07f, 0.1f), 0.5f);
+
+                // ---- Clock (Clockwood: autumn forest, brass, cuckoo houses) ----
+                case "CLK_Rock": return Mat("Env_Clk_Rock", new Color(0.46f, 0.39f, 0.33f), 0.1f);
+                case "CLK_LeafLitter": return Mat("Env_Clk_LeafLitter", new Color(0.8f, 0.46f, 0.2f), 0.05f);
+                case "CLK_Stone": return Mat("Env_Clk_Stone", new Color(0.62f, 0.56f, 0.48f), 0.1f);
+                case "CLK_Brass": return Mat("Env_Clk_Brass", new Color(0.88f, 0.67f, 0.32f), 0.65f, new Color(0.12f, 0.08f, 0.02f), 0.8f);
+                case "CLK_Copper": return Mat("Env_Clk_Copper", new Color(0.72f, 0.4f, 0.24f), 0.55f, null, 0.7f);
+                case "CLK_Wood": return Mat("Env_Clk_Wood", new Color(0.42f, 0.28f, 0.19f), 0.05f);
+                case "CLK_AutumnRed": return Mat("Env_Clk_AutumnRed", new Color(0.86f, 0.32f, 0.16f), 0.05f);
+                case "CLK_AutumnGold": return Mat("Env_Clk_AutumnGold", new Color(0.96f, 0.7f, 0.26f), 0.05f);
+                case "CLK_Roof": return Mat("Env_Clk_Roof", new Color(0.56f, 0.22f, 0.16f), 0.1f);
+                case "CLK_Plaster": return Mat("Env_Clk_Plaster", new Color(0.92f, 0.86f, 0.73f), 0.05f);
+                case "CLK_FarHills": return Mat("Env_Clk_FarHills", new Color(0.42f, 0.3f, 0.26f), 0.05f);
+                case "CLK_Steel": return Mat("Env_Clk_Steel", new Color(0.72f, 0.74f, 0.8f), 0.75f);
+                case "CLK_Ink": return Mat("Env_Clk_Ink", new Color(0.12f, 0.08f, 0.06f), 0.3f);
+                case "CLK_TickGlow": return Glow("Env_Clk_TickGlow", new Color(2.6f, 1.8f, 0.7f));
+                case "CLK_Lamp": return Glow("Env_Clk_Lamp", new Color(2.4f, 1.9f, 1.1f));
+
+                // ---- Crown (Withered Crown: inside the world-tree) ----
+                case "CRN_Bark": return Mat("Env_Crn_Bark", new Color(0.33f, 0.25f, 0.19f), 0.05f);
+                case "CRN_Moss": return Mat("Env_Crn_Moss", new Color(0.34f, 0.5f, 0.27f), 0.05f);
+                case "CRN_Heartwood": return Mat("Env_Crn_Heartwood", new Color(0.52f, 0.37f, 0.25f), 0.1f);
+                case "CRN_Thorn": return Mat("Env_Crn_Thorn", new Color(0.2f, 0.13f, 0.14f), 0.25f);
+                case "CRN_DeadLeaf": return Mat("Env_Crn_DeadLeaf", new Color(0.62f, 0.45f, 0.21f), 0.05f);
+                case "CRN_FungusStalk": return Mat("Env_Crn_FungusStalk", new Color(0.8f, 0.74f, 0.65f), 0.15f);
+                case "CRN_Gill": return Mat("Env_Crn_Gill", new Color(0.3f, 0.25f, 0.2f), 0.1f);
+                case "CRN_FarRoots": return Mat("Env_Crn_FarRoots", new Color(0.16f, 0.12f, 0.1f), 0.05f);
+                case "CRN_WiltRobe": return Mat("Env_Crn_WiltRobe", new Color(0.3f, 0.2f, 0.34f), 0.12f);
+                case "CRN_WiltTrim": return Mat("Env_Crn_WiltTrim", new Color(0.62f, 0.52f, 0.28f), 0.45f);
+                case "CRN_Socket": return Mat("Env_Crn_Socket", new Color(0.03f, 0.02f, 0.02f), 0.05f);
+                case "CRN_SapGlow": return Glow("Env_Crn_SapGlow", new Color(1.2f, 2.4f, 0.6f));
+                case "CRN_BriarGlow": return Glow("Env_Crn_BriarGlow", new Color(2.3f, 0.8f, 2.0f));
+                case "CRN_Lamp": return Glow("Env_Crn_Lamp", new Color(1.9f, 2.3f, 1.2f));
+
+                // ---- Hero props (Kit_Props: chests, lore tablets, rune stones, boulders, hero trees, island rocks) ----
+                case "PROP_Wood": return Mat("Env_Prop_Wood", new Color(0.5f, 0.31f, 0.17f), 0.15f);
+                case "PROP_WoodDark": return Mat("Env_Prop_WoodDark", new Color(0.24f, 0.14f, 0.08f), 0.1f);
+                case "PROP_Iron": return Mat("Env_Prop_Iron", new Color(0.2f, 0.21f, 0.24f), 0.55f, null, 0.7f);
+                case "PROP_Gold": return Mat("Env_Prop_Gold", new Color(1f, 0.78f, 0.32f), 0.75f, new Color(0.25f, 0.16f, 0.02f), 0.9f);
+                case "PROP_Stone": return Mat("Env_Prop_Stone", new Color(0.5f, 0.48f, 0.45f), 0.1f);
+                case "PROP_StoneDark": return Mat("Env_Prop_StoneDark", new Color(0.3f, 0.29f, 0.28f), 0.08f);
+                case "PROP_Moss": return Mat("Env_Prop_Moss", new Color(0.3f, 0.52f, 0.28f), 0.08f);
+                case "PROP_Glyph": return Glow("Env_Prop_Glyph", new Color(2.2f, 1.7f, 0.8f));
+                case "PROP_Bark": return Mat("Env_Prop_Bark", new Color(0.3f, 0.23f, 0.19f), 0.08f);
+                case "PROP_MangroveLeaf": return Mat("Env_Prop_MangroveLeaf", new Color(0.12f, 0.34f, 0.3f), 0.1f);
+                case "PROP_MangroveLeafLight": return Mat("Env_Prop_MangroveLeafLight", new Color(0.22f, 0.48f, 0.36f), 0.1f);
+                case "PROP_MossGlow": return Glow("Env_Prop_MossGlow", new Color(0.6f, 2.2f, 1.7f));
+                case "PROP_Blossom": return Mat("Env_Prop_Blossom", new Color(0.98f, 0.55f, 0.74f), 0.15f);
+                case "PROP_BlossomLight": return Mat("Env_Prop_BlossomLight", new Color(1f, 0.78f, 0.88f), 0.15f);
+                case "PROP_BlossomBark": return Mat("Env_Prop_BlossomBark", new Color(0.45f, 0.3f, 0.22f), 0.1f);
+                case "PROP_Charred": return Mat("Env_Prop_Charred", new Color(0.1f, 0.08f, 0.08f), 0.2f);
+                case "PROP_Ember": return Glow("Env_Prop_Ember", new Color(3.2f, 1.2f, 0.25f));
+                case "PROP_Basalt": return Mat("Env_Prop_Basalt", new Color(0.22f, 0.17f, 0.16f), 0.15f);
+                case "PROP_Ash": return Mat("Env_Prop_Ash", new Color(0.55f, 0.44f, 0.38f), 0.05f);
+                case "PROP_Marble": return Mat("Env_Prop_Marble", new Color(0.86f, 0.85f, 0.92f), 0.35f);
+                case "PROP_Grass": return Mat("Env_Prop_Grass", new Color(0.45f, 0.75f, 0.45f), 0.1f);
+                case "PROP_Crystal": return Mat("Env_Prop_Crystal", new Color(0.55f, 0.42f, 0.9f), 0.85f, new Color(0.3f, 0.18f, 0.6f));
                 default: return null;
             }
         }

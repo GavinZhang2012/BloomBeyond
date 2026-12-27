@@ -33,6 +33,12 @@ namespace BloomBeyond.UI
 
         public static Hud Instance { get; private set; }
 
+        // Read by the touch controls (which buttons to show).
+        public static string BannerSubtitle => Instance != null && Instance.bannerTitle != null ? Instance.bannerSub : null;
+        /// <summary>A banner that stays up until the player picks (knocked out, victory): bannerEnd 0.</summary>
+        public static bool BannerWaiting => Instance != null && Instance.bannerTitle != null && Instance.bannerEnd <= 0f;
+        public static bool PromptShowing => Instance != null && !string.IsNullOrEmpty(Instance.prompt) && Time.unscaledTime <= Instance.promptUntil && Instance.dialogueLine == null && Instance.menu == null;
+
         private struct Toasty { public string Text; public Color Color; public float Start; }
         private readonly List<Toasty> toasts = new List<Toasty>();
 
@@ -143,7 +149,7 @@ namespace BloomBeyond.UI
         {
             if (Instance == null) return;
             Instance.bannerTitle = title;
-            Instance.bannerSub = subtitle;
+            Instance.bannerSub = TouchControls.Enabled && subtitle != null ? subtitle.Replace("Press ", "Tap ") : subtitle;   // Phones: the keys become on-screen buttons.
             Instance.bannerColor = color;
             Instance.bannerStart = Time.unscaledTime;
             Instance.bannerEnd = seconds > 0f ? Time.unscaledTime + seconds : 0f;
@@ -229,6 +235,21 @@ namespace BloomBeyond.UI
         }
 
         public static bool MenuOpen => Instance != null && Instance.menu != null;
+        /// <summary>The open menu can be backed out of (Esc): phones show a BACK button for it.</summary>
+        /// <summary>A menu closed this frame (its key press is used up: Esc that backed out mustn't reopen the pause menu).</summary>
+        public static bool MenuJustClosed => Instance != null && Instance.menuClosedFrame == Time.frameCount;
+        private int menuClosedFrame = -1;
+        public static bool MenuCancellable => Instance != null && Instance.menu != null && Instance.menu.OnCancel != null;
+
+        /// <summary>Phones: keyboard hints in menu text ("W/S choose · E / Enter pick · Esc resume") become touch ones.</summary>
+        private static string TouchText(string text)
+        {
+            if (!TouchControls.Enabled || string.IsNullOrEmpty(text)) return text;
+            string[] lines = text.Split('\n');
+            for (int i = 0; i < lines.Length; i++)
+                if (lines[i].Contains("W/S") || lines[i].Contains("W / S")) lines[i] = "Tap to choose   ·   BACK to leave";
+            return string.Join("\n", lines);
+        }
 
         /// <summary>
         /// Opens a menu. W/S or arrows (or the mouse) choose, E / Enter / Space / click picks, Esc cancels.
@@ -241,7 +262,7 @@ namespace BloomBeyond.UI
             if (Instance == null) return;
             Instance.menu = new MenuSpec
             {
-                Title = title, Subtitle = subtitle, Items = items, Disabled = disabled, OnPick = onPick, OnCancel = onCancel,
+                Title = title, Subtitle = TouchText(subtitle), Items = items, Disabled = disabled, OnPick = onPick, OnCancel = onCancel,
                 Selected = Mathf.Clamp(selected, 0, items.Length - 1), OpenedFrame = Time.frameCount, BigTitle = bigTitle,
             };
             Instance.SkipDisabled(1);
@@ -259,7 +280,7 @@ namespace BloomBeyond.UI
             if (Instance == null) return;
             Instance.menu = new MenuSpec
             {
-                Title = title, Subtitle = subtitle, Items = items, OnPick = onPick, OnCancel = onCancel,
+                Title = title, Subtitle = TouchText(subtitle), Items = items, OnPick = onPick, OnCancel = onCancel,
                 Selected = Mathf.Clamp(selected, 0, items.Length - 1), OpenedFrame = Time.frameCount,
                 Wide = true, Prices = prices, Details = details, Headers = headers, Dim = dim,
             };
@@ -373,6 +394,7 @@ namespace BloomBeyond.UI
                 if (menu.Disabled != null && pick < menu.Disabled.Length && menu.Disabled[pick]) { Sfx.Play(SfxType.Error, 0.4f); return; }
                 MenuSpec m = menu;
                 menu = null;
+                menuClosedFrame = Time.frameCount;
                 Sfx.Play(SfxType.Confirm, 0.4f);
                 if (GameFlow.Instance != null) GameFlow.Instance.BlockInputThisFrame();
                 m.OnPick?.Invoke(pick);
@@ -382,6 +404,7 @@ namespace BloomBeyond.UI
             {
                 MenuSpec m = menu;
                 menu = null;
+                menuClosedFrame = Time.frameCount;
                 if (GameFlow.Instance != null) GameFlow.Instance.BlockInputThisFrame();
                 m.OnCancel();
             }
@@ -742,6 +765,7 @@ namespace BloomBeyond.UI
         private void DrawControls()
         {
             controlsBottom = 0f;
+            if (TouchControls.Enabled) return;   // Phones: the buttons are on screen, no key list.
             if (string.IsNullOrEmpty(controls) || Time.unscaledTime > controlsUntil) return;
             float a = Mathf.Clamp01((controlsUntil - Time.unscaledTime) / 1f);
             var size = small.CalcSize(new GUIContent(controls));
@@ -874,7 +898,12 @@ namespace BloomBeyond.UI
                 y += rowH;
                 bool hover = ir.Contains(e.mousePosition);
                 if (hover && e.type == EventType.MouseMove) menu.Selected = i;
-                if (hover && e.type == EventType.MouseDown && e.button == 0) { pendingClick = i; e.Use(); }
+                if (hover && e.type == EventType.MouseDown && e.button == 0)
+                {
+                    if (TouchControls.Enabled && menu.Selected != i) menu.Selected = i;   // Phones: first tap shows it, second buys (no hover on a touchscreen).
+                    else pendingClick = i;
+                    e.Use();
+                }
                 bool sel = i == menu.Selected;
                 bool dim = menu.Dim != null && i < menu.Dim.Length && menu.Dim[i];
                 if (sel)
@@ -907,7 +936,7 @@ namespace BloomBeyond.UI
                 float dh = dStyle.CalcHeight(new GUIContent(detail), dr.width - pad * 2f);
                 Shadowed(new Rect(dr.x + pad, dr.y + pad * 0.8f + nh + 14f * s, dr.width - pad * 2f, dh), detail, dStyle, Color.white);
             }
-            Shadowed(new Rect(dr.x + pad, dr.yMax - 40f * s, dr.width - pad * 2f, 30f * s), "W / S  choose      E  buy      Esc  leave", small, new Color(1f, 1f, 1f, 0.6f));
+            Shadowed(new Rect(dr.x + pad, dr.yMax - 40f * s, dr.width - pad * 2f, 30f * s), TouchControls.Enabled ? "Tap an item to see it, tap again to buy      BACK  leave" : "W / S  choose      E  buy      Esc  leave", small, new Color(1f, 1f, 1f, 0.6f));
         }
 
         private BloomBeyond.Combat.PlayerController2D labelHero;

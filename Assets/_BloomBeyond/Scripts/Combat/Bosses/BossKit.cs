@@ -156,13 +156,17 @@ namespace BloomBeyond.Combat.Bosses
             }
             float a = (age - warn) / Mathf.Max(0.01f, active);
             if (a >= 1f) { Destroy(gameObject); return; }
+            // A sharp flash that thins out and decays fast (squared), instead of a solid HDR slab that blooms to a white
+            // rectangle for the whole active window and hides the boss and the player behind it.
             float fade = 1f - a;
+            float flash = fade * fade;
             float wob = 1f + Mathf.Sin(age * 50f) * 0.06f;
-            fill.transform.localScale = look == ZoneLook.Column ? new Vector3(size.x * wob, size.y, 0.4f)
-                                      : look == ZoneLook.Beam ? new Vector3(size.x, size.y * wob, 0.4f)
+            float thin = Mathf.Lerp(0.7f, 1f, flash);   // (Stays close to the real hit area, so a hit never looks unfair.)
+            fill.transform.localScale = look == ZoneLook.Column ? new Vector3(size.x * wob * thin, size.y, 0.2f)
+                                      : look == ZoneLook.Beam ? new Vector3(size.x, size.y * wob * thin, 0.2f)
                                       : new Vector3(size.x, size.y, 0.4f) * Mathf.Lerp(0.6f, 1.1f, FxKit.EaseOut(Mathf.Min(1f, a * 3f)));
-            FxKit.Tint(fill, color * (0.6f + fade));
-            FxKit.Tint(core, new Color(3f, 3f, 3f) * fade);
+            FxKit.Tint(fill, color * (0.15f + 0.75f * flash));
+            FxKit.Tint(core, new Color(1.8f, 1.8f, 1.8f) * flash);
         }
 
         private void Strike()

@@ -84,7 +84,9 @@ namespace BloomBeyond.Combat.Mobs
             {
                 case State.Walk:
                     FacePlayer();
-                    if (Grounded && Time.time >= nextCharge && Mathf.Abs(dx) <= chargeRange && Mathf.Abs(player.position.y - transform.position.y) < 3f)
+                    if (Countering && Grounded && Mathf.Abs(player.position.y - transform.position.y) < 3f)
+                        Enter(State.Windup, windupTime * 0.5f);   // Braced after a poise break: charge straight back.
+                    else if (Grounded && Time.time >= nextCharge && Mathf.Abs(dx) <= chargeRange && Mathf.Abs(player.position.y - transform.position.y) < 3f)
                         Enter(State.Windup, Enraged ? windupTime * 0.6f : windupTime);
                     break;
                 case State.Windup:
@@ -112,6 +114,7 @@ namespace BloomBeyond.Combat.Mobs
 
         private void Enter(State s, float seconds)
         {
+            if (s == State.Windup && state != State.Windup) Sfx.Play(SfxType.Tell, 0.45f, 0.8f);   // The audio tell (lower: a big brute).
             state = s;
             stateUntil = Time.time + seconds;
         }

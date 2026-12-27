@@ -24,6 +24,7 @@ namespace BloomBeyond.Explore
             var col = gameObject.AddComponent<BoxCollider>();
             col.size = new Vector3(1.4f, 1.4f, 0.5f);
             col.center = Vector3.up * 0.7f;
+            if (transform.Find("Model") != null) return;   // the modeled tablet (Kit_Props) carries its own glowing glyphs
             Material stone = RigKit.Lit(new Color(0.4f, 0.38f, 0.36f), 0.05f, 0.3f);
             RigKit.Part("Tablet", transform, ActKit.B, new Vector3(0f, 0.65f, 0f), new Vector3(1.3f, 1.3f, 0.3f), stone, new Vector3(-6f, 0f, 0f));
             glyph = RigKit.GlowPart("Writing", transform, ActKit.B, new Vector3(0f, 0.75f, 0.16f), new Vector3(0.9f, 0.6f, 0.02f), new Color(color.r, color.g, color.b) * 0.8f, new Vector3(-6f, 0f, 0f));

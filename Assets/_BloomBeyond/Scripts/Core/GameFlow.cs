@@ -59,7 +59,8 @@ namespace BloomBeyond.Core
             return n;
         }
 
-        public int MaxHearts => Levels.BaseHearts + Mathf.Clamp(Data.heartUpgrades, 0, Levels.MaxHeartUpgrades) + VerdantSeeds;
+        public int MaxHearts => Levels.BaseHearts + Mathf.Clamp(Data.heartUpgrades, 0, Levels.MaxHeartUpgrades) + VerdantSeeds
+                                + (Data.upgrades.Contains(PlayerUpgrades.Id(Upgrade.HeartwoodBark)) ? 1 : 0);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void AutoCreate() => Ensure();
@@ -80,6 +81,9 @@ namespace BloomBeyond.Core
             TimeControl.Reset();
             Sfx.Init(gameObject.AddComponent<AudioSource>());
             Music.Init(this);
+            Ambience.Init(this);
+            TouchControls.Init(gameObject);
+            if (Application.isMobilePlatform) { Application.targetFrameRate = 60; Screen.sleepTimeout = SleepTimeout.NeverSleep; }   // Phones default to 30 fps and dim mid-fight.
             Time.maximumDeltaTime = 0.1f;   // A long frame (tabbing back in, a hitch) never moves the world more than 0.1 s at once.
             gameObject.AddComponent<Hud>();
             gameObject.AddComponent<Dialogue>();

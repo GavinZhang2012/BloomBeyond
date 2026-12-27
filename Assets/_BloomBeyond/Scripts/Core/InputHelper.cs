@@ -62,6 +62,8 @@ namespace BloomBeyond.Core
         public static bool DownPressed => Down(Key.S) || Down(Key.DownArrow);
         public static bool MenuConfirmPressed => ConfirmPressed || Down(Key.Space);
 
+        public static bool AimUp => UpHeld;
+
         /// <summary>True on the frame F1..F12 (n = 1..12) is pressed.</summary>
         public static bool FunctionKeyPressed(int n) => Kb != null && n >= 1 && n <= 12 && Kb[Key.F1 + (n - 1)].wasPressedThisFrame;
 
@@ -106,31 +108,36 @@ namespace BloomBeyond.Core
         private static float Axis(KeyCode pos, KeyCode posAlt, KeyCode neg, KeyCode negAlt) =>
             (Key(pos) || Key(posAlt) ? 1f : 0f) - (Key(neg) || Key(negAlt) ? 1f : 0f);
 
+        // Every line also reads the on-screen controls (TouchControls: phones), so the whole game plays by touch too.
         public static Vector2 Move => Vector2.ClampMagnitude(new Vector2(
             Axis(KeyCode.D, KeyCode.RightArrow, KeyCode.A, KeyCode.LeftArrow),
-            Axis(KeyCode.W, KeyCode.UpArrow, KeyCode.S, KeyCode.DownArrow)), 1f);
+            Axis(KeyCode.W, KeyCode.UpArrow, KeyCode.S, KeyCode.DownArrow)) + TouchControls.Stick, 1f);
 
-        public static Vector2 LookDelta => new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y"));
-        public static bool SprintHeld => Key(KeyCode.LeftShift);
-        public static bool JumpPressed => Down(KeyCode.Space);
-        public static bool JumpHeld => Key(KeyCode.Space);
-        public static bool AttackPressed => Down(KeyCode.J) || Input.GetMouseButtonDown(0);
-        public static bool KiPressed => Down(KeyCode.K);
-        public static bool KiHeld => Key(KeyCode.K);
-        public static bool HeavyPressed => Down(KeyCode.L);
-        public static bool AuraPressed => Down(KeyCode.I) || Down(KeyCode.U);
-        public static bool AuraHeld => Key(KeyCode.I) || Key(KeyCode.U);
-        public static bool UltimatePressed => Down(KeyCode.Semicolon);
-        public static bool NectarPressed => Down(KeyCode.H);
-        public static bool DashPressed => Down(KeyCode.LeftShift) || Down(KeyCode.RightShift);
-        public static bool InteractPressed => Down(KeyCode.E);
-        public static bool ConfirmPressed => Down(KeyCode.E) || Down(KeyCode.Return) || Down(KeyCode.KeypadEnter);
-        public static bool RetryPressed => Down(KeyCode.R);
-        public static bool EscapePressed => Down(KeyCode.Escape);
+        // With touch on, a finger also moves the "mouse": only the drag-to-look area turns the camera, and only the J button attacks.
+        public static Vector2 LookDelta => TouchControls.Enabled ? TouchControls.Look : new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y"));
+        public static bool SprintHeld => Key(KeyCode.LeftShift) || TouchControls.Held(TouchButton.Sprint) || TouchControls.Held(TouchButton.Dash);
+        public static bool JumpPressed => Down(KeyCode.Space) || TouchControls.Down(TouchButton.Jump);
+        public static bool JumpHeld => Key(KeyCode.Space) || TouchControls.Held(TouchButton.Jump);
+        public static bool AttackPressed => Down(KeyCode.J) || (!TouchControls.Enabled && Input.GetMouseButtonDown(0)) || TouchControls.Down(TouchButton.Attack);
+        public static bool KiPressed => Down(KeyCode.K) || TouchControls.Down(TouchButton.Ki);
+        public static bool KiHeld => Key(KeyCode.K) || TouchControls.Held(TouchButton.Ki);
+        public static bool HeavyPressed => Down(KeyCode.L) || TouchControls.Down(TouchButton.Heavy);
+        public static bool AuraPressed => Down(KeyCode.I) || Down(KeyCode.U) || TouchControls.Down(TouchButton.Aura);
+        public static bool AuraHeld => Key(KeyCode.I) || Key(KeyCode.U) || TouchControls.Held(TouchButton.Aura);
+        public static bool UltimatePressed => Down(KeyCode.Semicolon) || TouchControls.Down(TouchButton.Ultimate);
+        public static bool NectarPressed => Down(KeyCode.H) || TouchControls.Down(TouchButton.Nectar);
+        public static bool DashPressed => Down(KeyCode.LeftShift) || Down(KeyCode.RightShift) || TouchControls.Down(TouchButton.Dash);
+        public static bool InteractPressed => Down(KeyCode.E) || TouchControls.Down(TouchButton.Interact);
+        public static bool ConfirmPressed => Down(KeyCode.E) || Down(KeyCode.Return) || Down(KeyCode.KeypadEnter) ||
+            TouchControls.Down(TouchButton.Interact) || TouchControls.Down(TouchButton.Continue) || TouchControls.Tapped;
+        public static bool RetryPressed => Down(KeyCode.R) || TouchControls.Down(TouchButton.Retry);
+        public static bool EscapePressed => Down(KeyCode.Escape) || TouchControls.Down(TouchButton.Pause);
         public static bool UpPressed => Down(KeyCode.W) || Down(KeyCode.UpArrow);
         public static bool UpHeld => Key(KeyCode.W) || Key(KeyCode.UpArrow);
         public static bool DownPressed => Down(KeyCode.S) || Down(KeyCode.DownArrow);
         public static bool MenuConfirmPressed => ConfirmPressed || Down(KeyCode.Space);
+        /// <summary>Up for combos (Up + J): the keys, or the stick pushed well up.</summary>
+        public static bool AimUp => UpHeld || TouchControls.Stick.y > 0.6f;
 
         public static bool FunctionKeyPressed(int n) => n >= 1 && n <= 12 && Down(KeyCode.F1 + (n - 1));
 
@@ -159,6 +166,7 @@ namespace BloomBeyond.Core
         public static bool UpHeld => false;
         public static bool DownPressed => false;
         public static bool MenuConfirmPressed => false;
+        public static bool AimUp => false;
         public static bool FunctionKeyPressed(int n) => false;
 #endif
     }

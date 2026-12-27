@@ -25,6 +25,8 @@ namespace BloomBeyond.Combat.Mobs
         [SerializeField] private float recoverTime = 0.8f;
         [SerializeField] private int comboHits = 1;
         [SerializeField] private bool shield;
+        [Tooltip("With a shield: full plate armor. J and K clank off it ALL the time (even mid-swing) until an L breaks it.")]
+        [SerializeField] private bool heavyArmor;
         [SerializeField] private bool dodger;
         [Tooltip("The weapon's hitbox (switched on only during a slash).")]
         [SerializeField] private Hitbox weaponHitbox;
@@ -45,8 +47,11 @@ namespace BloomBeyond.Combat.Mobs
         private State state = State.Walk;
         private float stateUntil, nextAttack;
         private int swingsLeft, hitsTaken;
-        private float lastHitAt;
+        private float lastHitAt, nextDodge;
         private bool shieldBroken;
+
+        /// <summary>A dodger can't hop away again this soon (so mashing J can't keep it hopping instead of fighting).</summary>
+        private const float DodgeCooldown = 3f;
 
         protected override void Awake()
         {
@@ -81,7 +86,7 @@ namespace BloomBeyond.Combat.Mobs
         protected override void Update()
         {
             base.Update();
-            if (hurtbox != null && shield && !shieldBroken) hurtbox.Armored = ShieldUp;
+            if (hurtbox != null && shield && !shieldBroken) hurtbox.Armored = heavyArmor || ShieldUp;
             // Weapon swing animation.
             if (weaponPivot != null)
             {
@@ -97,9 +102,17 @@ namespace BloomBeyond.Combat.Mobs
             {
                 case State.Walk:
                     FacePlayer();
-                    if (dodger && hitsTaken >= 2 && Grounded)
+                    // Braced after a poise break: swing straight back (a quick wind-up), no dodging.
+                    if (Countering && Grounded && Mathf.Abs(dx) <= attackRange + 1f)
+                    {
+                        swingsLeft = Mathf.Max(1, comboHits);
+                        Enter(State.Windup, windupTime * 0.55f);
+                        break;
+                    }
+                    if (dodger && hitsTaken >= 2 && Grounded && Time.time >= nextDodge)
                     {
                         hitsTaken = 0;
+                        nextDodge = Time.time + DodgeCooldown;
                         Jump(-facing * 6f, 8f);
                         Enter(State.Hop, 0.5f);
                         break;
@@ -132,7 +145,7 @@ namespace BloomBeyond.Combat.Mobs
                     }
                     break;
                 case State.Hop:
-                    if (Time.time >= stateUntil && Grounded) { nextAttack = Time.time + 0.3f; Enter(State.Walk, 0f); }
+                    if (Time.time >= stateUntil && Grounded) { nextAttack = Time.time; Enter(State.Walk, 0f); }   // Lands ready to strike back.
                     break;
             }
         }
@@ -153,6 +166,7 @@ namespace BloomBeyond.Combat.Mobs
 
         private void Enter(State s, float seconds)
         {
+            if (s == State.Windup && state != State.Windup && state != State.Slash) Sfx.Play(SfxType.Tell, 0.4f);   // The audio tell: an attack is coming.
             state = s;
             stateUntil = Time.time + seconds;
         }

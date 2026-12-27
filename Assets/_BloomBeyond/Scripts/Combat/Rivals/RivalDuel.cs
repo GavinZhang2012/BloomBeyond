@@ -28,8 +28,11 @@ namespace BloomBeyond.Combat.Rivals
 
         [Header("Actors")]
         [SerializeField] private PlayerController2D player;
-        [SerializeField] private RivalBoss rival;
+        [Tooltip("Any Boss: a RivalBoss, or a chapter 2 boss fought as a duel (the Royal Collector).")]
+        [SerializeField] private Boss rival;
         [SerializeField] private Color rivalColor = new Color(1f, 0.6f, 0.3f);
+        [Tooltip("The banner when you win.")]
+        [SerializeField] private string winTitle = "RIVAL DEFEATED!";
 
         [Header("Way back")]
         [SerializeField] private string returnScene = "Planet_1-2_Cinder4";
@@ -41,7 +44,8 @@ namespace BloomBeyond.Combat.Rivals
 
         public bool Won => state == State.Won;
         public bool Fighting => state == State.Fight;
-        public RivalBoss Rival => rival;
+        public RivalBoss Rival => rival as RivalBoss;
+        public Boss Opponent => rival;
 
         private void Start()
         {
@@ -96,7 +100,7 @@ namespace BloomBeyond.Combat.Rivals
             yield return new WaitForSeconds(1.2f);
             yield return Talk(victoryLines);
             state = State.Won;
-            Hud.Banner("RIVAL DEFEATED!", (first && coinReward > 0 ? $"+{coinReward} coins\n" : "") + $"Press E to return to {returnLabel}   ·   R to duel again", 0f, Hud.Gold);
+            Hud.Banner(winTitle,(first && coinReward > 0 ? $"+{coinReward} coins\n" : "") + $"Press E to return to {returnLabel}   ·   R to duel again", 0f, Hud.Gold);
         }
 
         private IEnumerator Lose()

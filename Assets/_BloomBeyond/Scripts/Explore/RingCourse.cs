@@ -60,6 +60,7 @@ namespace BloomBeyond.Explore
                 dir.y = 0f;
                 if (dir.sqrMagnitude > 0.01f) ringObjs[i].rotation = Quaternion.LookRotation(dir);
             }
+            Paint();
         }
 
         // ---------------------------------------------------------------- Keeping every ring reachable
@@ -145,6 +146,10 @@ namespace BloomBeyond.Explore
 
         private void Paint()
         {
+            // Idle, the course is just its start post and flag: hoops hanging in the air all the time read as clutter.
+            // During a run only the next two rings show (the target, and a faint one to aim for after it).
+            for (int i = 0; i < ringObjs.Count; i++)
+                ringObjs[i].gameObject.SetActive(next >= 0 && i >= next && i <= next + 1);
             for (int i = 0; i < ringObjs.Count; i++)
                 foreach (Transform b in ringObjs[i])
                     FxKit.Tint(b.GetComponent<MeshRenderer>(), next < 0 ? color * 0.4f : i < next ? color * 0.12f : i == next ? new Color(3f, 2.6f, 0.8f) : color * 0.5f);

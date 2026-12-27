@@ -162,7 +162,7 @@ namespace BloomBeyond.Story
                     float dt = Time.unscaledDeltaTime;
                     slideAge += dt;
                     Slams(s);
-                    string line = lineIndex < s.lines.Length ? s.lines[lineIndex] : null;
+                    string line = lineIndex < s.lines.Length ? TouchControls.Reword(s.lines[lineIndex]) : null;   // (Phones: key names become button names.)
                     if (line != null)
                     {
                         if (typed < line.Length)
@@ -359,7 +359,7 @@ namespace BloomBeyond.Story
             // Subtitles: a soft dark band at the bottom with the line typing in.
             if (!IsFinished && lineIndex < s.lines.Length)
             {
-                string line = s.lines[lineIndex];
+                string line = TouchControls.Reword(s.lines[lineIndex]);
                 string shown = line.Substring(0, Mathf.Clamp(Mathf.FloorToInt(typed), 0, line.Length));
                 Rect band = new Rect(0, safe.yMax - 190f * u, screen.width, 190f * u);
                 GUI.color = new Color(0f, 0f, 0f, 0.55f * (1f - blackout));

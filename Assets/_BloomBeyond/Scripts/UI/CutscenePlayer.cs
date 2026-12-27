@@ -90,7 +90,8 @@ namespace BloomBeyond.UI
         {
             age += Time.unscaledDeltaTime;
             if (age > 0.25f && (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.Space) ||
-                                Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.E)))
+                                Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.E) ||
+                                (TouchControls.Enabled && Input.GetMouseButtonDown(0))))   // A tap skips on phones.
                 Finish();
             if (!started && age > 6f) Finish();   // Never hang on a video that won't prepare.
         }

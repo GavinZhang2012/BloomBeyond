@@ -114,6 +114,36 @@ EditorBuildSettings:
     path: Assets/_BloomBeyond/Scenes/Story/Fight_2F_ThornGuard.unity
     guid: 98d7faa0dd1497d45b846d15d9f31ffd
   - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Story/Fight_2-1_CollectorsToll.unity
+    guid: 71ec322fcab302c4f9c987382532a880
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Story/Fight_2-2_BlackIceMine.unity
+    guid: 20ff4606b44ca3a4e8a496781f14f801
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Story/Fight_2-3_CuckooBarracks.unity
+    guid: 7d5a39c194d619e4c8089d5f51dcaf95
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Story/Fight_2-3_HourOfThorns.unity
+    guid: 1b23a1782d3518642a76d6c2a68a73cd
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Story/Fight_2F_BriarPrison.unity
+    guid: 0eb5589c45850594ba58f7e528eb2069
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Story/Fight_2F_HeartwoodGate.unity
+    guid: 52a4f3d6cb74dbb4e8e45c32098c621e
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/Arenas/Duel_2-2_RoyalCollector.unity
+    guid: 4a004ea52376bd941ada8d373dc1813d
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/SideQuests/SideQuest_TideTrial.unity
+    guid: e7d58fcc0051b8549bab9c015232fac4
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/SideQuests/SideQuest_AuroraTrial.unity
+    guid: 293acb60a95336b4780258c15c3f7f8c
+  - enabled: 1
+    path: Assets/_BloomBeyond/Scenes/SideQuests/SideQuest_MainspringTrial.unity
+    guid: 2a783b187029d864c8cd3436a22c6f42
+  - enabled: 1
     path: Assets/_BloomBeyond/Scenes/Arenas/Arena_2-1_Clawdette.unity
     guid: 65b7d329b2bcd3c46886ee947af7d7d0
   - enabled: 1

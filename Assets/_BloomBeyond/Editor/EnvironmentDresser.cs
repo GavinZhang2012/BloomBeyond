@@ -66,10 +66,25 @@ namespace BloomBeyond.EditorTools
             ["SideQuest_SkyGauntlet"] = new Recipe { Biome = "Sky", BackGround = false, Strip = GauntletStrip },
             ["TestRoom_Phase1"] = new Recipe { Biome = "Marsh", BackGround = false, Strip = new[] { "Shroom Stem", "Shroom Cap" } },
             // Chapter 2 story fights reuse the chapter 1 kits.
-            ["Fight_2-1_BilgeGrotto"] = new Recipe { Biome = "Marsh", Indoor = true, Density = 0.75f, Strip = GauntletStrip },
-            ["Fight_2-2_HowlingDen"] = new Recipe { Biome = "Sky", BackGround = false, Strip = GauntletStrip },
-            ["Fight_2-3_Gearworks"] = new Recipe { Biome = "Cinder", Indoor = true, Strip = GauntletStrip },
-            ["Fight_2F_ThornGuard"] = new Recipe { Biome = "Hollow", Indoor = true, Strip = GauntletStrip },
+            ["Fight_2-1_BilgeGrotto"] = new Recipe { Biome = "Reef", Indoor = true, Density = 0.75f, Strip = GauntletStrip },
+            ["Fight_2-2_HowlingDen"] = new Recipe { Biome = "Frost", BackGround = false, Strip = GauntletStrip },
+            ["Fight_2-3_Gearworks"] = new Recipe { Biome = "Clock", Indoor = true, Strip = GauntletStrip },
+            ["Fight_2F_ThornGuard"] = new Recipe { Biome = "Crown", Indoor = true, Strip = GauntletStrip },
+            ["Fight_2-1_CollectorsToll"] = new Recipe { Biome = "Reef", Strip = GauntletStrip },
+            ["Fight_2-2_BlackIceMine"] = new Recipe { Biome = "Frost", Indoor = true, Density = 0.75f, Strip = GauntletStrip },
+            ["Fight_2-3_CuckooBarracks"] = new Recipe { Biome = "Clock", Indoor = true, Strip = GauntletStrip },
+            ["Fight_2-3_HourOfThorns"] = new Recipe { Biome = "Clock", Strip = GauntletStrip },
+            ["Fight_2F_BriarPrison"] = new Recipe { Biome = "Crown", Indoor = true, Strip = GauntletStrip },
+            ["Fight_2F_HeartwoodGate"] = new Recipe { Biome = "Crown", Indoor = true, Strip = GauntletStrip },
+            ["Duel_2-2_RoyalCollector"] = new Recipe { Biome = "Frost", Frame = false, BackGround = false, MidNear = 6f },
+            ["SideQuest_TideTrial"] = new Recipe { Biome = "Reef", Indoor = true, Density = 0.75f, Strip = GauntletStrip },
+            ["SideQuest_AuroraTrial"] = new Recipe { Biome = "Frost", BackGround = false, Strip = GauntletStrip },
+            // Chapter 2 boss arenas: their own kits around the hand-built backdrops (lagoon, aurora, great clock, the Heart).
+            ["Arena_2-1_Clawdette"] = new Recipe { Biome = "Reef", Mid = false, BackGround = false, Strip = new[] { "Reef Spire" } },
+            ["Arena_2-2_Rimefang"] = new Recipe { Biome = "Frost", BackGround = false, MidNear = 6f, Strip = new[] { "Pine" } },
+            ["Arena_2-3_TickTock"] = new Recipe { Biome = "Clock", Mid = false, Bg = false, BackGround = false, Strip = new[] { "Creeping Vine" } },
+            ["Arena_2F_WiltKing"] = new Recipe { Biome = "Crown", Bg = false, BackGround = false, MidNear = 10.5f },   // behind the seed beds (z 9)
+            ["SideQuest_MainspringTrial"] = new Recipe { Biome = "Clock", Indoor = true, Strip = GauntletStrip },
         };
 
         public static bool Has(string sceneName) => Recipes.ContainsKey(sceneName);
@@ -178,7 +193,7 @@ namespace BloomBeyond.EditorTools
             if (r.BackGround)
             {
                 float far = r.Indoor ? 9f : 40f;
-                string slot = r.Biome == "Cinder" ? "CIN_Ash" : r.Biome == "Hollow" ? "HOL_Obsidian" : "ENV_Rock";
+                string slot = r.Biome switch { "Cinder" => "CIN_Ash", "Hollow" => "HOL_Obsidian", "Reef" => "REEF_Sand", "Frost" => "FRO_Snow", "Clock" => "CLK_LeafLitter", "Crown" => "CRN_Bark", _ => "ENV_Rock" };
                 var slab = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 slab.name = "Back Ground";
                 Object.DestroyImmediate(slab.GetComponent<Collider>());
@@ -262,6 +277,38 @@ namespace BloomBeyond.EditorTools
         }
 
         // ---------------------------------------------------------------- helpers
+        /// <summary>
+        /// For level builders: places one kit piece by role and index (e.g. "Frost", "Prop", 1 = the second Prop piece),
+        /// a real Blender model instead of a primitive stand-in. Returns null if the kit isn't exported.
+        /// </summary>
+        internal static GameObject PlaceKitPiece(string biome, string role, int index, Transform parent, Vector3 pos, float yaw, float scale, bool shadows = true)
+        {
+            var kit = LoadKit(biome);
+            if (kit == null || !kit.TryGetValue(role, out var list) || list.Count == 0) return null;
+            return PutGo(parent, list[((index % list.Count) + list.Count) % list.Count], pos, yaw, scale, shadows);
+        }
+
+        /// <summary>
+        /// For level builders: one hero prop from Kit_Props by name ("ChestBase", "Tree_Blossom" or just "Blossom"...),
+        /// placed in parent's LOCAL space. Returns null if the kit isn't exported (callers keep their primitive look).
+        /// </summary>
+        internal static GameObject PlaceProp(string name, Transform parent, Vector3 localPos, float localYaw, float scale, bool isStatic = true, bool shadows = true)
+        {
+            var kit = LoadKit("Props");
+            if (kit == null) return null;
+            Piece piece = null;
+            foreach (var list in kit.Values)
+                foreach (Piece p in list)
+                    if (p.Name.EndsWith("_" + name)) { piece = p; break; }
+            if (piece == null) { Debug.LogWarning($"[Bloom Beyond] Kit_Props has no piece '{name}'"); return null; }
+            var go = PutGo(parent, piece, parent != null ? parent.position : Vector3.zero, 0f, 1f, shadows);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = Quaternion.Euler(0f, localYaw, 0f);
+            go.transform.localScale = Vector3.one * scale;
+            if (!isStatic) GameObjectUtility.SetStaticEditorFlags(go, 0);
+            return go;
+        }
+
         private static Piece Pick(Dictionary<string, List<Piece>> kit, string role, System.Random rng)
         {
             var list = kit[role];

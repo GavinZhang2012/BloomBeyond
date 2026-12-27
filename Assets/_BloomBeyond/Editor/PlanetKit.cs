@@ -70,6 +70,81 @@ namespace BloomBeyond.EditorTools
             return disc;
         }
 
+        /// <summary>
+        /// A plank bridge between two points on its deck (deck top = their height + 0.14, clear of the island tops so
+        /// the surfaces never fight). One box collider for walking; planks, side beams, posts and sagging ropes are visual.
+        /// </summary>
+        public static GameObject Bridge(string name, Transform parent, Vector3 from, Vector3 to, float width, Material plank, Material rope)
+        {
+            from.y = to.y = Mathf.Max(from.y, to.y) + 0.14f;
+            Vector3 d = to - from; d.y = 0f;
+            float len = d.magnitude;
+            var root = Empty(name, parent, (from + to) / 2f);
+            root.transform.rotation = Quaternion.LookRotation(d.normalized, Vector3.up);
+            var bc = root.AddComponent<BoxCollider>();
+            bc.center = new Vector3(0f, -0.12f, 0f);
+            bc.size = new Vector3(width, 0.24f, len);
+            Transform t = root.transform;
+            int planks = Mathf.Max(2, Mathf.RoundToInt(len / 0.5f));
+            for (int i = 0; i < planks; i++)
+            {
+                float z = -len / 2f + (i + 0.5f) * len / planks;
+                var p = Prim(PrimitiveType.Cube, "Plank", t, new Vector3(((i * 37) % 5 - 2) * 0.03f, -0.07f, z), new Vector3(width * (0.94f + (i % 3) * 0.03f), 0.12f, len / planks * 0.86f), plank);
+                p.transform.localRotation = Quaternion.Euler(0f, ((i * 53) % 7 - 3) * 0.8f, 0f);
+            }
+            for (int s = -1; s <= 1; s += 2)
+            {
+                Prim(PrimitiveType.Cube, "Beam", t, new Vector3(s * (width / 2f - 0.08f), -0.2f, 0f), new Vector3(0.16f, 0.16f, len + 0.4f), plank);
+                int posts = Mathf.Max(2, Mathf.RoundToInt(len / 3.2f) + 1);
+                Vector3 prevTop = Vector3.zero;
+                for (int k = 0; k < posts; k++)
+                {
+                    float z = -len / 2f + k * len / (posts - 1);
+                    Vector3 basePos = new Vector3(s * (width / 2f + 0.05f), -0.55f, z);
+                    Prim(PrimitiveType.Cylinder, "Post", t, basePos + Vector3.up * 0.75f, new Vector3(0.14f, 0.75f, 0.14f), plank);
+                    Vector3 top = basePos + Vector3.up * 1.45f;
+                    if (k > 0 && rope != null)
+                    {
+                        // Two rope segments per span, sagging 12 cm in the middle.
+                        Vector3 mid = (prevTop + top) / 2f + Vector3.down * 0.12f;
+                        foreach (var (a, b) in new[] { (prevTop, mid), (mid, top) })
+                        {
+                            var r = Prim(PrimitiveType.Cylinder, "Rope", t, (a + b) / 2f, new Vector3(0.05f, Vector3.Distance(a, b) / 2f, 0.05f), rope);
+                            r.transform.localRotation = Quaternion.FromToRotation(Vector3.up, (b - a).normalized);
+                            NoShadow(r);
+                        }
+                    }
+                    prevTop = top;
+                }
+            }
+            return root;
+        }
+
+        /// <summary>A bridge from island A's rim to island B's rim (centres + radii), overlapping each by 'inset'.</summary>
+        public static GameObject BridgeBetween(string name, Transform parent, Vector3 a, float ra, Vector3 b, float rb, float width, Material plank, Material rope, float inset = 1f) =>
+            Bridge(name, parent, IslandLayout.RimToward(a, ra, b, inset), IslandLayout.RimToward(b, rb, a, inset), width, plank, rope);
+
+        /// <summary>A hand-placed hero tree from Kit_Props ("Mangrove", "Blossom", "Charred") with a trunk collider.</summary>
+        public static GameObject Tree(string kind, Transform parent, Vector3 pos, float yaw, float scale = 1f)
+        {
+            var go = EnvironmentDresser.PlaceProp(kind, parent, pos, yaw, scale);
+            if (go == null) return null;
+            go.name = kind + " Tree";
+            var c = go.AddComponent<CapsuleCollider>();
+            c.center = new Vector3(0f, 1.2f, 0f); c.radius = kind == "Mangrove" ? 0.45f : 0.3f; c.height = 2.4f;
+            return go;
+        }
+
+        /// <summary>A hand-placed hero rock from Kit_Props ("Mossy0", "Basalt1", "Marble0"...), solid.</summary>
+        public static GameObject Rock(string kind, Transform parent, Vector3 pos, float yaw, float scale = 1f)
+        {
+            var go = EnvironmentDresser.PlaceProp(kind, parent, pos, yaw, scale);
+            if (go == null) return null;
+            go.name = "Hero Rock";
+            go.AddComponent<MeshCollider>().sharedMesh = go.GetComponent<MeshFilter>().sharedMesh;
+            return go;
+        }
+
         /// <summary>A ramp from 'from' to 'to' (both points on its top surface).</summary>
         public static GameObject Ramp(string name, Transform parent, Vector3 from, Vector3 to, float width, Material mat, float thickness = 0.4f)
         {
@@ -214,6 +289,46 @@ namespace BloomBeyond.EditorTools
             });
         }
 
+        /// <summary>Lines an NPC says once a later level is cleared (e.g. "F": the Chapter 1 finale), and optionally after an even later one.</summary>
+        public static TalkNpc Later(TalkNpc npc, string level, string[] lines, string latest = "", string[] latestLines = null)
+        {
+            var so = new UnityEditor.SerializedObject(npc);
+            Prop(so, "laterLevel").stringValue = level;
+            SetStrings(so, "linesLater", lines);
+            Prop(so, "latestLevel").stringValue = latest;
+            SetStrings(so, "linesLatest", latestLines ?? new string[0]);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return npc;
+        }
+
+        /// <summary>
+        /// Gives a villager a planet-specific palette: hidden marker renderers under its body that the runtime
+        /// villager rig reads (FolkAuto.VillagerStyle), so the same species can look local on every world.
+        /// </summary>
+        public static TalkNpc Tint(TalkNpc npc, string look, Color skin, Color cloth, Color trim)
+        {
+            Transform body = npc.transform.Find("Body");
+            if (body == null) return npc;
+            void Marker(string name, string mat, Color c)
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                go.name = name;
+                Object.DestroyImmediate(go.GetComponent<Collider>());
+                go.transform.SetParent(body, false);
+                go.transform.localScale = Vector3.one * 0.01f;
+                var mr = go.GetComponent<MeshRenderer>();
+                mr.sharedMaterial = Mat("Folk_" + look + "_" + mat, c, 0.3f);
+                mr.enabled = false;
+            }
+            Marker("Tint Skin", "Skin", skin);
+            Marker("Tint Cloth", "Cloth", cloth);
+            Marker("Tint Trim", "Trim", trim);
+            // The placeholder body (seen only for a frame, or if the rig can't be built) takes the skin colour too.
+            foreach (MeshRenderer r in body.GetComponentsInChildren<MeshRenderer>(true))
+                if (r.name == "Body") r.sharedMaterial = Mat("Folk_" + look + "_Skin", skin, 0.3f);
+            return npc;
+        }
+
         public static void SetStrings(UnityEditor.SerializedObject so, string prop, string[] values)
         {
             var list = Prop(so, prop);
@@ -283,10 +398,21 @@ namespace BloomBeyond.EditorTools
             box.isTrigger = true;
             box.center = new Vector3(0f, 1.5f, 0f);
             box.size = new Vector3(3f, 3f, 1.8f);
+            // A crafted archway: stepped plinths, shafts with a capital, a lintel with a cornice and a keystone,
+            // and a stone threshold, around a slowly swirling portal (BloomBeyond/Portal) instead of a flat lit panel.
             for (int s = -1; s <= 1; s += 2)
-                Block("Door Post", root.transform, new Vector3(s * 1.5f, 3.4f, 0f), new Vector3(0.6f, 3.4f, 0.6f), frame);
-            Block("Door Lintel", root.transform, new Vector3(0f, 3.9f, 0f), new Vector3(3.6f, 0.5f, 0.7f), frame);
-            NoShadow(Prim(PrimitiveType.Cube, "Door Glow", root.transform, new Vector3(0f, 1.7f, 0f), new Vector3(2.4f, 3.3f, 0.08f), glow));
+            {
+                Block("Door Plinth", root.transform, new Vector3(s * 1.5f, 0.35f, 0f), new Vector3(0.9f, 0.35f, 0.9f), frame);
+                Block("Door Post", root.transform, new Vector3(s * 1.5f, 3.2f, 0f), new Vector3(0.6f, 2.85f, 0.6f), frame);
+                Block("Door Capital", root.transform, new Vector3(s * 1.5f, 3.45f, 0f), new Vector3(0.82f, 0.25f, 0.82f), frame);
+            }
+            Block("Door Lintel", root.transform, new Vector3(0f, 3.95f, 0f), new Vector3(3.9f, 0.5f, 0.78f), frame);
+            Block("Door Cornice", root.transform, new Vector3(0f, 4.12f, 0f), new Vector3(4.2f, 0.17f, 0.92f), frame);
+            Block("Door Keystone", root.transform, new Vector3(0f, 4.3f, -0.05f), new Vector3(0.6f, 0.75f, 0.9f), frame);
+            Solid(PrimitiveType.Cube, "Door Threshold", root.transform, new Vector3(0f, 0.04f, 0f), new Vector3(2.6f, 0.08f, 1.3f), frame, Vector3.zero);
+            Material portal = Portal(glow);
+            NoShadow(Prim(PrimitiveType.Quad, "Door Glow", root.transform, new Vector3(0f, 1.75f, -0.02f), new Vector3(2.4f, 3.3f, 1f), portal));
+            NoShadow(Rot(Prim(PrimitiveType.Quad, "Door Glow Back", root.transform, new Vector3(0f, 1.75f, 0.02f), new Vector3(2.4f, 3.3f, 1f), portal), 0f, 180f, 0f));
             CreateLight("Door Light", root.transform, new Vector3(0f, 2f, -1f), LightType.Point, new Color(1f, 0.8f, 0.7f), 2f, 6f);
             Label(root.transform, new Vector3(0f, 4.8f, 0f), label, Hud.Coral, 30f);
             return Add<Explore.FightDoor>(root, so =>
@@ -311,6 +437,8 @@ namespace BloomBeyond.EditorTools
             return door;
         }
 
+        private static Material CageIron => Mat("Cage_Iron", new Color(0.17f, 0.18f, 0.22f), 0.55f, null, 0.6f);
+
         /// <summary>A see-through cage of glowing bars around something (a chime, a pedestal, a lantern) until a fight is won.</summary>
         public static GameObject Cage(Transform parent, string name, Vector3 floorCenter, float halfSize, float height, Material bars, string label = null)
         {
@@ -323,10 +451,18 @@ namespace BloomBeyond.EditorTools
                 var col = wall.AddComponent<BoxCollider>();
                 col.center = new Vector3(0f, height / 2f, 0f);
                 col.size = new Vector3(halfSize * 2f + 0.3f, height, 0.3f);
+                // Wrought-iron bars with finials; the planet's glow colour only on the two rails (the "sealed" magic),
+                // so a cage reads as a crafted object instead of a box of neon tubes.
                 int n = Mathf.Max(3, Mathf.RoundToInt(halfSize * 2f / 0.6f));
-                for (int i = 0; i <= n; i++)
-                    NoShadow(Prim(PrimitiveType.Cylinder, "Bar", wall.transform, new Vector3(-halfSize + i * (halfSize * 2f / n), height / 2f, 0f), new Vector3(0.09f, height / 2f, 0.09f), bars));
-                NoShadow(Prim(PrimitiveType.Cube, "Rail", wall.transform, new Vector3(0f, height, 0f), new Vector3(halfSize * 2f + 0.2f, 0.12f, 0.12f), bars));
+                for (int i = 0; i < n; i++)   // (The corner bar belongs to the next wall.)
+                {
+                    float x = -halfSize + i * (halfSize * 2f / n);
+                    Prim(PrimitiveType.Cylinder, "Bar", wall.transform, new Vector3(x, height / 2f, 0f), new Vector3(0.08f, height / 2f, 0.08f), CageIron);
+                    NoShadow(Prim(PrimitiveType.Sphere, "Finial", wall.transform, new Vector3(x, height + 0.16f, 0f), new Vector3(0.15f, 0.22f, 0.15f), CageIron));
+                }
+                NoShadow(Prim(PrimitiveType.Cube, "Rail", wall.transform, new Vector3(0f, height - 0.05f, 0f), new Vector3(halfSize * 2f + 0.16f, 0.1f, 0.1f), bars));
+                NoShadow(Prim(PrimitiveType.Cube, "Rail Low", wall.transform, new Vector3(0f, 0.18f, 0f), new Vector3(halfSize * 2f + 0.16f, 0.08f, 0.08f), bars));
+                Prim(PrimitiveType.Cube, "Rail Iron", wall.transform, new Vector3(0f, height * 0.55f, 0f), new Vector3(halfSize * 2f + 0.1f, 0.07f, 0.12f), CageIron);
             }
             if (label != null) Label(root.transform, Vector3.up * (height + 0.9f), label, Hud.Coral, 18f);
             return root;
@@ -411,12 +547,22 @@ namespace BloomBeyond.EditorTools
             col.center = new Vector3(0f, size * 0.45f, 0f);
             col.radius = size * 0.5f;
             var visual = Empty("Visual", root.transform, Vector3.zero);
-            Material rock = Mat("Cinder_Boulder", new Color(0.4f, 0.28f, 0.24f), 0.2f);
-            Material crack = Glow("Cinder_Crack", new Color(3f, 1f, 0.2f));
-            Prim(PrimitiveType.Sphere, "Rock", visual.transform, new Vector3(0f, size * 0.45f, 0f), new Vector3(size, size * 0.92f, size), rock);
-            for (int i = 0; i < 5; i++)
-                NoShadow(Rot(Prim(PrimitiveType.Cube, "Crack", visual.transform, Quaternion.Euler(0f, i * 72f, 0f) * new Vector3(0f, size * 0.5f, -size * 0.47f),
-                    new Vector3(0.1f, size * 0.55f, 0.06f), crack), 0f, i * 72f, 15f - i * 9f));
+            // The sculpted cracked boulder (Kit_Props); the sphere-and-strips look only as a fallback.
+            GameObject model = EnvironmentDresser.PlaceProp("CrackedBoulder", visual.transform, Vector3.zero, pos.x * 31f + pos.z * 7f, 1f, isStatic: false);
+            if (model != null)
+            {
+                model.name = "Rock";
+                model.transform.localScale = new Vector3(size, size * 1.2f, size);
+            }
+            else
+            {
+                Material rock = Mat("Cinder_Boulder", new Color(0.4f, 0.28f, 0.24f), 0.2f);
+                Material crack = Glow("Cinder_Crack", new Color(3f, 1f, 0.2f));
+                Prim(PrimitiveType.Sphere, "Rock", visual.transform, new Vector3(0f, size * 0.45f, 0f), new Vector3(size, size * 0.92f, size), rock);
+                for (int i = 0; i < 5; i++)
+                    NoShadow(Rot(Prim(PrimitiveType.Cube, "Crack", visual.transform, Quaternion.Euler(0f, i * 72f, 0f) * new Vector3(0f, size * 0.5f, -size * 0.47f),
+                        new Vector3(0.1f, size * 0.55f, 0.06f), crack), 0f, i * 72f, 15f - i * 9f));
+            }
             Add<Breakable>(root, so =>
             {
                 Prop(so, "hits").intValue = 3;

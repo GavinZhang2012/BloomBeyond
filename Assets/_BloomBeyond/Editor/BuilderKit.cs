@@ -127,7 +127,12 @@ namespace BloomBeyond.EditorTools
         {
             if (cache.TryGetValue(name, out Material cached)) return cached;
             Material m = LoadOrCreate(name, lit);
-            m.SetColor("_BaseColor", color);
+            // Natural surfaces (grass, moss, sand, rock, wood...) get a soft tiling variation map, so big areas read as
+            // patchy ground instead of one flat paint colour. The map averages ~0.92, so the colour is lifted to match.
+            bool natural = emission == null && !name.StartsWith("Env_") && NaturalSurface.IsMatch(name);   // (Blender kit meshes carry no UVs)
+            m.SetTexture("_BaseMap", natural ? GroundNoise() : null);
+            m.SetTextureScale("_BaseMap", Vector2.one);
+            m.SetColor("_BaseColor", natural ? new Color(Mathf.Min(1f, color.r * 1.08f), Mathf.Min(1f, color.g * 1.08f), Mathf.Min(1f, color.b * 1.08f), color.a) : color);
             m.SetFloat("_Smoothness", smoothness);
             m.SetFloat("_Metallic", metallic);
             if (emission.HasValue)
@@ -154,6 +159,41 @@ namespace BloomBeyond.EditorTools
             if (cache.TryGetValue(name, out Material cached)) return cached;
             Material m = LoadOrCreate(name, unlit);
             m.SetColor("_BaseColor", hdrColor);
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        /// <summary>
+        /// Stylised water (BloomBeyond/Water): deep colour below, a brighter horizon tint at grazing angles, and drifting
+        /// glint lines. Unlit and opaque: cheap on integrated GPUs. Falls back to Glow if the shader is missing.
+        /// </summary>
+        public static Material Water(string name, Color deep, Color horizon, Color glint, float glintAmount = 0.55f, float rippleScale = 2.2f, float speed = 0.25f)
+        {
+            if (cache.TryGetValue(name, out Material cached)) return cached;
+            Shader sh = Shader.Find("BloomBeyond/Water");
+            if (sh == null) return Glow(name, deep);
+            Material m = LoadOrCreate(name, sh);
+            m.SetColor("_DeepColor", deep);
+            m.SetColor("_HorizonColor", horizon);
+            m.SetColor("_GlintColor", glint);
+            m.SetFloat("_GlintAmount", glintAmount);
+            m.SetFloat("_RippleScale", rippleScale);
+            m.SetFloat("_Speed", speed);
+            EditorUtility.SetDirty(m);
+            return m;
+        }
+
+        /// <summary>A swirling doorway (BloomBeyond/Portal) in the colour of an existing glow material.</summary>
+        public static Material Portal(Material glow)
+        {
+            string name = "Portal_" + (glow != null ? glow.name : "Default");
+            if (cache.TryGetValue(name, out Material cached)) return cached;
+            Shader sh = Shader.Find("BloomBeyond/Portal");
+            if (sh == null) return glow;
+            Color c = glow != null && glow.HasProperty("_BaseColor") ? glow.GetColor("_BaseColor") : new Color(1.2f, 0.9f, 0.6f);
+            Material m = LoadOrCreate(name, sh);
+            m.SetColor("_BaseColor", c);
+            m.SetColor("_CoreColor", new Color(c.r * 0.06f + 0.02f, c.g * 0.06f + 0.02f, c.b * 0.06f + 0.03f));
             EditorUtility.SetDirty(m);
             return m;
         }
@@ -196,6 +236,63 @@ namespace BloomBeyond.EditorTools
             m.renderQueue = (int)RenderQueue.Transparent;
             EditorUtility.SetDirty(m);
             return m;
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex NaturalSurface = new System.Text.RegularExpressions.Regex(
+            @"Grass|Moss|Sand|Dirt|Path|Soil|Mud|Hill|Rock|Stone|Cliff|Basalt|Ash|Boulder|Ground|Floor|Turf|Meadow|Snow|Ice|Frost|Coral|Reef|Bark|Log|Wood|Plank|Stump|Root|Island|Isle|Shore|Bank|Plateau|Marble|Brick|Cobble",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+
+        /// <summary>A soft, tiling grey variation map (patches + speckle), 0.80..1.0. Multiplied into natural surfaces.</summary>
+        private static Texture2D GroundNoise()
+        {
+            string path = $"{Root}/Art/Textures/GroundNoise.png";
+            if (!File.Exists(path))
+            {
+                const int size = 256;
+                var rng = new System.Random(4242);
+                var tex = new Texture2D(size, size, TextureFormat.RGBA32, true);
+                int[] periods = { 4, 8, 16, 32 };
+                float[] weights = { 0.45f, 0.28f, 0.17f, 0.10f };
+                var lattices = new float[periods.Length][,];
+                for (int o = 0; o < periods.Length; o++)
+                {
+                    int p = periods[o];
+                    lattices[o] = new float[p, p];
+                    for (int y = 0; y < p; y++) for (int x = 0; x < p; x++) lattices[o][x, y] = (float)rng.NextDouble();
+                }
+                for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float n = 0f;
+                    for (int o = 0; o < periods.Length; o++)
+                    {
+                        int p = periods[o];
+                        float fx = x * p / (float)size, fy = y * p / (float)size;
+                        int x0 = Mathf.FloorToInt(fx), y0 = Mathf.FloorToInt(fy);
+                        float tx = fx - x0, ty = fy - y0;
+                        tx = tx * tx * (3f - 2f * tx); ty = ty * ty * (3f - 2f * ty);
+                        float[,] L = lattices[o];
+                        float a = L[x0 % p, y0 % p], b = L[(x0 + 1) % p, y0 % p], c = L[x0 % p, (y0 + 1) % p], d = L[(x0 + 1) % p, (y0 + 1) % p];
+                        n += Mathf.Lerp(Mathf.Lerp(a, b, tx), Mathf.Lerp(c, d, tx), ty) * weights[o];
+                    }
+                    n = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.25f, 0.75f, n));
+                    float speck = rng.NextDouble() < 0.06 ? (float)rng.NextDouble() * 0.06f : 0f;
+                    float v = Mathf.Clamp01(0.80f + 0.20f * n - speck);
+                    tex.SetPixel(x, y, new Color(v, v, v, 1f));
+                }
+                File.WriteAllBytes(path, tex.EncodeToPNG());
+                Object.DestroyImmediate(tex);
+                AssetDatabase.ImportAsset(path);
+                if (AssetImporter.GetAtPath(path) is TextureImporter importer)
+                {
+                    importer.wrapMode = TextureWrapMode.Repeat;
+                    importer.sRGBTexture = true;
+                    importer.mipmapEnabled = true;
+                    importer.maxTextureSize = 256;
+                    importer.SaveAndReimport();
+                }
+            }
+            return AssetDatabase.LoadAssetAtPath<Texture2D>(path);
         }
 
         private static Texture2D SoftDot()
@@ -319,6 +416,13 @@ namespace BloomBeyond.EditorTools
             color.saturation.Override(look.Saturation);
             color.contrast.Override(look.Contrast);
             color.postExposure.Override(look.PostExposure);
+
+            // A painterly grade: cool, slightly blue shadows and warm sunlit highlights (soft-light blend, subtle).
+            // Colour grading is baked into URP's LUT, so this costs nothing per pixel on integrated GPUs.
+            var split = profile.Add<SplitToning>(true);
+            split.shadows.Override(new Color(0.44f, 0.5f, 0.6f));
+            split.highlights.Override(new Color(0.6f, 0.55f, 0.46f));
+            split.balance.Override(-10f);
 
             var vignette = profile.Add<Vignette>(true);
             vignette.intensity.Override(look.Vignette);

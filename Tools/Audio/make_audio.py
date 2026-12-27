@@ -11,6 +11,7 @@ Writes Ogg Vorbis files to Assets/_BloomBeyond/Resources/Audio/
     Music/menu_theme.ogg      "Bloom Beyond" - the title screen theme (D major, 96 BPM, seamless loop)
     Music/rocket_theme.ogg    "Starlane" - flying the ship on the galaxy map (E minor, 124 BPM, seamless loop)
     Cutscenes/intro.ogg       the score for cutscene #1 (18 s, timed to intro.mp4)
+    Ambience/amb_<world>.ogg  seamless background loops per world (marsh, cinder, ring, core)
 Change a recipe below and run it again; Unity re-imports the files by itself.
 """
 import os
@@ -1235,10 +1236,144 @@ def make_intro():
     print("intro score done")
 
 
+# ============================================================================ extra sound effects
+# Added later, with their own random seed, so (re)making them never changes any sound above.
+
+
+def s_tell(r, p):
+    """An enemy winding up an attack: a quick bright metallic glint that rises (a "shing!"), so you know to stop mashing."""
+    d = 0.32
+    glint = osc(ramp(1500 * p, 3100 * p, 0.09), d) * env_exp(d, 0.07, 0.003)
+    ring = bell(2600 * p, d, partials=((1, 1.0, 1.0), (2.4, 0.35, 0.5), (4.1, 0.2, 0.3)), tau=0.12)
+    air = fft_filter(noise(0.08, r), lo=4000) * env_exp(0.08, 0.02) * 0.15
+    return reverb(mix((glint * 0.6, 0), (ring * 0.5, N(0.02)), (air, 0)), 0.3, 0.12)
+
+
+def make_extra_sfx():
+    r = np.random.default_rng(91)
+    for i in range(3):
+        save("SFX", f"tell_{i + 1}", finish(s_tell(r, 1.0 + 0.04 * (i - 1)), 0.55))
+    print("extra sfx: tell")
+
+
+# ============================================================================ ambience
+# Seamless background loops for each world (Ambience.cs crossfades them by scene). Everything is built CIRCULARLY:
+# noise is FFT-filtered (which wraps around) and every event that runs past the end wraps to the start, so the loop
+# point is invisible. Stereo: the two sides get their own events, for width.
+
+AMB_LEN = 24.0
+
+
+def place_wrap(dst, src, at):
+    """Adds src into dst at sample 'at', wrapping anything past the end back to the start (seamless loops)."""
+    at = int(at) % len(dst)
+    m = min(len(src), len(dst) - at)
+    dst[at:at + m] += src[:m]
+    if m < len(src):
+        place_wrap(dst, src[m:], 0)
+    return dst
+
+
+def slow_lfo(d, rate, r, depth=1.0):
+    """A smooth random wobble that loops: a few sines at whole-loop frequencies with random phases."""
+    t = T(d)
+    out = np.zeros(len(t))
+    for k in (1, 2, 3, 5):
+        f = round(rate * d * k) / d
+        out += np.sin(2 * np.pi * f * t + r.uniform(0, 2 * np.pi)) / k
+    return 1 + depth * out / 1.8
+
+
+def amb_marsh(r):
+    d = AMB_LEN
+    sides = []
+    for side in range(2):
+        x = np.zeros(N(d))
+        water = fft_filter(r.standard_normal(N(d)), lo=150, hi=900) * 0.05 * slow_lfo(d, 0.15, r, 0.6)   # Lapping water.
+        x += water
+        for _ in range(int(d * 2.2)):                                             # Cricket chirp trains.
+            f = r.uniform(4200, 5200)
+            n = r.integers(3, 6)
+            chirp = np.zeros(N(0.05 * n + 0.05))
+            for k in range(n):
+                place(chirp, osc(f, 0.03) * env_exp(0.03, 0.012, 0.003), N(0.05 * k))
+            place_wrap(x, chirp * r.uniform(0.012, 0.03), r.uniform(0, d) * SR)
+        for _ in range(int(d * 0.35)):                                            # Frog croaks: low pulsed buzz.
+            f = r.uniform(110, 170)
+            dur = r.uniform(0.18, 0.32)
+            t = T(dur)
+            croak = osc(f, dur, "saw") * (0.5 + 0.5 * np.sign(np.sin(2 * np.pi * r.uniform(28, 40) * t)))
+            croak = svf(croak, r.uniform(500, 800), 2.0) * adsr(dur, 0.02, 0.05, 0.8, 0.08)
+            for rep in range(r.integers(1, 3)):
+                place_wrap(x, croak * r.uniform(0.05, 0.1), (r.uniform(0, d) + rep * (dur + 0.12)) * SR)
+        for _ in range(int(d * 0.6)):                                             # Drips / plops.
+            place_wrap(x, osc(glide(r.uniform(900, 1400), 300, 0.08), 0.08) * env_exp(0.08, 0.02) * 0.04, r.uniform(0, d) * SR)
+        sides.append(x)
+    return sides
+
+
+def amb_cinder(r):
+    d = AMB_LEN
+    sides = []
+    for side in range(2):
+        x = fft_filter(r.standard_normal(N(d)), hi=110) * 0.5 * slow_lfo(d, 0.08, r, 0.5)   # Deep rumble.
+        x += fft_filter(r.standard_normal(N(d)), lo=300, hi=1200) * 0.018 * slow_lfo(d, 0.12, r, 0.8)   # Hot wind.
+        for _ in range(int(d * 1.6)):                                             # Lava blubs.
+            dur = r.uniform(0.08, 0.18)
+            blub = osc(glide(r.uniform(160, 260), r.uniform(60, 90), dur), dur) * env_exp(dur, dur * 0.4, 0.004)
+            place_wrap(x, blub * r.uniform(0.05, 0.12), r.uniform(0, d) * SR)
+        for _ in range(int(d * 9)):                                               # Ember crackle.
+            click = fft_filter(r.standard_normal(N(0.006)), lo=2500) * env_exp(0.006, 0.0015, 0.0005)
+            place_wrap(x, click * r.uniform(0.02, 0.07), r.uniform(0, d) * SR)
+        sides.append(x)
+    return sides
+
+
+def amb_ring(r):
+    d = AMB_LEN
+    notes = [79, 81, 84, 86, 88, 91, 93]                                          # A soft pentatonic for the chimes.
+    sides = []
+    for side in range(2):
+        gust = slow_lfo(d, 0.1, r, 0.9)
+        wind = svf(r.standard_normal(N(d)), 700, 0.9) * 0.05 + fft_filter(r.standard_normal(N(d)), lo=1800, hi=4500) * 0.012
+        x = wind * np.clip(gust, 0.15, None)
+        for _ in range(int(d * 0.45)):                                            # Distant wind chimes.
+            ch = bell(mtof(notes[r.integers(len(notes))]), 2.5, tau=0.9) * 0.05
+            place_wrap(x, ch, r.uniform(0, d) * SR)
+        sides.append(x)
+    return sides
+
+
+def amb_core(r):
+    d = AMB_LEN
+    t = T(d)
+    sides = []
+    for side in range(2):
+        drone = sum(a * np.sin(2 * np.pi * (round(f * d) / d) * t) for f, a in ((55, 0.5), (55.25 + side * 0.25, 0.4), (82.5, 0.25), (110, 0.12)))
+        x = drone * 0.12 * slow_lfo(d, 0.05, r, 0.3)
+        x += fft_filter(r.standard_normal(N(d)), lo=200, hi=700) * 0.012          # Cavern air.
+        for _ in range(int(d * 0.5)):                                             # Crystal shimmer.
+            f = mtof(r.choice([88, 91, 95, 98, 100]))
+            place_wrap(x, bell(f, 3.0, tau=1.2) * 0.022, r.uniform(0, d) * SR)
+        sides.append(x)
+    return sides
+
+
+def make_ambience():
+    r = np.random.default_rng(77)   # Its own seed: regenerating these never changes any other sound.
+    for name, fn in (("marsh", amb_marsh), ("cinder", amb_cinder), ("ring", amb_ring), ("core", amb_core)):
+        left, right = fn(r)
+        peak = max(np.abs(left).max(), np.abs(right).max())
+        save("Ambience", f"amb_{name}", (left * 0.6 / peak, right * 0.6 / peak), stereo=True, quality=4)
+        print("ambience", name)
+
+
 if __name__ == "__main__":
-    only = sys.argv[2:] or ["sfx", "menu", "rocket", "intro", "islands"]
+    only = sys.argv[2:] or ["sfx", "menu", "rocket", "intro", "islands", "ambience"]
     if "sfx" in only:
         make_sfx()
+    if "sfx" in only or "extra" in only:
+        make_extra_sfx()
     if "menu" in only:
         make_menu_theme()
     if "rocket" in only:
@@ -1253,4 +1388,6 @@ if __name__ == "__main__":
         make_ring_theme()
     if "islands" in only or "core" in only:
         make_core_theme()
+    if "ambience" in only:
+        make_ambience()
     os.rmdir(TMP)

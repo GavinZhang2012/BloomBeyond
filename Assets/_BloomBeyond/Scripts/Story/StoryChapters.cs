@@ -340,6 +340,9 @@ namespace BloomBeyond.Story
                     Page2("ch2_coralume", "ch_village", P2("ch2_clawdette", "toadguard", "CAPTAIN CLAWDETTE", "Terror of the Tides", 0, false, Ember), "FIND THE PEARLS!", "3 MOON PEARLS",
                         "The pirates scattered the pearls across the atoll. One even sits in their bilge-cave, behind their toughest crew.",
                         "Find all three, and the Queen will part the tide to Clawdette's wrecked flagship."),
+                    Page2("ch2_coralume", "ch_village", P2("ch2_grogg", "toadguard", "KING GROGG", "The Royal Collector", 1, true, Ember), "HE'S BACK!", "THE TOAD RETURNS",
+                        "Then a croak rolled across the lagoon. A very familiar croak. The Marsh-Toad Bandit, King Grogg, now in a crown of thorns.",
+                        "\"Royal Collector to the Wilt King,\" he grins. \"Every light in the Reach pays a toll. And YOU, sprout, owe me lanterns.\""),
                 };
 
                 case "seed_1": return new[]
@@ -348,6 +351,9 @@ namespace BloomBeyond.Story
                     Page2("ch2_seed", "ch_galaxy", P2("ch2_corvus", "corvus", "CORVUS", "An Uneasy Ally", 1, true, Gold), "+1 HEART!", "VERDANT SEEDS GROW YOU",
                         "The first Verdant Seed hums in the Botanist's hands, then sinks in like warm sunlight.",
                         "\"Keep them close,\" Corvus says over the radio. \"Every seed you carry makes you harder to wilt.\""),
+                    Page2("ch2_seed", "ch_galaxy", P2("ch2_corvus", "corvus", "CORVUS", "Worried", 0, false, Gold), null, null,
+                        "\"Grogg, working for a king? That toad never worked for anyone.\" A long pause on the radio.",
+                        "\"Unless somebody promised him more than lanterns. Watch your back, sprout. I'll watch the sky.\""),
                 };
 
                 case "planet_2-2": return new[]
@@ -359,6 +365,9 @@ namespace BloomBeyond.Story
                     Page2("ch2_frostveil", "ch_crowarena", P2("ch2_rimefang", "crow", "RIMEFANG", "The Frost Wolf", 0, false, Frost), "BREAK THE ICE!", "SMASH 3 ICE PRISONS",
                         "RIMEFANG, the Wilt King's frost wolf, froze them so their light can't reach the sky.",
                         "Smash the ice prisons (E) and free the moths. Then follow the howling to the wolf's den."),
+                    Page2("ch2_frostveil", "ch_ring", P2("ch2_grogg", "toadguard", "KING GROGG", "Collecting the Toll", 1, true, Ember), "A REMATCH!", "THE ROYAL COLLECTOR",
+                        "And on the western floe, guarding the first ice prison like a toll booth, sits King Grogg himself.",
+                        "\"Last time you got lucky, sprout. This time I've got a KING behind me.\""),
                 };
 
                 case "seed_2": return new[]
@@ -367,6 +376,9 @@ namespace BloomBeyond.Story
                     Page2("ch2_seed", "slide5_title", P2("ch2_sprout", "botanist", "THE BOTANIST", "Rooted and Ready", 0, true, Mint), null, null,
                         "Two seeds now, and two new hearts. The Snow Moths' lamps light up the whole sky over Frostveil.",
                         "Lumen stays behind to rebuild with her people. \"Go,\" she says. \"Clockwood needs you more than we do.\""),
+                    Page2("ch2_seed", "slide5_title", P2("ch2_grogg", "toadguard", "KING GROGG", "Beaten Twice", 1, true, Ember), null, null,
+                        "Grogg limped away across the ice, muttering. \"The King promised me every light in two sectors. Two!\"",
+                        "\"...He never said what happens to the places that go DARK.\" For the first time, the toad looked back."),
                 };
 
                 case "planet_2-3": return new[]
@@ -378,6 +390,9 @@ namespace BloomBeyond.Story
                     Page2("ch2_clockwood", "ch_forge", P2("ch2_ticktock", "brakka", "TICK-TOCK", "The Clockwork Mantis", 0, false, Brass), "RING THE BELLS!", "3 GREAT CLOCK BELLS",
                         "The Wilt King's clockwork mantis, TICK-TOCK, cut the bell ropes and caged the great clocks.",
                         "Ring the three clock bells (E) to restart time. Then the mantis has nowhere left to hide."),
+                    Page2("ch2_clockwood", "ch_forge", P2("ch2_cogsworth", "obsidian", "MASTER COGSWORTH", "Keeper of a Secret", 0, false, Brass), "THE TRUTH", "WHO IS THE WILT KING?",
+                        "\"He was the Reach's Head Gardener, once. My oldest friend. I built him a crown of clockwork that counted the Heart's years.\"",
+                        "\"One day it told him the Heart was growing old. He stopped sleeping. Then he stopped sharing. Then he stopped being HIM.\""),
                 };
 
                 case "seed_3": return new[]
@@ -386,14 +401,17 @@ namespace BloomBeyond.Story
                     Page2("ch2_crown", "ch_hollowcore", P2("ch2_corvus", "corvus", "CORVUS", "Waiting at the Crown", 1, true, Gold), "TO THE CROWN!", "PLANT THE SEEDS",
                         "Three Verdant Seeds. The Withered Crown's bark cracks open, and a path winds into the world-tree.",
                         "\"I'll be at the roots,\" Corvus says. \"Last time I stood against you. This time I stand beside you.\""),
+                    Page2("ch2_crown", "ch_barracks", P2("ch2_grogg", "toadguard", "A CROAKY VOICE", "On Corvus's Radio", 0, false, Ember), "CORVUS!", "TAKEN",
+                        "Then the radio screeches. Thorns. A struggle. Silence. And a new voice, low and croaky, on Corvus's channel:",
+                        "\"The King's got your bird, sprout. Briar Prison, under the Crown. ...You didn't hear it from me.\""),
                 };
 
                 case "planet_2F": return new[]
                 {
                     Card2("ch2_crown", "ch_hollowcore", "CHAPTER 2 FINALE", "THE WITHERED CROWN", new Vector2(0f, 0.2f)),
-                    Page2("ch2_crown", "ch_hollowcore", P2("ch2_corvus", "corvus", "CORVUS", "Beside You This Time", 0, true, Gold), null, null,
-                        "Inside the world-tree, the air smells of dry leaves. Three root-beds wait for the seeds, wrapped in thorny vines.",
-                        "\"His Thorn Guard feeds the vines,\" Corvus says. \"Break through them, and the beds open.\""),
+                    Page2("ch2_crown", "ch_hollowcore", P2("ch2_grogg", "toadguard", "KING GROGG", "Changing Sides?", 0, true, Ember), null, null,
+                        "Inside the world-tree, the air smells of dry leaves. Three root-beds, wrapped in thorny vines. Corvus is nowhere. Just one dark feather.",
+                        "And by the ship, hat in his hands, waits King Grogg. \"Don't look at me like that. I came to HELP. ...Probably.\""),
                     Page2("ch2_crown", "ch_barracks", P2("ch2_wiltking", "warden", "THE WILT KING", "Waiting in the Crown", 0, false, Leaf), "BEWARE!", "THE WILT KING",
                         "Plant all three seeds, and the heartwood door will open.",
                         "Behind it, the WILT KING tends the last of the Evergreen Heart's light, and he won't share it."),

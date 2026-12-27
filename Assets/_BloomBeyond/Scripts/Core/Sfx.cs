@@ -8,6 +8,7 @@ namespace BloomBeyond.Core
         Jump, Land, Swing, Hit, Hurt, Reflect, BossHit, Stun, Spit, Dash, Coin, Victory, Defeat, Confirm, Error,
         Clank, Break, Shard, Chime, Gate, Talk, Select, Roar, Wave, Rumble, Pickup,
         Footstep, KiBlast, Beam, Explosion, Splash, Hover, Warp, Whoosh, PowerUp, Bounce, Heal,
+        Tell,   // An enemy winding up an attack (a bright "shing!"): time to stop mashing and get ready.
     }
 
     /// <summary>
@@ -143,6 +144,7 @@ namespace BloomBeyond.Core
                 case SfxType.Wave:    return Tones(type, 0.6f, (523f, 0.08f), (659f, 0.08f), (392f, 0.2f));
                 case SfxType.Rumble:  return Tones(type, 0.8f, (60f, 0.1f), (55f, 0.1f), (65f, 0.1f), (50f, 0.2f));
                 case SfxType.Pickup:  return Tones(type, 0.6f, (659f, 0.06f), (880f, 0.06f), (1175f, 0.2f));
+                case SfxType.Tell:    return Tones(type, 0.5f, (1568f, 0.03f), (2637f, 0.08f));   // A quick rising glint.
                 default:              return Tones(type, 0.5f, (196f, 0.12f), (165f, 0.16f));   // Error: soft "bonk"
             }
         }

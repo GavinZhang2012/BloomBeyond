@@ -27,31 +27,40 @@ namespace BloomBeyond.EditorTools
         // Helpers
         // =====================================================================
 
-        private static GameObject Spot(string name, Transform parent, Vector3 pos, float yaw = 0f) => Empty(name, parent, pos, yaw);
+        internal static GameObject Spot(string name, Transform parent, Vector3 pos, float yaw = 0f) => Empty(name, parent, pos, yaw);
 
-        private static void Critter(Transform p, Vector3 pos, ExploreCritter.Kind kind, int hp = 3, int coins = 2) =>
+        internal static void Critter(Transform p, Vector3 pos, ExploreCritter.Kind kind, int hp = 3, int coins = 2) =>
             Spot("Critter: " + kind, p, pos).AddComponent<ExploreCritter>().Setup(kind, hp, coins);
 
-        private static TreasureChest Chest(Transform p, Vector3 pos, float yaw, string id, int coins, bool locked = false, string hint = null, string label = "Treasure chest")
+        internal static TreasureChest Chest(Transform p, Vector3 pos, float yaw, string id, int coins, bool locked = false, string hint = null, string label = "Treasure chest")
         {
             var c = Spot("Chest: " + id, p, pos, yaw).AddComponent<TreasureChest>();
             c.Setup(id, coins, locked, hint, label);
+            // The modeled chest (Kit_Props): the component swings "Model/Lid" open instead of building primitives.
+            var model = Empty("Model", c.transform, Vector3.zero).transform;
+            if (EnvironmentDresser.PlaceProp("ChestBase", model, Vector3.zero, 0f, 1f) is GameObject cb) cb.name = "Base";
+            if (EnvironmentDresser.PlaceProp("ChestLid", model, new Vector3(0f, 0.6f, -0.375f), 0f, 1f, isStatic: false) is GameObject cl) cl.name = "Lid";
+            else Object.DestroyImmediate(model.gameObject);
             return c;
         }
 
-        private static void Lore(Transform p, Vector3 pos, float yaw, string title, Color color, params string[] lines) =>
-            Spot("Lore: " + title, p, pos, yaw).AddComponent<LoreStone>().Setup(title, lines, color);
+        internal static void Lore(Transform p, Vector3 pos, float yaw, string title, Color color, params string[] lines)
+        {
+            var s = Spot("Lore: " + title, p, pos, yaw);
+            s.AddComponent<LoreStone>().Setup(title, lines, color);
+            if (EnvironmentDresser.PlaceProp("LoreTablet", s.transform, Vector3.zero, 0f, 1f) is GameObject m) m.name = "Model";
+        }
 
-        private static void Pad(Transform p, Vector3 pos, float up, Color color, Vector3 push = default) =>
+        internal static void Pad(Transform p, Vector3 pos, float up, Color color, Vector3 push = default) =>
             Spot("Launch Pad", p, pos).AddComponent<LaunchPad>().Setup(up, push, color);
 
-        private static void Mover(Transform p, string name, Vector3 top, Vector3 size, Material mat, Vector3 travel, float seconds) =>
+        internal static void Mover(Transform p, string name, Vector3 top, Vector3 size, Material mat, Vector3 travel, float seconds) =>
             P.Block(name, p, top, size, mat).AddComponent<MovingPlatform>().Setup(travel, seconds);
 
-        private static void Rings(Transform p, Vector3 start, float yaw, string id, string title, float limit, int coins, Color color, params Vector3[] rings) =>
+        internal static void Rings(Transform p, Vector3 start, float yaw, string id, string title, float limit, int coins, Color color, params Vector3[] rings) =>
             Spot("Ring Course: " + title, p, start, yaw).AddComponent<RingCourse>().Setup(rings, limit, coins, id, title, color);
 
-        private static void Runes(Transform p, Vector3[] at, string[] glyphs, Color[] colors, int[] order, TreasureChest vault, string id)
+        internal static void Runes(Transform p, Vector3[] at, string[] glyphs, Color[] colors, int[] order, TreasureChest vault, string id)
         {
             var root = Spot("Rune Puzzle", p, at[0]);
             var stones = new RuneStone[at.Length];
@@ -59,11 +68,12 @@ namespace BloomBeyond.EditorTools
             {
                 stones[i] = Spot("Rune Stone: " + glyphs[i], p, at[i], 180f).AddComponent<RuneStone>();
                 stones[i].Setup(glyphs[i], colors[i]);
+                if (EnvironmentDresser.PlaceProp("RuneMonolith", stones[i].transform, Vector3.zero, 0f, 1f) is GameObject m) m.name = "Model";
             }
             root.AddComponent<RunePuzzle>().Setup(stones, order, vault, id);
         }
 
-        private static void Targets(Transform p, string id, string title, int coins, params Vector3[] at)
+        internal static void Targets(Transform p, string id, string title, int coins, params Vector3[] at)
         {
             var root = Spot("Target Range: " + title, p, at[0]);
             var t = new KiTarget[at.Length];
@@ -71,15 +81,15 @@ namespace BloomBeyond.EditorTools
             root.AddComponent<TargetRange>().Setup(t, coins, id, title);
         }
 
-        private static void Quest(Transform p, Vector3 pos, float yaw, string who, FolkLook look, Color color, QuestGiver.Mode mode, string id, int count,
+        internal static void Quest(Transform p, Vector3 pos, float yaw, string who, FolkLook look, Color color, QuestGiver.Mode mode, string id, int count,
                                   ExploreCritter.Kind kind, int coins, string[] ask, string progress, string[] thanks, string[] after) =>
             Spot("Quest: " + who, p, pos, yaw).AddComponent<QuestGiver>().Setup(who, look, color, mode, id, count, kind, coins, ask, progress, thanks, after);
 
-        private static void Item(Transform p, Vector3 pos, string quest, int i, Color c, string name) =>
+        internal static void Item(Transform p, Vector3 pos, string quest, int i, Color c, string name) =>
             Spot("Quest Item: " + name, p, pos).AddComponent<QuestItem>().Setup(quest, i, c, name);
 
-        private static readonly string[] Glyphs4 = { "Sun", "Moon", "Star", "Leaf" };
-        private static readonly Color[] RuneColors = { new Color(3f, 2.2f, 0.5f), new Color(1.6f, 1.8f, 3f), new Color(3f, 3f, 3f), new Color(0.8f, 3f, 1.2f) };
+        internal static readonly string[] Glyphs4 = { "Sun", "Moon", "Star", "Leaf" };
+        internal static readonly Color[] RuneColors = { new Color(3f, 2.2f, 0.5f), new Color(1.6f, 1.8f, 3f), new Color(3f, 3f, 3f), new Color(0.8f, 3f, 1.2f) };
 
         // =====================================================================
         // 1-1 GLIMMERMARSH: FIREFLY FEN (east of the landing isle)
@@ -149,18 +159,15 @@ namespace BloomBeyond.EditorTools
             P.Island("Fen Isle", x, new Vector3(20f, 0f, -5f), 7f, moss, mud);
             P.Island("Totem Isle", x, new Vector3(31f, 0f, -14f), 5f, moss, mud);
             P.Island("Pond Isle", x, new Vector3(31f, 0f, 5f), 4.5f, moss, mud);
-            P.Block("Fen Boardwalk", x, new Vector3(11f, 0f, -4f), new Vector3(5.5f, 0.5f, 2.4f), wood);
-            P.Block("Pond Boardwalk", x, new Vector3(26.4f, 0f, 0.85f), new Vector3(2.4f, 0.5f, 5.4f), wood, 47.7f);
+            // (The bridges to the Fen and Pond isles are laid by PlanetBuilders once the islands are spread out.)
             Mover(x, "Lily Raft", new Vector3(25.2f, 0f, -9.6f), new Vector3(2.6f, 0.4f, 2.6f), pad, new Vector3(3.2f, 0f, -2.6f), 3f);
-            P.CoinLine(x, new Vector3(9f, 0.8f, -4f), new Vector3(13f, 0.8f, -4.5f), 3);
             P.CoinRing(x, new Vector3(20f, 0.8f, -5f), 3f, 6);
-            for (int i = 0; i < 6; i++)   // Giant glowing mushrooms.
-            {
-                float a = i * 1.05f;
-                Vector3 m = new Vector3(20f + Mathf.Cos(a) * 5.4f, 0f, -5f + Mathf.Sin(a) * 5.4f);
-                P.Solid(PrimitiveType.Cylinder, "Fen Stalk", x, m + Vector3.up * 0.9f, new Vector3(0.3f, 0.9f, 0.3f), Mat("Marsh_GiantStalk", new Color(0.55f, 0.62f, 0.6f), 0.2f));
-                NoShadow(Prim(PrimitiveType.Sphere, "Fen Cap", x, m + Vector3.up * 1.9f, new Vector3(1.5f, 0.5f, 1.5f), capMint));
-            }
+            // A pair of mangroves and a boulder at the fen's edge, instead of a ring of plain mushroom sticks.
+            P.Tree("Mangrove", x, new Vector3(21.5f, 0f, 1.6f), 140f, 0.8f);
+            P.Tree("Mangrove", x, new Vector3(17.4f, 0f, -11.4f), 20f, 0.7f);
+            P.Rock("Mossy2", x, new Vector3(13.6f, 0f, -7.6f), 70f, 0.7f);
+            P.Tree("Mangrove", x, new Vector3(34.4f, 0f, -16.8f), 260f, 0.6f);
+            P.Rock("Mossy0", x, new Vector3(28.6f, 0f, 6.4f), 300f, 0.6f);
             Particles("Fireflies", x, new Vector3(24f, 1.5f, -4f), ParticleGlow("FX_Firefly", new Color(2.4f, 2.6f, 0.8f)), new Vector3(18f, 2f, 18f), 12f, 4f, 0.08f, 0.2f, true);
             CreateLight("Fen Glow", x, new Vector3(20f, 3f, -5f), LightType.Point, new Color(0.5f, 1f, 0.7f), 2.5f, 14f);
 
@@ -457,8 +464,9 @@ namespace BloomBeyond.EditorTools
             Rings(w, new Vector3(-3f, 0f, -6.5f), 90f, "1-3:rings:slalom", "Cloud Slalom", 24f, 15, sky,
                   new Vector3(2f, 1.6f, -6.5f), new Vector3(6.5f, 1.6f, -3f), new Vector3(7f, 2.2f, 2.5f), new Vector3(3f, 1.6f, 6.5f),
                   new Vector3(-3f, 1.6f, 6.5f), new Vector3(-6.5f, 2.2f, 2f), new Vector3(-6.5f, 1.6f, -3f));
+            // On the Range Islet (PlanetBuilders), mounted on posts round its rim.
             Targets(w, "1-3:targets:sky", "Sky target range", 12,
-                    new Vector3(-6f, 5f, -12f), new Vector3(0f, 6f, -14f), new Vector3(6f, 5f, -12f), new Vector3(-10f, 7f, 8f), new Vector3(10f, 7f, 8f));
+                    new Vector3(9f, 4.2f, 12.2f), new Vector3(10.8f, 4.8f, 10.6f), new Vector3(13.2f, 4.4f, 11f), new Vector3(13.9f, 4f, 13.9f), new Vector3(9.4f, 4.6f, 15.6f));
 
             // Lore and chests.
             Lore(w, new Vector3(-6.5f, 0f, -1.5f), 90f, "The Whisper-Ring", Gold,

@@ -36,6 +36,23 @@ namespace BloomBeyond.EditorTools
             Material calm = Glow("Crab_PearlCalm", new Color(0.8f, 1.8f, 2.4f));
             Material angry = Glow("Crab_PearlAngry", new Color(3f, 1f, 0.6f));
 
+            // The sculpted crab (Blender: Kit_Reef "Boss" Clawdette); only the three mood pearls stay primitives,
+            // set on the shell's back surface (ray-cast in Blender).
+            GameObject sculpt = EnvironmentDresser.PlaceKitPiece("Reef", "Boss", 0, p, p.position, 0f, 1f);
+            if (sculpt != null)
+            {
+                UnityEditor.GameObjectUtility.SetStaticEditorFlags(sculpt, 0);   // It moves with the boss: never batched.
+                sculpt.name = "Clawdette (sculpt)";
+                sculpt.transform.localPosition = Vector3.zero;
+                sculpt.transform.localRotation = Quaternion.identity;
+                sculpt.transform.localScale = Vector3.one;
+                var moodS = new List<Renderer>();
+                Vector3[] pearls = { new Vector3(-0.45f, 1.0f, -1.47f), new Vector3(0f, 1.35f, -1.51f), new Vector3(0.45f, 1.0f, -1.39f) };
+                foreach (Vector3 pp in pearls)
+                    moodS.Add(R(NoShadow(Prim(PrimitiveType.Sphere, "Shell Pearl", p, pp, Vector3.one * 0.26f, calm))));
+                return new BossParts { Mood = moodS.ToArray(), Calm = calm, Angry = angry };
+            }
+
             // The spiral shell: shrinking spheres winding up behind her.
             for (int i = 0; i < 6; i++)
             {
@@ -83,6 +100,25 @@ namespace BloomBeyond.EditorTools
             Material calm = Glow("Wolf_IceCalm", new Color(0.8f, 1.6f, 3f));
             Material angry = Glow("Wolf_IceAngry", new Color(2.2f, 2.8f, 3.4f));
 
+            // The sculpted wolf (Blender: Kit_Frost "Boss" Rimefang); the glowing eyes and ice mane stay primitives
+            // so his anger still flares them.
+            GameObject sculpt = EnvironmentDresser.PlaceKitPiece("Frost", "Boss", 0, p, p.position, 0f, 1f);
+            if (sculpt != null)
+            {
+                UnityEditor.GameObjectUtility.SetStaticEditorFlags(sculpt, 0);   // It moves with the boss: never batched.
+                sculpt.name = "Rimefang (sculpt)";
+                sculpt.transform.localPosition = Vector3.zero;
+                sculpt.transform.localRotation = Quaternion.identity;
+                sculpt.transform.localScale = Vector3.one;
+                var moodS = new List<Renderer>();
+                for (int s = -1; s <= 1; s += 2)
+                    moodS.Add(R(NoShadow(Prim(PrimitiveType.Sphere, "Eye", p, new Vector3(s * 0.2f, 1.85f, 1.5f), new Vector3(0.14f, 0.1f, 0.08f), calm))));
+                for (int i = 0; i < 7; i++)
+                    moodS.Add(R(NoShadow(Rot(Prim(PrimitiveType.Cube, "Ice Crystal", p, new Vector3(0f, 1.48f + Mathf.Sin(i * 0.7f) * 0.1f, 0.75f - i * 0.27f),
+                        new Vector3(0.16f, 0.55f - i * 0.04f, 0.16f), calm), -30f, 45f, 0f))));
+                return new BossParts { Mood = moodS.ToArray(), Calm = calm, Angry = angry };
+            }
+
             Prim(PrimitiveType.Capsule, "Torso", p, new Vector3(0f, 0.95f, -0.1f), new Vector3(1.05f, 0.95f, 1.05f), fur);
             Rot(p.GetChild(p.childCount - 1).gameObject, 90f, 0f, 0f);
             Prim(PrimitiveType.Sphere, "Chest", p, new Vector3(0f, 1.05f, 0.75f), new Vector3(1.0f, 1.05f, 0.9f), fur);
@@ -118,6 +154,24 @@ namespace BloomBeyond.EditorTools
             Material wing = Glow("Mantis_Wing", new Color(0.9f, 1.3f, 1.5f));
             Material calm = Glow("Mantis_EyeCalm", new Color(0.6f, 2.4f, 1.4f));
             Material angry = Glow("Mantis_EyeAngry", new Color(3.2f, 0.8f, 0.4f));
+
+            // The sculpted mantis (Blender: Kit_Clock "Boss" TickTock); the glowing eyes and glassy wings stay primitives.
+            GameObject sculpt = EnvironmentDresser.PlaceKitPiece("Clock", "Boss", 0, p, p.position, 0f, 1f);
+            if (sculpt != null)
+            {
+                UnityEditor.GameObjectUtility.SetStaticEditorFlags(sculpt, 0);   // It moves with the boss: never batched.
+                sculpt.name = "Tick-Tock (sculpt)";
+                sculpt.transform.localPosition = Vector3.zero;
+                sculpt.transform.localRotation = Quaternion.identity;
+                sculpt.transform.localScale = Vector3.one;
+                var moodS = new List<Renderer>();
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    moodS.Add(R(NoShadow(Prim(PrimitiveType.Sphere, "Eye", p, new Vector3(s * 0.27f, 2.02f, 0.62f), new Vector3(0.24f, 0.28f, 0.22f), calm))));
+                    NoShadow(Rot(Prim(PrimitiveType.Sphere, "Wing", p, new Vector3(s * 0.5f, 1.35f, -0.55f), new Vector3(0.5f, 0.05f, 1.4f), wing), 10f, s * 15f, s * 25f));
+                }
+                return new BossParts { Mood = moodS.ToArray(), Calm = calm, Angry = angry };
+            }
 
             Rot(Prim(PrimitiveType.Capsule, "Abdomen", p, new Vector3(0f, 0.7f, -0.7f), new Vector3(0.7f, 0.85f, 0.7f), brass), 70f, 0f, 0f);
             Rot(Prim(PrimitiveType.Capsule, "Thorax", p, new Vector3(0f, 1.25f, 0.15f), new Vector3(0.45f, 0.6f, 0.45f), copper), -20f, 0f, 0f);
@@ -164,7 +218,25 @@ namespace BloomBeyond.EditorTools
             Material calm = Glow("Wilt_HeartCalm", new Color(1.2f, 2.6f, 0.8f));
             Material angry = Glow("Wilt_HeartAngry", new Color(3f, 1.2f, 0.4f));
 
-            // The robe: stacked, widening cylinders (it floats, so no feet).
+            // The sculpted body (Blender: Kit_Crown "Boss" WiltKing): tattered robe, root ribcage, bark mask, thorn
+            // pauldrons, root arms with claw twigs, antler crown. Only the glowing mood parts stay primitives, sitting in
+            // the ribcage and the eye sockets the model leaves for them.
+            GameObject sculpt = EnvironmentDresser.PlaceKitPiece("Crown", "Boss", 0, p, p.position, 0f, 1f);
+            if (sculpt != null)
+            {
+                UnityEditor.GameObjectUtility.SetStaticEditorFlags(sculpt, 0);   // It moves with the boss: never batched.
+                sculpt.name = "Wilt King (sculpt)";
+                sculpt.transform.localPosition = Vector3.zero;
+                sculpt.transform.localRotation = Quaternion.identity;
+                sculpt.transform.localScale = Vector3.one;
+                var moodS = new List<Renderer>();
+                moodS.Add(R(NoShadow(Prim(PrimitiveType.Sphere, "Stolen Heart-Light", p, new Vector3(0f, 1.95f, 0.45f), Vector3.one * 0.35f, calm))));
+                for (int s = -1; s <= 1; s += 2)
+                    moodS.Add(R(NoShadow(Prim(PrimitiveType.Sphere, "Eye", p, new Vector3(s * 0.15f, 2.68f, 0.42f), new Vector3(0.12f, 0.08f, 0.06f), calm))));
+                return new BossParts { Mood = moodS.ToArray(), Calm = calm, Angry = angry };
+            }
+
+            // Fallback (no kit): the robe as stacked, widening cylinders (it floats, so no feet).
             for (int i = 0; i < 4; i++)
                 Prim(PrimitiveType.Cylinder, "Robe", p, new Vector3(0f, 0.3f + i * 0.4f, 0f), new Vector3(1.6f - i * 0.25f, 0.22f, 1.4f - i * 0.22f), i % 2 == 0 ? robe : robeTrim);
             Prim(PrimitiveType.Sphere, "Chest", p, new Vector3(0f, 1.9f, 0.05f), new Vector3(1.0f, 0.9f, 0.8f), bark);

@@ -68,7 +68,7 @@ namespace BloomBeyond.EditorTools
             },
             ["Planet_1-2_Cinder4"] = new WorldRecipe
             {
-                Biome = "Cinder", Platforms = "Floor|Plateau|Obsidian Isle", Walls = "Canyon Wall|Canyon Neck|Back Wall|End Wall|Crater (Back|Front|Rim|Passage)|Maze Wall",
+                Biome = "Cinder", Platforms = "Floor|Plateau|Obsidian Isle|Pit Arena", Walls = "Canyon Wall|Canyon Neck|Back Wall|End Wall|Crater (Back|Front|Rim|Passage)",
                 Beyond = "None", SkylineY = -2f, SkylineScale = 1.6f, CoverEvery = 3, Scatter = 1.2f, WallFrom = "Env_Cin_Basalt", WallTo = "CIN_Cliff",
             },
             ["Planet_1-3_WhisperRing"] = new WorldRecipe
@@ -80,22 +80,24 @@ namespace BloomBeyond.EditorTools
                 Biome = "Hollow", Platforms = "Chamber Floor|Obsidian Isle|Beyond the Door", Walls = "Crystal Wall|Back of the Passage",
                 Beyond = "None", SkylineY = -3f, SkylineScale = 1.4f, CoverEvery = 2,
             },
-            // ---- Chapter 2: the Verdant Reach (reusing the chapter 1 kits) ----
+            // ---- Chapter 2: the Verdant Reach, each planet with its own Blender kit (Blender/env/kit2_build.py) ----
             ["Planet_2-1_Coralume"] = new WorldRecipe
             {
-                Biome = "Marsh", Platforms = "Isle|Atoll|Reef Shelf", Beyond = "Water", WaterY = -0.55f, SkylineY = -1.2f, CoverEvery = 3,
+                Biome = "Reef", Platforms = "Isle|Atoll|Reef Shelf", Beyond = "Water", WaterY = -0.55f, SkylineY = -1.2f, CoverEvery = 3,
             },
             ["Planet_2-2_Frostveil"] = new WorldRecipe
             {
-                Biome = "Sky", Platforms = "Isle|Snowfield|Grove", Beyond = "Void", SkylineY = -10f, SkylineScale = 1.4f, CoverEvery = 3,
+                Biome = "Frost", Platforms = "Isle|Snowfield|Grove", Beyond = "Void", SkylineY = -10f, SkylineScale = 1.4f, CoverEvery = 3,
             },
             ["Planet_2-3_Clockwood"] = new WorldRecipe
             {
-                Biome = "Cinder", Platforms = "Floor|Plateau|Glade", Walls = "Forest Wall", Beyond = "None", SkylineY = -2f, SkylineScale = 1.5f, CoverEvery = 3, Scatter = 0.8f,
+                Biome = "Clock", Platforms = "Floor|Plateau|Glade", Walls = "Forest Wall", Beyond = "None", SkylineY = -2f, SkylineScale = 1.5f, CoverEvery = 3, Scatter = 0.8f,
             },
             ["Planet_2F_WitheredCrown"] = new WorldRecipe
             {
-                Biome = "Hollow", Platforms = "Heartwood Floor|Beyond the Door", Walls = "Trunk Wall|Back of the Passage",
+                // Inside a dying world-tree: roots, thorns, bracket fungus and dead leaves (the Crown kit). The builder's
+                // own bark walls stay as they are (kit wall skins filled the camera view here).
+                Biome = "Crown", Platforms = "Heartwood Floor|Beyond the Door", Walls = "",
                 Beyond = "None", SkylineY = -3f, SkylineScale = 1.4f, CoverEvery = 2,
             },
         };
@@ -332,7 +334,8 @@ namespace BloomBeyond.EditorTools
                     if (kit.ContainsKey("Lip"))
                         n += PutAt(rims, Pick(kit, "Lip", rng), new Vector3(edge.x, p.Top, edge.z) + nrm * 0.15f, Quaternion.LookRotation(-nrm), 1f, true);
                     // Cover: a small piece just inside the edge, if nothing gameplay-related is near.
-                    if (++slot % r.CoverEvery == 0 && kit.ContainsKey("Low"))
+                    // Sparse on purpose: a piece every ~3 rim slots per CoverEvery step (a few deliberate tufts, not a carpet).
+                    if (++slot % (r.CoverEvery * 3) == 0 && kit.ContainsKey("Low"))
                     {
                         Vector3 inside = new Vector3(edge.x, p.Top - 0.05f, edge.z) - nrm * Rand(rng, 0.7f, 1.3f);
                         if (p.Contains(inside, -0.3f) && !NearGameplay(inside, 2.2f))
@@ -347,7 +350,7 @@ namespace BloomBeyond.EditorTools
                 {
                     float area = p.Round ? Mathf.PI * p.Radius * p.Radius : p.Half.x * p.Half.y * 4f;
                     if (area < 60f) continue;
-                    int count = Mathf.RoundToInt(area / 100f * r.Scatter);
+                    int count = Mathf.RoundToInt(area / 100f * r.Scatter * 0.25f);   // a light touch: open floors read cleaner
                     for (int i = 0; i < count; i++)
                     {
                         Vector3 local = p.Round ? Quaternion.Euler(0f, Rand(rng, 0f, 360f), 0f) * Vector3.forward * p.Radius * Mathf.Sqrt((float)rng.NextDouble()) * 0.85f
@@ -386,14 +389,14 @@ namespace BloomBeyond.EditorTools
                         if (!seen) continue;
                         // Wall foot: rocks and clusters along the base, clear of gameplay objects (visual only).
                         if (kit.ContainsKey("MgS"))
-                            for (float u = -len / 2f + 1.5f; u < len / 2f - 1.5f; u += Rand(rng, 3f, 5.5f))
+                            for (float u = -len / 2f + 3f; u < len / 2f - 3f; u += Rand(rng, 9f, 14f))
                             {
                                 Vector3 along = w.Rot * (alongX ? Vector3.right : Vector3.forward) * u;
                                 Vector3 pos = face + along + nrm * Rand(rng, 0.5f, 1.0f);
                                 Plat ground = plats.FirstOrDefault(p => p.Contains(pos, 0f) && p.Top > bottom - 1f && p.Top < bottom + height);
                                 if (ground.Col == null || NearGameplay(pos, 2.5f)) continue;
                                 pos.y = ground.Top - 0.05f;
-                                string role = rng.NextDouble() < 0.25 && kit.ContainsKey("MgM") ? "MgM" : rng.NextDouble() < 0.5 ? "MgS" : "Low";
+                                string role = rng.NextDouble() < 0.35 && kit.ContainsKey("MgM") ? "MgM" : "MgS";
                                 n += PutAt(g, Pick(kit, role, rng), pos, Quaternion.LookRotation(-nrm) * Quaternion.Euler(0f, Rand(rng, -30f, 30f), 0f), Rand(rng, 0.8f, 1.15f), true);
                             }
                         int k = Mathf.Max(1, Mathf.RoundToInt(len / 7.6f));
@@ -434,9 +437,11 @@ namespace BloomBeyond.EditorTools
                     {
                         var pos = new Vector3(x + Rand(rng, -2.5f, 2.5f), 0f, z + Rand(rng, -2.5f, 2.5f));
                         float d = DistToWalkable(pos);
-                        string role = d > 13f ? "MgL" : d > 8f ? "MgM" : d > 5f ? "MgS" : null;
-                        if (r.Beyond == "Void" && d < 16f) continue;          // decor islands must never look reachable
-                        if (role == null || !kit.ContainsKey(role) || rng.NextDouble() < (r.Beyond == "Void" ? 0.7 : 0.5)) continue;
+                        // Only real landmarks, well clear of the walkable ground: no small bits scattered in the water
+                        // or hanging in the sky for no reason (they read as clutter, not scenery).
+                        string role = d > 15f ? "MgL" : null;
+                        if (r.Beyond == "Void" && d < 20f) continue;          // decor islands must never look reachable
+                        if (role == null || !kit.ContainsKey(role) || rng.NextDouble() < (r.Beyond == "Void" ? 0.8 : 0.72)) continue;
                         if (NearGameplay(pos, role == "MgL" ? 9f : 5f)) continue;
                         if (r.Beyond == "Water") pos.y = r.WaterY - 0.25f;
                         else
@@ -451,14 +456,7 @@ namespace BloomBeyond.EditorTools
                         n++;
                         if (r.Beyond == "Void") Bob(go, rng, 0.25f);
                     }
-                if (kit.ContainsKey("Float"))
-                    for (int i = 0; i < 14; i++)
-                    {
-                        var pos = new Vector3(Rand(rng, world.min.x - 10f, world.max.x + 10f), world.max.y + Rand(rng, 3f, 12f), Rand(rng, world.min.z - 10f, world.max.z + 10f));
-                        if (DistToWalkable(pos) < 4f) continue;
-                        var go = PutGo(g, Pick(kit, "Float", rng), pos, Rand(rng, 0f, 360f), Rand(rng, 0.9f, 1.5f), false);
-                        if (go != null) { n++; Bob(go, rng, 0.3f); }
-                    }
+                // (No free-floating Float pieces over the planets: they read as random junk in the air.)
             }
 
             // ---- Far skyline: an ellipse around the level ----
