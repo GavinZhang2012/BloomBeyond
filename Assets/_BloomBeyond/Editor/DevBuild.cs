@@ -105,6 +105,8 @@ namespace BloomBeyond.EditorTools
 
         private static void Build(string path, bool development = true)
         {
+            PlayerSettings.resizableWindow = true;    // The window can be dragged bigger or maximised.
+            PlayerSettings.allowFullscreenSwitch = true;   // Alt+Enter (the game also has F11 and Settings > Screen).
             var options = new BuildPlayerOptions
             {
                 scenes = Array.ConvertAll(EditorBuildSettings.scenes, s => s.path),

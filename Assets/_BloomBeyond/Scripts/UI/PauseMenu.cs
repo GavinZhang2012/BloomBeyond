@@ -16,6 +16,7 @@ namespace BloomBeyond.UI
 
         private void Update()
         {
+            if (InputHelper.FunctionKeyPressed(11)) DisplayMode.Toggle();   // F11: fullscreen / window, anywhere.
             GameFlow flow = GameFlow.Instance;
             if (flow == null || flow.Paused || Hud.MenuOpen || Hud.MenuJustClosed || Dialogue.Active || SceneLoader.Busy) return;   // (JustClosed: that Esc backed out of a menu.)
             if (!InputHelper.EscapePressed) return;
